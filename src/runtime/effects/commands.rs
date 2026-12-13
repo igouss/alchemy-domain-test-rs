@@ -1,5 +1,3 @@
-//! The commands a policy or a saga sends and schedules.
-
 use crate::aggregate::CommandIdReused;
 use crate::block::StreamRef;
 use crate::dynamic::{Key, Val};

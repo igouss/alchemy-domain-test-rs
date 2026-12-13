@@ -246,7 +246,6 @@ fn touched(failed: &StoryFailure) -> Vec<(StreamRef, Vec<&str>)> {
 /// them: a note, sealed under the diary's key, or still plain.
 #[derive(Clone, Debug, PartialEq, Message)]
 enum Diary {
-    /// Write the note the command carries.
     Write {
         id: String,
         note: Option<Sealed<String>>,

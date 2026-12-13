@@ -1,6 +1,3 @@
-//! A story's steps about calls to external operations: `call`, the
-//! answers of a stubbed one, and how a real one ended.
-
 use super::reads::matching;
 use crate::Story;
 use crate::dynamic::Val;

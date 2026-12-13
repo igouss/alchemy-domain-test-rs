@@ -1,8 +1,5 @@
-//! What a policy or a saga of a model defined at run time acts through:
-//! [`Effects`]' methods that name a command by its tag, an aggregate
-//! instance by its stream, an operation by its [`OperationRef`], and a
-//! view, a stream, a saga, a signal, a rewrite or a compaction by its name,
-//! and answer with [`Val`]s. A name finds only a block declared without a
+//! What a policy or a saga of a model defined at run time acts through: [`Effects`]' methods that
+//! name what they act on and answer with [`Val`]s. A name finds only a block declared without a
 //! Rust type, as a `DynStory`'s does.
 
 use crate::aggregate::{Receipt, Refused};
@@ -23,9 +20,6 @@ impl Effects {
     /// Send a command to what decides a command of its tag: its reply and
     /// the streams it was decided on, or its rejection. One nothing in the
     /// model decides ends the task with a defect. In a saga, a step of its own.
-    ///
-    /// # Errors
-    /// Its rejection.
     pub(crate) async fn send_val(&self, command: Val) -> Result<Receipt<Val>, Val> {
         self.send_keyed(&Key::named(Name::new(command.tag())), command).await
     }
@@ -47,9 +41,6 @@ impl Effects {
     /// and the handler stops where it waits, and ends with
     /// [`interrupted`](Self::interrupted); its compensations
     /// ([`compensate`](Self::compensate)) run then.
-    ///
-    /// # Errors
-    /// The run was interrupted.
     pub(crate) async fn call_op(
         &self,
         operation: &OperationRef,
@@ -125,9 +116,6 @@ impl Effects {
     }
 
     /// In a saga: wait for a signal, however long it takes.
-    ///
-    /// # Errors
-    /// The run was interrupted.
     pub(crate) async fn wait_signal(&self, signal: &Name) -> Result<Val, Interrupted> {
         if let Some(value) = self.await_signal(signal, None).await? {
             return Ok(value);
@@ -195,9 +183,6 @@ impl Effects {
     }
 
     /// In a saga: wait for a signal, or `None` once `timeout` has passed on the clock.
-    ///
-    /// # Errors
-    /// The run was interrupted.
     pub(crate) async fn wait_signal_for(
         &self,
         signal: &Name,

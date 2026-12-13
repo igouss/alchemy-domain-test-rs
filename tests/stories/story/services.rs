@@ -10,7 +10,7 @@ use alchemy_domain_test::{Story, Verify, act, rule, story};
 use std::cell::Cell;
 use std::convert::Infallible;
 
-/// Upstream: Story.test.ts "decide reads the context its command's middleware provides"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn decide_reads_the_context_its_commands_middleware_provides() {

@@ -5,7 +5,7 @@ use super::*;
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::{Story, Timestamp, story};
 
-/// Upstream: Story.test.ts "a scheduled command fires when the clock reaches it"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn a_scheduled_command_fires_when_the_clock_reaches_it() {
@@ -22,7 +22,7 @@ fn a_scheduled_command_fires_when_the_clock_reaches_it() {
         .check_on(&counters());
 }
 
-/// Upstream: Story.test.ts "the clock never moves back"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn the_clock_never_moves_back() {
@@ -41,7 +41,7 @@ fn the_clock_never_moves_back() {
     assert_snapshot!("the_clock_never_moves_back", failed.to_string());
 }
 
-/// Upstream: Story.test.ts "a command at the start time keeps the clock from moving before it"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn a_command_at_the_start_time_keeps_the_clock_from_moving_before_it() {
@@ -57,7 +57,7 @@ fn a_command_at_the_start_time_keeps_the_clock_from_moving_before_it() {
     );
 }
 
-/// Upstream: Story.test.ts "the first clock step may set any time, and the same time again"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn the_first_clock_step_may_set_any_time_and_the_same_time_again() {
@@ -70,7 +70,7 @@ fn the_first_clock_step_may_set_any_time_and_the_same_time_again() {
         .check_on(&counters());
 }
 
-/// Upstream: Story.test.ts "advance moves the clock forward by a duration"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn advance_moves_the_clock_forward_by_a_duration() {
@@ -86,7 +86,7 @@ fn advance_moves_the_clock_forward_by_a_duration() {
         .check_on(&counters());
 }
 
-/// Upstream: Story.test.ts "a clock step that is not a time fails"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn a_clock_step_that_is_not_a_time_fails() {

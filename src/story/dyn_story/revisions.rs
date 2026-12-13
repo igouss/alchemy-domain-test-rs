@@ -1,5 +1,3 @@
-//! A dynamic story's steps that revise recorded events.
-
 use crate::dynamic::{Key, Val};
 use crate::rewrite::RewriteOptions;
 use crate::runtime::{RewriteRun, Run};

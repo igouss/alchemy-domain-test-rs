@@ -30,11 +30,8 @@ pub(crate) struct Handlers {
 }
 
 impl Handlers {
-    /// Build every handler of the model, over one fresh `Resources`.
-    ///
-    /// # Errors
-    /// The first fault of a factory, or every projection a rewrite reaches
-    /// whose handler does not follow it.
+    /// Fails at the first fault of a factory, or with every projection a rewrite reaches whose
+    /// handler does not follow it.
     pub(crate) fn build(model: &ModelDef) -> Result<Handlers, Unbuilt> {
         let mut resources = Resources::default();
         let projections: Vec<Rc<dyn ProjectionHandler>> = model
@@ -43,7 +40,6 @@ impl Handlers {
             .map(|def| (def.build)(&mut resources))
             .collect::<Result<_, _>>()?;
         if let Err(refused) = unfollowed(model, &projections) {
-            // What the factories built is let go, as at a run's end.
             resources.release()?;
             return Err(refused);
         }
@@ -85,7 +81,6 @@ impl Handlers {
     }
 }
 
-/// The validator a view's or a stream's guard builds, if it has one.
 fn validator<S>(
     guard: &ReadGuard<S>,
     resources: &mut Resources,
@@ -95,9 +90,6 @@ fn validator<S>(
 
 /// Whether the model's handlers, as one run builds them, refuse it: built,
 /// checked and let go again.
-///
-/// # Errors
-/// The refusal, or the fault of a factory or of a release.
 pub(crate) fn refusal(model: &ModelDef) -> Result<(), Unbuilt> {
     Handlers::build(model)?.resources.release()?;
     Ok(())

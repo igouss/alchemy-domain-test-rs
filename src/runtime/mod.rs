@@ -1,6 +1,5 @@
-//! The in-memory host a story runs a model on: event streams, views, and the
-//! policies and sagas as tasks it runs one unit at a time, in an order the
-//! story picks.
+//! The in-memory host a story runs a model on. Policies and sagas run as tasks, one unit at a
+//! time, in an order the story picks.
 
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{OperationRef, Val};
@@ -77,11 +76,9 @@ pub(crate) enum Note {
 }
 
 impl Note {
-    /// Two branches' notes as one: a death ends the task, then an interruption; a branch that yields
-    /// ends the task's turn, and the task runs again at its next one (a branch
-    /// waiting for its host goes on then); a branch that waits for its host
-    /// keeps the turn; two parked branches wake at the earlier time. A task
-    /// waits on one signal at a time: the first a branch parked on.
+    /// Two branches' notes as one, the more final winning. When one branch yields and another
+    /// waits for its host, the task's turn ends and the waiting branch goes on at its next one.
+    /// A task waits on one signal at a time.
     pub(crate) fn merge(self, other: Note) -> Note {
         match (self, other) {
             (died @ Note::Died(_), _) | (_, died @ Note::Died(_)) => died,
@@ -105,13 +102,8 @@ impl Note {
 #[derive(Clone)]
 pub(crate) enum TaskState {
     Ready,
-    /// It waits for the story: an answer, a signal, or the clock.
-    Parked {
-        wake_at: Option<Moment>,
-        signal: Option<Name>,
-    },
+    Parked { wake_at: Option<Moment>, signal: Option<Name> },
     External,
-    /// In the middle of its turn, waiting for its host: see [`Note::Busy`].
     Busy,
 }
 
@@ -119,7 +111,6 @@ pub(crate) enum TaskState {
 /// never how a report shows it. Two tasks ready at once never share one.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum TaskKey {
-    /// A policy's reaction to one delivery, for one key and route.
     Policy {
         policy: Name,
         key: String,
@@ -143,7 +134,6 @@ pub(crate) struct Unit {
     pub turn: u32,
 }
 
-/// A unit that can run, and how a report shows it.
 #[derive(Clone, Debug)]
 pub(crate) struct Ready {
     pub unit: Unit,
@@ -174,18 +164,15 @@ pub(crate) struct Task {
 }
 
 impl Task {
-    /// The unit it runs next.
     pub(crate) fn unit(&self) -> Unit {
         Unit { task: self.key.clone(), turn: self.turn }
     }
 
-    /// Its next unit, as a scheduler chooses among it and a report shows it.
     pub(crate) fn ready(&self) -> Ready {
         Ready { unit: self.unit(), label: self.label.clone() }
     }
 }
 
-/// The future a task makes at its first poll, on the runtime that polls it.
 pub(crate) type Start = Box<dyn FnOnce(&Shared) -> LocalFut>;
 
 /// A call to an external operation, and how far a story got with it.
@@ -205,7 +192,6 @@ impl<T> Call<T> {
         Call { operation, args, tag: None, expected: false, how }
     }
 
-    /// `System.op(args)`, with the arguments as a dialect shows them.
     pub(crate) fn shown(&self, show: &dyn Fn(&Val) -> String) -> String {
         format!("{}({})", self.operation.full_name(), show(&self.args))
     }
@@ -220,14 +206,12 @@ pub(crate) struct Waiting {
 /// A call to an operation that is not stubbed ran through its adapter.
 pub(crate) struct Ran {
     id: u64,
-    /// How the call ended, once it has.
     pub exit: Option<Exit<Val, Val>>,
 }
 
 pub(crate) struct Scheduled {
     pub at: Moment,
     pub name: String,
-    /// The instance's stream and the id the command is scheduled under.
     pub armed: ScheduleKey,
     /// The id the command is sent with when it fires.
     pub command_id: String,
@@ -250,12 +234,10 @@ pub(crate) enum RunStatus {
     Running,
     /// Its output, or its rejection.
     Ended(Result<Val, Val>),
-    /// It was interrupted, and stopped where it waited.
     Interrupted,
     Died(Defect),
 }
 
-/// A saga run that died.
 pub(crate) struct Death {
     pub run: RunKey,
     pub defect: Defect,

@@ -1,6 +1,3 @@
-//! How a run of the model fails: a policy's or a projection's delivery that
-//! failed, and why a run stopped short of settling.
-
 use crate::Defect;
 use crate::block::Name;
 use crate::definition::DefinitionError;
@@ -11,23 +8,20 @@ use std::fmt;
 /// A failure of a delivery to a policy or a projection, which fails the story.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Failure {
-    /// A task (a policy's reaction, a scheduled command) or a projection's
-    /// handler died: its label, and the defect.
+    /// A task (a policy's reaction, a scheduled command) or a projection's handler died.
     Died { task: String, defect: Defect },
-    /// A task (a policy's reaction) ended interrupted: it waited for a saga
-    /// run that was interrupted. Its label.
+    /// A task (a policy's reaction) ended interrupted: it waited for a saga run that was
+    /// interrupted.
     Interrupted { task: String },
     /// A view emitted an event it does not declare (upstream's `DefinitionError`).
     UndeclaredEmit { view: Name, event: String },
     /// A view emitted an event that holds a value still plain (upstream's
     /// `Unsealed`, as its Kernel stores the event).
     UnsealedEmit(Unsealed),
-    /// A projection's handler appended (or replaced with) an event that
-    /// holds a value still plain (upstream's `Unsealed`): the handler's
-    /// label, and the defect.
+    /// A projection's handler appended (or replaced with) an event that holds a value still plain
+    /// (upstream's `Unsealed`).
     UnsealedAppend { task: String, unsealed: Unsealed },
-    /// A projection's handler appended to a stream it does not write
-    /// (upstream's `ForeignAppend`): the handler's label, and the stream.
+    /// A projection's handler appended to a stream it does not write (upstream's `ForeignAppend`).
     ForeignAppend { task: String, stream: Name },
 }
 
@@ -50,10 +44,8 @@ impl fmt::Display for Failure {
     }
 }
 
-/// Why a run's handlers could not be built.
 #[derive(Clone, Debug)]
 pub(crate) enum Unbuilt {
-    /// A factory of a handler faulted.
     Faulted(Fault),
     /// The handlers refuse the model: a projection a rewrite of it reaches
     /// does not follow its rewrites (upstream's `MissingRewriteHandler`, as
@@ -99,7 +91,6 @@ impl fmt::Display for Unsettled {
 /// Why a run of the model did not settle.
 #[derive(Clone, Debug)]
 pub(crate) enum RuntimeFailure {
-    /// It stopped short of idle.
     Halted(Unsettled),
     /// A policy or a projection failed: the first failure.
     Failed(Failure),

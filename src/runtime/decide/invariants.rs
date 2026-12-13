@@ -20,9 +20,7 @@ use super::{Deciding, Undecided};
 #[derive(Clone, Debug)]
 pub(crate) struct BreaksInvariant {
     command: Name,
-    /// The instance its events would leave so.
     stream: StreamRef,
-    /// The invariant they would break.
     invariant: RuleId,
 }
 
@@ -39,8 +37,7 @@ impl fmt::Display for BreaksInvariant {
     }
 }
 
-/// The events a command would record on one instance: its aggregate's
-/// place in the model, its id, and the events, in order.
+/// The events a command would record on one instance.
 pub(super) struct Change<'a> {
     pub aggregate: usize,
     pub id: &'a str,

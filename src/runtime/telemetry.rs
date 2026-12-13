@@ -1,7 +1,3 @@
-//! A run's telemetry: the story's tracer and meter, the spans the run has
-//! open (every one ends: what is still open when the run is dropped ends as
-//! interrupted), and the span a policy's reaction or a saga run runs in.
-
 use crate::Defect;
 use crate::Timestamp;
 use crate::block::Name;
@@ -19,7 +15,6 @@ use std::rc::Rc;
 /// and builds no attribute; without a meter it counts nothing.
 pub(crate) struct RunTelemetry {
     instruments: Instruments,
-    /// Every span started and not ended yet.
     open: RefCell<Vec<ActiveSpan>>,
     /// The run was dropped: what was open ended with it.
     closed: Cell<bool>,
@@ -113,10 +108,8 @@ pub(crate) fn millis_between(from: Moment, to: Moment) -> u64 {
     u64::try_from(to.duration_since(from).as_millis()).unwrap_or(u64::MAX)
 }
 
-/// How a task ended, for the span it ran in.
 pub(crate) enum Ended {
     Ok,
-    /// A saga run's rejection.
     Rejected(Val),
     Interrupted,
     Died(Defect),
@@ -187,7 +180,6 @@ impl TaskSpan {
         })
     }
 
-    /// One more task runs in it.
     pub(crate) fn hold(&self) {
         self.tasks.set(self.tasks.get() + 1);
     }

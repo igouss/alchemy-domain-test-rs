@@ -18,14 +18,12 @@ pub(crate) enum ReadOf {
     Stream(usize),
 }
 
-/// A client's read of one key.
 pub(crate) struct Judging<'a> {
     pub read: ReadOf,
     pub mode: ReadMode,
     pub key: &'a str,
     /// The services it is sent with: who the caller is.
     pub services: &'a Services,
-    /// The span it is read in, when a tracer recorded it.
     pub parent: Option<SpanContext>,
 }
 

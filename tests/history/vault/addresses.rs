@@ -6,7 +6,7 @@ use alchemy_domain_test::vault::Sealed;
 use alchemy_domain_test::{Aggregate, InMemory, Story, story};
 use people_domain::*;
 
-/// Upstream: cloudflare-domain Address.test.ts "an address is recorded sealed, and stops opening once its key is shredded"
+/// Upstream: cloudflare-domain Address.test.ts.
 #[test]
 #[story]
 fn an_address_is_recorded_sealed_and_stops_opening_once_its_key_is_shredded() {
@@ -24,7 +24,7 @@ fn an_address_is_recorded_sealed_and_stops_opening_once_its_key_is_shredded() {
         .check_on(&InMemory::new(people().unwrap()));
 }
 
-/// Upstream: cloudflare-domain Address.test.ts "an address sealed under someone else's key is refused"
+/// Upstream: cloudflare-domain Address.test.ts.
 #[test]
 #[story]
 fn an_address_sealed_under_someone_elses_key_is_refused() {

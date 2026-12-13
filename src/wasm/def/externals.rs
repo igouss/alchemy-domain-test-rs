@@ -1,5 +1,3 @@
-//! The operations of the external systems.
-
 use super::ModelDef;
 use crate::block::Name;
 use crate::dynamic::OperationRef;

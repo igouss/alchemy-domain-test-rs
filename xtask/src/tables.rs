@@ -12,7 +12,6 @@ use crate::{Fallible, root};
 use std::collections::{BTreeMap, BTreeSet};
 use toml_edit::{DocumentMut, Item, Table as Toml};
 
-/// A table, read.
 pub(crate) struct Table {
     path: String,
     pub(crate) file: String,
@@ -34,7 +33,6 @@ struct Row {
 }
 
 impl Table {
-    /// Every table of `files`.
     pub(crate) fn read_all(files: &[String]) -> Fallible<Vec<Table>> {
         let paths = (files.iter())
             .filter(|f| f.starts_with("conformance/traced/") && has_extension(f, "toml"));

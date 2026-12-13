@@ -9,7 +9,6 @@ use crate::story::DynStory;
 use crate::wasm::def::ModelDef;
 use wasm_bindgen::JsValue;
 
-/// A `Rewrite` step: a rewrite run on one instance.
 pub(super) fn rewrite(
     def: &ModelDef,
     story: DynStory,
@@ -21,7 +20,6 @@ pub(super) fn rewrite(
     Ok(story.rewrite(&stream, rewrite, Val::new(input)))
 }
 
-/// A `Compact` step: a compaction run on one instance.
 pub(super) fn compact(
     def: &ModelDef,
     story: DynStory,

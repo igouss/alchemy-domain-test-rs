@@ -47,7 +47,6 @@ impl RunHandle {
         Ok(run)
     }
 
-    /// What `build` made for this run.
     pub(crate) fn value(&self) -> &JsValue {
         &self.value
     }

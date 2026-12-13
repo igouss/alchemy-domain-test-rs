@@ -1,15 +1,15 @@
 # The numbers `cargo xtask gates` holds a run to: the tests that pass with each set of features, the
-# size of each published crate's public API and the most bytes each guide holds (the fast tier), and
-# the wasm smoke test's and the conformance run's counts (the full tier). A change to one is a change
-# to this file, by hand, in the same commit.
+# size of each published crate's public API, each crate's comment lines and the most bytes each guide
+# holds (the fast tier), and the wasm smoke test's and the conformance run's counts (the full tier). A
+# change to one is a change to this file, by hand, in the same commit.
 
 # The tests that pass with the default features, and with the prover's (`--features prove`): its
 # tests need it; and the main crate's unit tests with its feature `wasm`: those of what only the
 # binding needs. The same tests pass on the oldest toolchain the crates support (`test-msrv`,
 # `test-msrv-prove`): `default` and `prove` pin those runs too.
 [tests]
-default = 757
-prove = 836
+default = 760
+prove = 839
 wasm = 131
 
 # Each listing's snapshot in xtask/public-api/: its lines, the prelude's left out (they repeat the
@@ -85,11 +85,31 @@ ran_on_wasm = 153
 failed = 1
 skipped = 2
 
+# Each crate's `//` comment lines, and its doc lines on items no user reaches, as the `comments`
+# check counts them (xtask/src/comments.rs says how): a comment says what the code cannot, so one
+# that grows a count raises its pin here, by hand, in the same commit; one that shrinks passes,
+# and the gate says to lower its pin.
+[comments.plain]
+src = 196
+derive = 3
+wasm = 1
+examples = 21
+tests = 350
+xtask = 1
+
+[comments.private-docs]
+src = 3382
+derive = 43
+wasm = 1
+examples = 4
+tests = 1360
+xtask = 561
+
 # Each guide's size in bytes (xtask/README.md says which files are guides): a guide holds what the
 # code cannot say, so one that grows raises its pin here, by hand, in the same commit; one that shrinks
 # passes, and the gate says to lower its pin.
 [guides]
-"CONTRIBUTING.md" = 4409
+"CONTRIBUTING.md" = 4517
 "README.md" = 9337
 "conformance/README.md" = 3594
 "conformance/docs/how-it-is-wired.md" = 3030
@@ -128,5 +148,5 @@ skipped = 2
 "wasm/docs/the-api/fx.md" = 1057
 "wasm/docs/the-api/run-story.md" = 2272
 "wasm/docs/the-api/telemetry.md" = 2528
-"xtask/README.md" = 7859
+"xtask/README.md" = 8880
 "xtask/traced.md" = 4549

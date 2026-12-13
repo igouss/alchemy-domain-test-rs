@@ -1,5 +1,3 @@
-//! A decision's spec.
-
 use crate::Cx;
 use crate::dynamic::{DecisionSpec, Fault, ReadsVal, SlotVal, Val};
 use crate::wasm::callbacks::{self, Answered, Deciding};

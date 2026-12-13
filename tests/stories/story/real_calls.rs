@@ -23,7 +23,7 @@ fn real() -> InMemory {
     })
 }
 
-/// Upstream: Story.test.ts "asserts what a real call was sent and returned"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn asserts_what_a_real_call_was_sent_and_returned() {
@@ -37,7 +37,7 @@ fn asserts_what_a_real_call_was_sent_and_returned() {
         .check_on(&real());
 }
 
-/// Upstream: Story.test.ts "asserts a real call's declared error"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn asserts_a_real_calls_declared_error() {
@@ -51,7 +51,7 @@ fn asserts_a_real_calls_declared_error() {
         .check_on(&real());
 }
 
-/// Upstream: Story.test.ts "asserts that a real call died"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn asserts_that_a_real_call_died() {
@@ -68,7 +68,7 @@ fn asserts_that_a_real_call_died() {
     );
 }
 
-/// Upstream: Story.test.ts "waits for a slow real call"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn waits_for_a_slow_real_call() {
@@ -82,7 +82,7 @@ fn waits_for_a_slow_real_call() {
         .check_on(&real());
 }
 
-/// Upstream: Story.test.ts "a real call returning something else fails"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn a_real_call_returning_something_else_fails() {
@@ -99,7 +99,7 @@ fn a_real_call_returning_something_else_fails() {
     );
 }
 
-/// Upstream: Story.test.ts "a real call no step asserts fails the story"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn a_real_call_no_step_asserts_fails_the_story() {
@@ -115,7 +115,7 @@ fn a_real_call_no_step_asserts_fails_the_story() {
     );
 }
 
-/// Upstream: Story.test.ts "asserting a real call no call step checked fails"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn asserting_a_real_call_no_call_step_checked_fails() {

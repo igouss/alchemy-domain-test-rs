@@ -1,5 +1,3 @@
-//! A rewrite's and a compaction's callbacks.
-
 use super::{envelope_of, snapshot, threw};
 use crate::Defect;
 use crate::Envelope;

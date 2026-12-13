@@ -50,7 +50,7 @@ pub(super) fn balance(host: &Host, id: &str) -> Int {
     host.state(&Account::at(id)).unwrap().balance()
 }
 
-/// Upstream: Saga.test.ts "starting a saga twice runs it once, and its client reads the result"
+/// Upstream: Saga.test.ts.
 #[test]
 fn starting_a_saga_twice_runs_it_once_and_its_client_reads_the_result() {
     let host = accounts(100);

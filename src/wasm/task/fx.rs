@@ -49,7 +49,6 @@ pub(super) enum Effect {
         signal: String,
         timeout: Option<u64>,
     },
-    /// End the task interrupted.
     Interrupted,
     Now,
 }

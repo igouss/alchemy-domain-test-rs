@@ -15,7 +15,6 @@ use crate::telemetry::{
 use crate::{Defect, Exit};
 use std::cell::Cell;
 
-/// A query to ask, and who asks it.
 pub(crate) struct Asking<'a> {
     /// The query's place among the model's.
     pub query: usize,
@@ -24,7 +23,6 @@ pub(crate) struct Asking<'a> {
     pub page: &'a PageOptions,
     /// The services it asks as: who the caller is.
     pub services: &'a Services,
-    /// The span it is asked in, when a tracer recorded it.
     pub parent: Option<SpanContext>,
 }
 
@@ -74,7 +72,6 @@ pub(crate) fn ask(rt: &Shared, asking: Asking<'_>) -> Result<Exit<Val, Val>, Fau
         }
     };
     answered(telemetry, span.as_ref(), name, &answer, rt.now());
-    // The host's query failed: the run halts with its fault.
     answer.inspect_err(|fault| rt.state_mut().fault(fault.clone()))
 }
 

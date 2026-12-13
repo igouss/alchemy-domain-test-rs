@@ -1,8 +1,6 @@
-//! A model run outside a story, driven from JavaScript: `createHost` and the
-//! `Host` class over the library's `Host` (its by-name methods), built from
-//! the same model `runStory` runs, with the same adapters and telemetry. Its
-//! operations are the library host's, by name, with JavaScript values; one
-//! file per family of them, as the library's `src/host` has.
+//! A model run outside a story, driven from JavaScript: `createHost` and the `Host` class over the
+//! library's `Host`, built from the same model `runStory` runs, with the same adapters and
+//! telemetry.
 
 mod clock;
 mod commands;
@@ -96,7 +94,6 @@ pub(crate) fn create(defined: &Defined, options: &JsValue) -> Result<JsHost, JsV
         def: def.clone(),
         host: RefCell::new(Some(Rc::new(built.map_err(|unbuilt| match unbuilt {
             HostError::Faulted(fault) => js::error_of(&fault),
-            // Its handlers, as they were built, refuse the model.
             refused => js::invalid(refused),
         })?))),
         telemetry,
@@ -104,13 +101,11 @@ pub(crate) fn create(defined: &Defined, options: &JsValue) -> Result<JsHost, JsV
 }
 
 impl JsHost {
-    /// The host, unless it is closed.
     fn host(&self) -> Result<Rc<Host>, JsValue> {
         crate::wasm::poisoned()?;
         self.host.borrow().clone().ok_or_else(|| invalid("the host is closed"))
     }
 
-    /// The error of a telemetry function that failed, if one did.
     fn telemetry_failed(&self) -> Result<(), JsValue> {
         self.telemetry.error().map_or(Ok(()), Err)
     }

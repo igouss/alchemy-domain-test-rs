@@ -1,6 +1,3 @@
-//! A run's state: the instances and their events, what its tasks wait
-//! for, and what it kept.
-
 use crate::Envelope;
 use crate::aggregate::Commit;
 use crate::block::{Name, StreamRef};
@@ -18,11 +15,9 @@ use super::{
     Waiting,
 };
 
-/// One aggregate instance.
 pub(crate) struct Instance {
     /// Its aggregate's place in the model.
     pub aggregate: usize,
-    /// Its stream: its aggregate's name and its id.
     pub source: StreamRef,
     /// Its stream as reports and envelopes name it, `Aggregate/id`.
     pub stream: Rc<str>,
@@ -45,7 +40,6 @@ pub(crate) struct Instance {
 pub(crate) struct StoredReceipt {
     /// The instance's version after it.
     pub version: u64,
-    /// How many events it recorded.
     pub count: u64,
     pub reply: Val,
     /// What told it apart, when its caller named its id: a command sent
@@ -83,16 +77,12 @@ impl Instance {
     }
 }
 
-/// One event an instance holds, with where it sits on the stream.
 #[derive(Clone)]
 pub(crate) struct Recorded {
-    /// The event: the one its deliveries carry.
     pub event: Val,
     /// Its number on the stream: a removed one leaves a gap.
     pub seq: u64,
-    /// What recorded it.
     pub cause: Rc<Cause>,
-    /// When it was committed.
     pub at: Moment,
 }
 
@@ -191,7 +181,6 @@ pub(crate) struct Inner {
     pub emitted: EmittedLog,
     /// The story's vault: which subjects' keys are shredded.
     pub vault: Vault,
-    /// Every key of every stream the projections write.
     pub entries: EntryLog,
     pub entry_meta: EntryMeta,
     /// How many inputs each projection key was given: the last one's
@@ -230,6 +219,5 @@ pub(crate) struct Polling {
     pub note: Option<Note>,
     /// A real call of the task is still in flight.
     pub external: bool,
-    /// What the unit read and wrote.
     pub access: Access,
 }

@@ -1,5 +1,3 @@
-//! The decisions, and the aggregates each reads.
-
 use super::aggregates::optional_tags;
 use crate::block::Name;
 use crate::wasm::js::{self, get, invalid};

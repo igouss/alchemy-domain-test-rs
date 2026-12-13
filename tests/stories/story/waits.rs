@@ -113,7 +113,7 @@ impl Reacts<Order> for CountOrders {
     }
 }
 
-/// Upstream: Story.test.ts "a policy reads a view at least at the write it sent"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn a_policy_reads_a_view_at_least_at_the_write_it_sent() {

@@ -107,7 +107,6 @@ impl Provenance {
 pub(crate) struct DeliveryId {
     /// The committed event's stream, `Aggregate/id`.
     pub stream: Rc<str>,
-    /// The committed event's seq on it.
     pub seq: u64,
     /// For an emitted event: each view and key that emitted it, and which of
     /// that key's emissions for the delivery before it it was (from 1).

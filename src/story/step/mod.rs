@@ -1,5 +1,4 @@
-//! A story's steps, as a story records them: one [`Step`] per step, and
-//! what the steps of each family hold, in a file per family.
+//! A story's steps, as a story records them: one [`Step`] per step.
 
 mod calls;
 mod commands;

@@ -1,5 +1,3 @@
-//! The aggregates, and the commands each takes.
-
 use super::Callback;
 use crate::block::Name;
 use crate::wasm::js::{self, get, invalid};

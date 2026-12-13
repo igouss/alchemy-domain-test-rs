@@ -7,8 +7,8 @@ use crate::rules::{self, Found};
 use crate::traced::Listed;
 use crate::tree::{Snapshot, mark_passed};
 use crate::{
-    Fallible, Tier, api, derived, docs, examples, refusals, say, target_dir, traced, typed_errors,
-    upstream, wasm,
+    Fallible, Tier, api, comments, derived, docs, examples, refusals, say, target_dir, traced,
+    typed_errors, upstream, wasm,
 };
 use std::process::Command;
 use std::time::SystemTime;
@@ -28,7 +28,7 @@ impl Outcome {
     }
 
     /// Passed when it found nothing; `kind` says what kind of barrier it is.
-    fn found(problems: Found, kind: &str) -> Outcome {
+    pub(crate) fn found(problems: Found, kind: &str) -> Outcome {
         let detail = match problems.len() {
             0 => format!("ok ({kind})"),
             n => format!("{n} found ({kind})"),
@@ -123,6 +123,7 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
             outcome
         }),
     )?;
+    gate.record("comments", comments::check(&files))?;
     gate.record("fmt", plain("fmt", ["fmt", "--all", "--check"]))?;
     for tests in test_runs() {
         gate.record(&tests.check, cargo([]).and_then(|cargo| test(&tests, cargo)))?;
@@ -257,7 +258,6 @@ pub(crate) struct Features {
     /// Its name: its key in `[tests]` of `xtask/expected.toml`, and its runs' (`test-prove`)
     /// but the default's (`test`).
     name: &'static str,
-    /// The feature of the main crate it turns on.
     feature: Option<&'static str>,
 }
 

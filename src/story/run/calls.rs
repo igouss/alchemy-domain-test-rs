@@ -1,5 +1,3 @@
-//! The steps about calls to external operations.
-
 use crate::Exit;
 use crate::dynamic::Val;
 use crate::story::{Among, Check, Ended, Ending, Op, StepFailed, named};

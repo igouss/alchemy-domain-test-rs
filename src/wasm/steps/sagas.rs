@@ -1,5 +1,3 @@
-//! Steps about sagas.
-
 use super::{text, value};
 use crate::Defect;
 use crate::block::Name;
@@ -16,14 +14,12 @@ fn saga_run(def: &ModelDef, step: &JsValue) -> Result<(Name, String), JsValue> {
     Ok((saga, js::key(&get(step, "key"), "key")?))
 }
 
-/// A `Start` step: a saga run started under a key.
 pub(super) fn start(def: &ModelDef, story: DynStory, step: &JsValue) -> Result<DynStory, JsValue> {
     let (saga, key) = saga_run(def, step)?;
     let input = value(step, "input")?;
     Ok(story.start(saga, &key, Val::new(input)))
 }
 
-/// A `Signal` step: a signal sent to a saga run.
 pub(super) fn signal(def: &ModelDef, story: DynStory, step: &JsValue) -> Result<DynStory, JsValue> {
     let (saga, key) = saga_run(def, step)?;
     let signal = text(step, "signal")?;
@@ -31,7 +27,6 @@ pub(super) fn signal(def: &ModelDef, story: DynStory, step: &JsValue) -> Result<
     Ok(story.signal(saga, &key, signal, Val::new(given)))
 }
 
-/// A `Saga` step: a saga run's status.
 pub(super) fn saga(def: &ModelDef, story: DynStory, step: &JsValue) -> Result<DynStory, JsValue> {
     let (saga, key) = saga_run(def, step)?;
     let expected = get(step, "expected");

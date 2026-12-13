@@ -82,7 +82,6 @@ impl ModelDef {
     /// declared, one of another type.
     pub(super) fn unknown_waits(&self) -> Vec<DefinitionProblem> {
         let held = |wait: &Wait, ty: Option<TypeId>| {
-            // The type of the block of its kind and name, if the model has one.
             let found = match wait {
                 Wait::Projection(name) => {
                     self.projections.iter().find(|p| p.name == *name).map(|p| p.ty)

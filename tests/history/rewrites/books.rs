@@ -240,7 +240,7 @@ fn february() -> Ref<Book> {
     Book::at("a-1.2026-02")
 }
 
-/// Upstream: Books.test.ts "closing a book opens the next one, archives it, and it can still be removed"
+/// Upstream: Books.test.ts.
 #[test]
 #[story]
 fn closing_a_book_opens_the_next_one_archives_it_and_it_can_still_be_removed() {
@@ -268,7 +268,7 @@ fn closing_a_book_opens_the_next_one_archives_it_and_it_can_still_be_removed() {
         .check_on(&books());
 }
 
-/// Upstream: Books.test.ts "a closed book that is removed leaves the next one as it is"
+/// Upstream: Books.test.ts.
 #[test]
 #[story]
 fn a_closed_book_that_is_removed_leaves_the_next_one_as_it_is() {

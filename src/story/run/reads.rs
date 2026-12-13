@@ -1,5 +1,3 @@
-//! The steps that read what the model holds, and a client's reads, judged.
-
 use crate::driver::DriverFuture;
 use crate::dynamic::{Key, StreamSpec, Val};
 use crate::model::Services;

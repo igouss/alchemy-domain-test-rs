@@ -1,5 +1,3 @@
-//! A host's callback that failed.
-
 use crate::Defect;
 use std::any::Any;
 use std::fmt;
@@ -40,7 +38,6 @@ impl Fault {
     }
 }
 
-/// A fault, as it reads where it halts a run: see [`Fault::halting`].
 pub(crate) struct Halting<'a>(&'a Fault);
 
 impl fmt::Display for Halting<'_> {

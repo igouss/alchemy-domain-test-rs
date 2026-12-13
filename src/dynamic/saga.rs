@@ -1,5 +1,3 @@
-//! Sagas, and the operations of external systems they and policies call.
-
 use super::{Fault, Val};
 use crate::Exit;
 use crate::block::Name;

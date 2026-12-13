@@ -1,6 +1,3 @@
-//! A dynamic story's steps about calls to external operations: `call`,
-//! the answers of a stubbed one, and how a real one ended.
-
 use crate::Exit;
 use crate::dynamic::Val;
 use crate::story::{Check, Ending, Op, Step};

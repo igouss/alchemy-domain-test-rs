@@ -1,5 +1,3 @@
-//! Commands through a host.
-
 use super::JsHost;
 use crate::dynamic::Val;
 use crate::host::{HostError, SendOptions};

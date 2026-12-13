@@ -73,11 +73,8 @@ pub(crate) struct Telemetry {
 }
 
 impl Telemetry {
-    /// Read them from `options`.
-    ///
-    /// # Errors
-    /// `INVALID`: one is not an object of those functions, or `parentSpan`
-    /// not a span's context.
+    /// Fails with `INVALID` when one is not an object of those functions, or `parentSpan` is not a
+    /// span's context.
     pub(crate) fn read(options: &JsValue) -> Result<Telemetry, JsValue> {
         let failed = Failed::default();
         let tracer = get(options, "tracer");
@@ -225,7 +222,6 @@ fn exit(exit: &SpanExit) -> JsValue {
     }
 }
 
-/// A tracer that forwards every span to JavaScript's.
 struct JsTracer {
     start: Function,
     attribute: Function,

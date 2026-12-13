@@ -1,5 +1,3 @@
-//! How a command is sent: what its decide is told besides the command.
-
 use crate::dynamic::Val;
 use crate::telemetry::SpanContext;
 

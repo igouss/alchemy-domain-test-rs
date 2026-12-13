@@ -38,12 +38,10 @@ pub(crate) type Reaction = Pin<Box<dyn Future<Output = ()>>>;
 pub(crate) type PolicyHandler = Rc<dyn Fn(usize, Effects, TriggerVal) -> Reaction>;
 /// Builds a policy's handler for one run, over the run's resources.
 pub(crate) type BuildPolicy = Rc<dyn Fn(&mut Resources) -> Result<PolicyHandler, Fault>>;
-/// Whether a policy reacts to an event.
 pub(crate) type ReactsTo = Rc<dyn Fn(&Val) -> Result<bool, Fault>>;
 /// The keys (and routes) a trigger goes to.
 pub(crate) type TriggerKeys = Rc<dyn Fn(&TriggerVal) -> Result<Vec<To>, Fault>>;
 
-/// One source a policy reacts to.
 #[derive(Clone)]
 pub(crate) struct PolicySourceSpec {
     pub(crate) origin: Origin,

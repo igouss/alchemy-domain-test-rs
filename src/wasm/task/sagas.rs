@@ -1,5 +1,3 @@
-//! A saga run's handle, as a handler uses it.
-
 use super::fx::SagaEffect;
 use crate::Effects;
 use crate::block::Name;

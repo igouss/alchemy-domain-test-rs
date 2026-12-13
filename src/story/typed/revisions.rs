@@ -1,6 +1,3 @@
-//! A story's steps that revise recorded events, loud or
-//! [`quietly`](Story::quietly).
-
 use crate::Story;
 use crate::aggregate::Ref;
 use crate::dynamic::{Key, Val};

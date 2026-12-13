@@ -1,5 +1,3 @@
-//! A projection's spec, and its handler in one run.
-
 use super::{keyed, source_state};
 use crate::Defect;
 use crate::dynamic::{
@@ -100,7 +98,6 @@ impl ProjectionHandler for JsProjection {
 }
 
 impl JsProjection {
-    /// Hand its `rewrite` handler one input a rewrite changed.
     fn follow(
         &self,
         rewrite: &Function,

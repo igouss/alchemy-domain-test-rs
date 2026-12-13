@@ -120,7 +120,6 @@ impl RewriteSpec {
 /// The events a compaction is about to remove, oldest first.
 #[derive(Debug)]
 pub(crate) struct BatchVal<'a> {
-    /// The instance being compacted.
     pub id: &'a str,
     /// Its stream: `Account/a-1`.
     pub stream: &'a str,
@@ -128,13 +127,9 @@ pub(crate) struct BatchVal<'a> {
     pub events: Vec<(&'a Val, Envelope<'a>)>,
 }
 
-/// A compaction as one run holds it.
 pub(crate) trait CompactionHandler {
     /// The events that stand in for an instance's whole history, from its
     /// state, its id and its version.
-    ///
-    /// # Errors
-    /// A [`Fault`] of the host.
     fn rollup(&self, state: &Val, id: &str, version: u64) -> Result<Vec<Val>, Fault>;
 
     /// Keep the events the roll-up replaces, before they are removed.

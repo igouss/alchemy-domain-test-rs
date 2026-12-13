@@ -1,5 +1,3 @@
-//! Steps about commands.
-
 use super::instance;
 use crate::dynamic::Val;
 use crate::story::DynStory;

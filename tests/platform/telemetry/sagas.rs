@@ -42,7 +42,7 @@ fn accounts(balance: u32) -> Story<WhiteBox, (), CurrentActor> {
         .given(&Account::at("a-2"), [opened_by("kim")])
 }
 
-/// Upstream: Telemetry.test.ts "a saga run starts its own trace, linked to the policy that started it"
+/// Upstream: Telemetry.test.ts.
 #[test]
 #[story]
 fn a_saga_run_starts_its_own_trace_linked_to_the_policy_that_started_it() {

@@ -1,5 +1,3 @@
-//! An aggregate, one instance of it, and how a model lowers it.
-
 use super::{CommandList, Step, Taken, Transition, command_specs};
 use crate::Block;
 use crate::Message;

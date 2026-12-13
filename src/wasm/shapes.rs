@@ -46,9 +46,6 @@ pub(crate) fn js(value: &Val) -> Result<JsValue, JsValue> {
 }
 
 /// `{ok: true, value}` or `{ok: false, error}`, for JavaScript.
-///
-/// # Errors
-/// As [`js`].
 pub(crate) fn settled(result: Result<Val, Val>) -> Result<JsValue, JsValue> {
     Ok(match result {
         Ok(value) => ok(js(&value)?),
@@ -60,9 +57,6 @@ pub(crate) fn settled(result: Result<Val, Val>) -> Result<JsValue, JsValue> {
 /// commits}`, upstream's receipt (whose `stream` and `version` are those
 /// of the first stream it committed to, Model.ts), or `{ok: false, error:
 /// rejection}`.
-///
-/// # Errors
-/// As [`js`].
 pub(crate) fn receipt(sent: Result<Receipt<Val>, Val>) -> Result<JsValue, JsValue> {
     let receipt = match sent {
         Ok(receipt) => receipt,
@@ -108,9 +102,6 @@ pub(crate) fn unscheduled(result: Result<(), UnscheduleError>) -> JsValue {
 }
 
 /// A scheduled command's receipt: `{commandId, at}`.
-///
-/// # Errors
-/// As [`js::int`].
 pub(crate) fn schedule_receipt(receipt: ScheduleReceipt) -> Result<JsValue, JsValue> {
     Ok(js::object(&[
         ("commandId", receipt.command_id.into()),
@@ -119,9 +110,6 @@ pub(crate) fn schedule_receipt(receipt: ScheduleReceipt) -> Result<JsValue, JsVa
 }
 
 /// A rewrite's receipt: `{stream, aggregate, id, rewriteId, changed}`.
-///
-/// # Errors
-/// As [`js::int`].
 pub(crate) fn rewrite_receipt(receipt: &RewriteReceipt) -> Result<JsValue, JsValue> {
     Ok(js::object(&[
         ("stream", receipt.stream.to_string().into()),
@@ -144,9 +132,6 @@ pub(crate) fn invariant_broken(broken: &InvariantBroken) -> JsValue {
 }
 
 /// A compaction's receipt: `{stream, version, compacted}`.
-///
-/// # Errors
-/// As [`js::int`].
 pub(crate) fn compact_receipt(receipt: &CompactReceipt) -> Result<JsValue, JsValue> {
     Ok(js::object(&[
         ("stream", receipt.stream.to_string().into()),
@@ -169,9 +154,6 @@ pub(crate) fn compaction_lossy(lossy: &CompactionLossy) -> JsValue {
 /// "Running" | "Interrupted"}`, `{_tag: "Completed", result}`, `{_tag: "Rejected",
 /// rejection}` or `{_tag: "Died", defect}` (the value the run died with, as
 /// it was thrown; the defect's text when it died with none).
-///
-/// # Errors
-/// As [`js`].
 pub(crate) fn saga_status(status: SagaStatus<Val, Val>) -> Result<JsValue, JsValue> {
     Ok(match status {
         SagaStatus::NotStarted => js::object(&[("_tag", "NotStarted".into())]),
@@ -243,7 +225,6 @@ pub(crate) fn page(page: &JsValue, what: &str) -> Result<PageOptions, JsValue> {
     Ok(options)
 }
 
-/// Services given with a call, by key: `{key: value}`, or nothing.
 pub(crate) type Provided = Vec<(String, JsVal)>;
 
 /// The services given with a call: `{key: value}`, or nothing.

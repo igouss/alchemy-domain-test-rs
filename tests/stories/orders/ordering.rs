@@ -158,7 +158,7 @@ fn counting() -> InMemory {
     )
 }
 
-/// Upstream: StoryOrder.test.ts "a story runs each order of two writers to one stream"
+/// Upstream: StoryOrder.test.ts.
 #[test]
 #[story]
 fn a_story_runs_each_order_of_two_writers_to_one_stream() {
@@ -183,7 +183,7 @@ fn a_story_runs_each_order_of_two_writers_to_one_stream() {
     assert_eq!(*seen.borrow(), ["recorded t-1 → admitted t-1", "admitted t-1 → recorded t-1"]);
 }
 
-/// Upstream: StoryOrder.test.ts "an ordered then fails, every time, in the order it does not hold"
+/// Upstream: StoryOrder.test.ts.
 #[test]
 #[story]
 fn an_ordered_then_fails_every_time_in_the_order_it_does_not_hold() {
@@ -214,7 +214,7 @@ fn an_ordered_then_fails_every_time_in_the_order_it_does_not_hold() {
     }
 }
 
-/// Upstream: StoryOrder.test.ts "an outcome that depends on the order fails in the order that changes it"
+/// Upstream: StoryOrder.test.ts.
 #[test]
 #[story]
 fn an_outcome_that_depends_on_the_order_fails_in_the_order_that_changes_it() {
@@ -305,7 +305,7 @@ fn any_order_counts_each_event_once() {
     assert_snapshot!("any_order_counts_each_event_once", failed.reason());
 }
 
-/// Upstream: StoryOrder.test.ts "a group consumes its events, and later steps assert the rest"
+/// Upstream: StoryOrder.test.ts.
 #[test]
 #[story]
 fn a_group_consumes_its_events_and_later_steps_assert_the_rest() {
@@ -317,7 +317,7 @@ fn a_group_consumes_its_events_and_later_steps_assert_the_rest() {
         .check_on(&writers());
 }
 
-/// Upstream: StoryOrder.test.ts "events a group leaves unasserted fail the story at the end"
+/// Upstream: StoryOrder.test.ts.
 #[test]
 #[story]
 fn events_a_group_leaves_unasserted_fail_the_story_at_the_end() {

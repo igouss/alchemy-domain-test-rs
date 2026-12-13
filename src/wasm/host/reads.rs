@@ -1,5 +1,3 @@
-//! What a host reads.
-
 use super::JsHost;
 use crate::dynamic::Val;
 use crate::host::HostError;

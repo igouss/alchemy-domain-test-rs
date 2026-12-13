@@ -87,7 +87,6 @@ impl Inner {
         }
     }
 
-    /// Run a compaction, in its span: see [`compact`](Self::compact).
     fn compact_on(
         &mut self,
         setup: &Setup,

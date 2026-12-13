@@ -4,7 +4,7 @@
 use super::*;
 use alchemy_domain_test::{Story, story};
 
-/// Upstream: Story.test.ts "suspends a policy on an external system call until it is answered"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn suspends_a_policy_on_an_external_system_call_until_it_is_answered() {
@@ -20,7 +20,7 @@ fn suspends_a_policy_on_an_external_system_call_until_it_is_answered() {
         .check_on(&counters());
 }
 
-/// Upstream: Story.test.ts "answers two pending calls by tag, in any order"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn answers_two_pending_calls_by_tag_in_any_order() {
@@ -39,7 +39,7 @@ fn answers_two_pending_calls_by_tag_in_any_order() {
         .check_on(&counters());
 }
 
-/// Upstream: Story.test.ts "tags identical calls in the order they were made"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn tags_identical_calls_in_the_order_they_were_made() {
@@ -58,7 +58,7 @@ fn tags_identical_calls_in_the_order_they_were_made() {
         .check_on(&counters());
 }
 
-/// Upstream: Story.test.ts "fails a pending call with the operation's declared error"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn fails_a_pending_call_with_the_operations_declared_error() {
@@ -73,7 +73,7 @@ fn fails_a_pending_call_with_the_operations_declared_error() {
         .check_on(&counters());
 }
 
-/// Upstream: Story.test.ts "a pending call that dies fails the policy"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn a_pending_call_that_dies_fails_the_policy() {
@@ -91,7 +91,7 @@ fn a_pending_call_that_dies_fails_the_policy() {
     );
 }
 
-/// Upstream: Story.test.ts "answering a call no call step checked fails"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn answering_a_call_no_call_step_checked_fails() {
@@ -107,7 +107,7 @@ fn answering_a_call_no_call_step_checked_fails() {
     );
 }
 
-/// Upstream: Story.test.ts "an untagged succeed with several pending calls fails"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn an_untagged_succeed_with_several_pending_calls_fails() {
@@ -125,7 +125,7 @@ fn an_untagged_succeed_with_several_pending_calls_fails() {
     );
 }
 
-/// Upstream: Story.test.ts "answering a tag no call has fails"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn answering_a_tag_no_call_has_fails() {
@@ -139,7 +139,7 @@ fn answering_a_tag_no_call_has_fails() {
     assert_eq!(failed.reason(), "Answer: no pending call is named \"c3\"; named: \"c1\"");
 }
 
-/// Upstream: Story.test.ts "fails on an unanswered external system call"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn fails_on_an_unanswered_external_system_call() {

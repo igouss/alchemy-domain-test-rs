@@ -1,5 +1,3 @@
-//! A story's steps about commands.
-
 use crate::Story;
 use crate::aggregate::{CommandIdReused, Ref};
 use crate::context::CarriesFor;

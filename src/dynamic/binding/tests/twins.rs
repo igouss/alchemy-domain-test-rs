@@ -85,7 +85,6 @@ fn failed_by_name(story: &DynStory) -> StoryFailure {
     }
 }
 
-/// The step that failed, and why.
 fn why(failure: &StoryFailure) -> (usize, String) {
     (failure.step(), failure.reason())
 }

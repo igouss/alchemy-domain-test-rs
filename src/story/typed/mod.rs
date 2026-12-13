@@ -1,5 +1,5 @@
 //! A typed story's steps: a [`Story`](crate::Story) lowers each into its
-//! [`DynStory`](super::DynStory)'s, in a file per family of steps. A step
+//! [`DynStory`](super::DynStory)'s. A step
 //! of what a client does and sees keeps the story's reach; one that looks
 //! inside the model makes it [`WhiteBox`](super::WhiteBox).
 

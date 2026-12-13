@@ -5,7 +5,7 @@ use super::model::*;
 use alchemy_domain_test::saga::SagaStatus;
 use alchemy_domain_test::{Story, story};
 
-/// Upstream: Saga.test.ts "a policy starts a saga that debits and credits"
+/// Upstream: Saga.test.ts.
 #[test]
 #[story]
 fn a_policy_starts_a_saga_that_debits_and_credits() {
@@ -20,7 +20,7 @@ fn a_policy_starts_a_saga_that_debits_and_credits() {
         .check_on(&transfers(MoveMoney));
 }
 
-/// Upstream: Saga.test.ts "a failed step undoes the steps before it"
+/// Upstream: Saga.test.ts.
 #[test]
 #[story]
 fn a_failed_step_undoes_the_steps_before_it() {
@@ -35,7 +35,7 @@ fn a_failed_step_undoes_the_steps_before_it() {
         .check_on(&transfers(MoveMoney));
 }
 
-/// Upstream: Saga.test.ts "a refused first step rejects the saga"
+/// Upstream: Saga.test.ts.
 #[test]
 #[story]
 fn a_refused_first_step_rejects_the_saga() {
@@ -49,7 +49,7 @@ fn a_refused_first_step_rejects_the_saga() {
         .check_on(&transfers(MoveMoney));
 }
 
-/// Upstream: Saga.test.ts "waits for a signal before it runs"
+/// Upstream: Saga.test.ts.
 #[test]
 #[story]
 fn waits_for_a_signal_before_it_runs() {

@@ -41,7 +41,6 @@ pub(crate) struct Revision {
     pub after: Option<Delivery>,
 }
 
-/// One route of a revision.
 pub(crate) enum RouteChange {
     Kept(Option<Name>),
     Removed(Option<Name>),

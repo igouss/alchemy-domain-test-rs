@@ -14,7 +14,7 @@ use alchemy_domain_test::{
 };
 use bank_domain::*;
 
-/// Upstream: Projection.test.ts "routes inputs to keys and writes a store you own"
+/// Upstream: Projection.test.ts.
 #[test]
 #[story]
 fn routes_inputs_to_keys_and_writes_a_store_you_own() {
@@ -60,7 +60,7 @@ fn routes_inputs_to_keys_and_writes_a_store_you_own() {
         .check_on(&InMemory::new(bank().unwrap()).stub::<Score>());
 }
 
-/// Upstream: Projection.test.ts "history reaches projections"
+/// Upstream: Projection.test.ts.
 #[test]
 #[story]
 fn history_reaches_projections() {
@@ -81,7 +81,7 @@ fn history_reaches_projections() {
         .check_on(&InMemory::new(bank().unwrap()));
 }
 
-/// Upstream: Projection.test.ts "appends to a stream, once per input"
+/// Upstream: Projection.test.ts.
 #[test]
 #[story]
 fn appends_to_a_stream_once_per_input() {

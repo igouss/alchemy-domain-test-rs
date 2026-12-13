@@ -1,6 +1,3 @@
-//! A story by name's steps that set what the model runs in: its dialect, the services it
-//! provides by name, and how it runs.
-
 use crate::block::Name;
 use crate::driver::Driver;
 use crate::dynamic::Key;

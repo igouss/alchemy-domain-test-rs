@@ -2,15 +2,9 @@
 //! `InMemory` platform, with its `Control`), on the same runtime a story
 //! runs on and through the same operations its steps use.
 //!
-//! A [`Host`] is built from a [`Model`] with the adapters of the external
-//! operations it calls, its telemetry, the services its callers provide
-//! and the time its clock starts at. Its embedder then sends commands,
-//! schedules them, reads instances, views, streams and queries, runs
-//! rewrites and compactions, starts and signals sagas, and moves the clock.
-//! Nothing a command causes runs until [`settle`](Host::settle): the policies,
-//! saga steps and scheduled commands that are ready run, in the order they
-//! were queued, and the adapters' real calls are awaited, until nothing is
-//! left to run.
+//! Nothing a command causes runs until [`settle`](Host::settle): the policies, saga steps and
+//! scheduled commands that are ready run, in the order they were queued, and the adapters' real
+//! calls are awaited, until nothing is left to run.
 //!
 //! # Examples
 //!
@@ -119,14 +113,14 @@ use std::future::Future;
 use std::rc::Rc;
 use std::task::Waker;
 
-/// A model running outside a story: see [the module](self) and [its example](crate::host#examples).
+/// A model running outside a story: see [the module's example](crate::host#examples).
 ///
 /// Every method takes `&self`, so an adapter's call or a task waiting on a
 /// saga's result can hold the host while it settles. Each fails with a
 /// [`HostError`]. A host callback's fault halts it: from then on each
 /// operation that runs the model's code (a send, a schedule, a query, a
 /// rewrite, a compaction, a settle) answers with that fault. Dropping it
-/// releases what its handlers hold. See [the module's example](crate::host#examples).
+/// releases what its handlers hold.
 pub struct Host {
     rt: Runtime,
     /// What every caller is provided, under what a caller provides itself.

@@ -66,7 +66,6 @@ fn child(file: &str, name: &str) -> Option<String> {
         .find(|candidate| root().is_ok_and(|root| root.join(candidate).is_file()))
 }
 
-/// The lines of `file`, from the root.
 fn read(file: &str) -> Fallible<Vec<String>> {
     let text = std::fs::read_to_string(root()?.join(file))?;
     Ok(text.lines().map(String::from).collect())

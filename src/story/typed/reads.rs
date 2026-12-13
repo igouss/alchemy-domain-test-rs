@@ -1,7 +1,3 @@
-//! A story's steps that read what the system holds, inside the model and
-//! through the queries a client asks, and a client's reads of a view or a
-//! stream, which their validators judge.
-
 use crate::Aggregate;
 use crate::Story;
 use crate::View;

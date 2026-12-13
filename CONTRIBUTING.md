@@ -20,7 +20,7 @@ before it builds anything. Every tier needs `cargo-public-api` 0.52.0 and the ni
 
 `cargo xtask public-api --update` rewrites the API snapshots after a deliberate change; the pins in
 `xtask/expected.toml` are edited by hand. `cargo xtask` with a check's name (`public-api`, `refusals`,
-`derive-paths`, `test-msrv`) runs that check alone.
+`derive-paths`, `comments`, `test-msrv`) runs that check alone.
 
 ## The pre-commit hook
 
@@ -55,7 +55,8 @@ These need review; the nearest mechanical proxy, where there is one, is named.
 - Whether a public signature is an untyped escape hatch: the API snapshot makes every change visible, not right.
 - A run-time death where a type could refuse, and a derive key read leniently: `compile_fail` doctests and
   `xtask/refusals/` pin the refusals that exist; new code is design judgment.
-- A second source of truth, duplicated logic, a comment that restates the code or justifies a workaround.
+- A second source of truth, duplicated logic, a comment that restates the code or justifies a workaround. Proxy:
+  `comments` pins each crate's comment lines, so a new one raises a pin a reviewer sees.
 - Whether a test asserts anything (mutation testing is not used here).
 - A claim of a guide with no test tag, and whether a tagged test pins its claim. Likewise whether the tests a row
   of `conformance/traced/` names pin its upstream case, whether its phrase is in the right list (and step, for a

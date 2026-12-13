@@ -12,8 +12,6 @@ use alchemy_domain_test::{
 };
 use std::convert::Infallible;
 
-// ------------------------------------------------------------ purses
-
 #[derive(Clone, Debug, PartialEq, Message)]
 pub(crate) enum PurseEvent {
     Filled { amount: i64 },
@@ -83,8 +81,6 @@ impl Handles<Spend> for Purse {
     fn reply(_: &Balance, _: &Spend) {}
 }
 
-// ------------------------------------------------------------ moving money
-
 /// Moves money from one purse to another, whatever the first holds.
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 pub(crate) struct MoveMoney {
@@ -113,8 +109,6 @@ impl Decision for Move {
     }
     fn reply(_: &Self::Reads, _: &MoveMoney) {}
 }
-
-// ------------------------------------------------------------ orders
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub(crate) enum OrderEvent {

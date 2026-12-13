@@ -37,7 +37,7 @@ fn risky_withdrawal(story: &InMemory) {
         .check_on(story);
 }
 
-/// Upstream: Telemetry.test.ts "a command's whole flow is one trace, with one correlation id"
+/// Upstream: Telemetry.test.ts.
 #[test]
 fn a_commands_whole_flow_is_one_trace_with_one_correlation_id() {
     let (story, recorder) = traced();
@@ -136,7 +136,7 @@ fn a_decide_span_carries_upstreams_attributes_and_an_event_per_event() {
     );
 }
 
-/// Upstream: Telemetry.test.ts "records only what a handler annotates on the engine's span"
+/// Upstream: Telemetry.test.ts.
 #[test]
 #[story]
 fn records_only_what_a_handler_annotates_on_the_engines_span() {
@@ -203,7 +203,7 @@ fn values(spans: &[RecordedSpan]) -> Vec<String> {
         .collect()
 }
 
-/// Upstream: Telemetry.test.ts "a rejection is an outcome, not an error"
+/// Upstream: Telemetry.test.ts.
 #[test]
 #[story]
 fn a_rejection_is_an_outcome_not_an_error() {
@@ -268,7 +268,7 @@ fn a_given_step_sends_and_decides_nothing() {
     all_ended_well(&recorder);
 }
 
-/// Upstream: Telemetry.test.ts "counts commands by outcome"
+/// Upstream: Telemetry.test.ts.
 #[test]
 #[story]
 fn counts_commands_by_outcome() {

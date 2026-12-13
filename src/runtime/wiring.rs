@@ -1,7 +1,3 @@
-//! How a run is set up around its model: how each external operation is
-//! answered, who runs it, the rules it holds its commits to, and what
-//! records its telemetry. A story and a host builder set it up alike.
-
 use crate::dynamic::{OperationAdapter, OperationKey};
 use crate::telemetry::{Instruments, Meter, SpanContext, Tracer};
 use std::collections::HashMap;
@@ -9,7 +5,7 @@ use std::rc::Rc;
 
 use super::Rules;
 
-/// How a run is set up around its model: see [the module](self).
+/// How a run is set up around its model. A story and a host builder set it up alike.
 #[derive(Clone, Default)]
 pub(crate) struct Wiring {
     /// How each external operation is answered, by the key it is called
@@ -20,16 +16,13 @@ pub(crate) struct Wiring {
     /// Whether each commit is held to its aggregate's rules: `Verify` holds
     /// every one, a story or a host none unless told to enforce invariants.
     pub rules: Rules,
-    /// What each run records its telemetry with: nothing, by default.
     pub instruments: Instruments,
 }
 
-/// How calls to an external operation are answered.
 #[derive(Clone)]
 pub(crate) enum Wired {
     /// The story answers each one.
     Stubbed,
-    /// Each one runs through this adapter.
     Adapted(OperationAdapter),
 }
 
@@ -71,9 +64,8 @@ impl Wiring {
         self.operations.insert(operation, Wired::Stubbed);
     }
 
-    /// Each call to the operation runs through this adapter, in place of
-    /// one it was given before, unless the story stubs it: a stub answers
-    /// its calls whatever adapter it has.
+    /// Each call to the operation runs through this adapter, in place of one given before; a stub
+    /// still answers it.
     pub(crate) fn adapt(&mut self, operation: OperationKey, adapter: OperationAdapter) {
         if !self.stubs(&operation) {
             self.operations.insert(operation, Wired::Adapted(adapter));
@@ -93,7 +85,6 @@ impl Wiring {
         self.instruments.continuing = Some(span);
     }
 
-    /// Hold every command to its aggregates' invariants as it commits.
     pub(crate) fn enforce_invariants(&mut self) {
         self.rules = Rules::Enforced;
     }

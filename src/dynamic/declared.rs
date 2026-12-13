@@ -1,9 +1,5 @@
-//! Sets of tags a block declares: the events it records, emits, takes or
-//! changes (`Tags`). What a command declares it decides, the events it
-//! records and the rejections it refuses with (upstream's `events` and
-//! `rejects`), the request contexts it is sent with, and the judgement of
-//! what its decider answered against them (upstream's `judge`, internal.ts,
-//! and the decision kit's checks, Kernel.ts).
+//! What a block declares, and the judgement of what a decider answered against what its command
+//! declares (upstream's `judge`, internal.ts, and the decision kit's checks, Kernel.ts).
 
 use super::Val;
 use crate::Defect;
@@ -67,7 +63,6 @@ impl Tags {
     }
 }
 
-/// What a command declares.
 #[derive(Clone, Default)]
 pub(crate) struct Declares {
     pub(crate) events: Tags,

@@ -1,5 +1,3 @@
-//! A projection's callbacks.
-
 use super::keys::{Keyed, routed_keys};
 use super::{envelope_of, snapshot, source_of, threw};
 use crate::Defect;
@@ -14,7 +12,6 @@ use crate::wasm::value::JsVal;
 use js_sys::Function;
 use wasm_bindgen::JsValue;
 
-/// One input as a projection's handler gets it.
 pub(crate) struct Projecting<'a> {
     pub source: &'a StreamRef,
     pub key: &'a str,

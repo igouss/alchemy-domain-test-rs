@@ -1,5 +1,3 @@
-//! A host's clock, settling, and what the run kept.
-
 use super::JsHost;
 use crate::host::HostError;
 use crate::wasm::js::{self, invalid};

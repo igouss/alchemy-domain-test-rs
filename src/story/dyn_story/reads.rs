@@ -1,6 +1,3 @@
-//! A dynamic story's steps that read what the model holds, and a client's
-//! reads, judged.
-
 use crate::Message;
 use crate::block::Name;
 use crate::dynamic::{EmissionVal, EntryVal, Key, StreamSpec, Val};

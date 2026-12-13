@@ -1,5 +1,3 @@
-//! The steps about commands.
-
 use crate::block::StreamRef;
 use crate::dynamic::Val;
 use crate::runtime::{Inner, targets};

@@ -82,7 +82,7 @@ fn welcoming() -> InMemory {
     .stub::<SendEmail>()
 }
 
-/// Upstream: Story.test.ts "a policy waits on several calls at once"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn a_policy_waits_on_several_calls_at_once() {

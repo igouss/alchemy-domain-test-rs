@@ -1,5 +1,3 @@
-//! Commands a handler sends or schedules, with the services it provides.
-
 use super::fx::Scheduling;
 use crate::Effects;
 use crate::dynamic::Val;

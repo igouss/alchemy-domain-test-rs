@@ -1,5 +1,3 @@
-//! Rewrites and compactions through a host.
-
 use super::JsHost;
 use crate::block::Name;
 use crate::dynamic::Val;

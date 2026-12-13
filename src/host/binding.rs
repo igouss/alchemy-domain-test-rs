@@ -1,9 +1,6 @@
-//! A host of a model defined at run time: each operation names a command
-//! by its tag, an aggregate instance by its stream, an operation by its
-//! [`OperationRef`], and a view, a stream, a query, a saga, a signal, a
-//! rewrite or a compaction by its name, and answers with [`Val`]s. A name
-//! finds only a block declared without a Rust type, as a
-//! `DynStory`'s does. Only the JavaScript binding asks it.
+//! A host of a model defined at run time, whose operations name what they act on and answer with
+//! [`Val`]s. A name finds only a block declared without a Rust type, as a `DynStory`'s does. Only
+//! the JavaScript binding asks it.
 
 use crate::aggregate::Receipt;
 use crate::block::{Name, StreamRef};
@@ -83,18 +80,12 @@ impl Host {
     }
 
     /// The number of an instance's last event: 0 when it recorded nothing.
-    ///
-    /// # Errors
-    /// As [`state_on`](Self::state_on).
     pub(crate) fn version_on(&self, stream: &StreamRef) -> Result<u64, NotInModel> {
         self.aggregate_on(stream)?;
         Ok(self.version_at(stream))
     }
 
     /// The events an instance holds, each with its number.
-    ///
-    /// # Errors
-    /// As [`state_on`](Self::state_on).
     pub(crate) fn events_on(
         &self,
         stream: &StreamRef,
@@ -165,9 +156,6 @@ impl Host {
     }
 
     /// Where the run of a saga under a key is.
-    ///
-    /// # Errors
-    /// As [`start_on`](Self::start_on).
     pub(crate) fn status_on(
         &self,
         saga: &Name,
@@ -186,9 +174,6 @@ impl Host {
     }
 
     /// Complete a signal the run of a saga under a key waits for, or will.
-    ///
-    /// # Errors
-    /// As [`start_on`](Self::start_on).
     pub(crate) fn signal_on(
         &self,
         saga: &Name,
@@ -200,9 +185,6 @@ impl Host {
     }
 
     /// Interrupt the run of a saga under a key: see [`Host::interrupt`].
-    ///
-    /// # Errors
-    /// As [`start_on`](Self::start_on).
     pub(crate) fn interrupt_on(&self, saga: &Name, key: &str) -> Result<(), HostError> {
         self.interrupt_keyed(&Key::named(saga.clone()), key)
     }

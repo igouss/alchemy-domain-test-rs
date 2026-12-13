@@ -1,5 +1,3 @@
-//! A story by name's steps that read what the model holds.
-
 use crate::Message;
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{EmissionVal, Key, StreamSpec, Val};

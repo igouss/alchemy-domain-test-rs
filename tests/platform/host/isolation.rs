@@ -23,7 +23,7 @@ fn two_models_with_the_same_blocks_keep_separate_data() {
     assert_eq!(audit.host.view(Dashboard, "c-1").unwrap(), None::<CustomerDashboard>);
 }
 
-/// Upstream: Isolation.test.ts "two models running the same saga keep separate runs"
+/// Upstream: Isolation.test.ts.
 #[test]
 fn two_models_running_the_same_saga_keep_separate_runs() {
     let (sales, support) = (accounts(100), accounts(100));

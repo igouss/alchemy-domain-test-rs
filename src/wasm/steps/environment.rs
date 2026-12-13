@@ -1,5 +1,3 @@
-//! Steps that set what the model runs in.
-
 use super::{text, value};
 use crate::Timestamp;
 use crate::dynamic::Advance;
@@ -69,7 +67,6 @@ fn provide(make: &Function, sent: &Sent<'_>) -> Result<JsVal, Unmade> {
     task::result_of(&answer).map_err(Unmade::NotAResult)?.map_err(Unmade::Failed)
 }
 
-/// Why `make` made no service.
 enum Unmade {
     Threw(JsValue),
     NotAResult(NotAResult),

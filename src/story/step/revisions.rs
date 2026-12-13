@@ -1,5 +1,3 @@
-//! What the steps that revise recorded events hold.
-
 use crate::rewrite::{CompactionLossy, InvariantBroken};
 use crate::runtime::{RewriteFailure, Run};
 use std::fmt;

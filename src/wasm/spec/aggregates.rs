@@ -1,5 +1,3 @@
-//! An aggregate's spec, with a command spec per command it takes.
-
 use crate::block::Name;
 use crate::dynamic::{AggregateSpec, CommandSpec, Fault, Val};
 use crate::model::Written;

@@ -16,9 +16,6 @@ use super::{Block, ModelSpec};
 impl ModelSpec {
     /// Host every block in the order it was declared, then each operation, then check the
     /// whole: every problem in the declaration, or the model.
-    ///
-    /// # Errors
-    /// Every problem found in the declaration.
     pub(crate) fn build(self) -> Result<Model, DefinitionError> {
         let mut hosting = Hosting { def: ModelDef::new(self.name), problems: Vec::new() };
         for block in self.blocks {

@@ -27,7 +27,7 @@ impl Executes<Unwind> for Unwind {
     }
 }
 
-/// Upstream: Saga.test.ts "a saga whose compensation dies reads as Died"
+/// Upstream: Saga.test.ts.
 #[test]
 #[story]
 fn a_saga_whose_compensation_dies_reads_as_died() {
@@ -38,7 +38,7 @@ fn a_saga_whose_compensation_dies_reads_as_died() {
         .check_on(&transfers(Unwind));
 }
 
-/// Upstream: Saga.test.ts "a saga whose compensation dies is reported as a death"
+/// Upstream: Saga.test.ts.
 #[test]
 #[story]
 fn a_saga_whose_compensation_dies_is_reported_as_a_death() {

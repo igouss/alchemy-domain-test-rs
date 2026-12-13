@@ -26,9 +26,7 @@ pub struct Sent<'a> {
 
 #[derive(Clone)]
 pub(crate) enum Outcome {
-    /// With the reply.
     Accepted(Val),
-    /// With the rejection.
     Rejected(Val),
 }
 

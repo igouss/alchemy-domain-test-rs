@@ -1,5 +1,3 @@
-//! A query's callbacks.
-
 use super::{services, threw};
 use crate::dynamic::{Fault, PageSizes, Val};
 use crate::query::{Ask, Page, PageRequest};

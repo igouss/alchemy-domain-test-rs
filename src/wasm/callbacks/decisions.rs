@@ -1,5 +1,3 @@
-//! A decision's callbacks.
-
 use super::{services, snapshot, threw};
 use crate::Cx;
 use crate::block::Name;
@@ -79,7 +77,6 @@ pub(crate) fn decide_across(
     Ok(Ok(answered))
 }
 
-/// One thing a decision's `decide` answered.
 pub(crate) enum Answered {
     /// An event recorded on the instance at its place in what it read.
     On(usize, JsVal),
@@ -87,7 +84,6 @@ pub(crate) enum Answered {
     Stray(String),
 }
 
-/// The command a decision decides, as its callbacks see it.
 pub(crate) struct Deciding<'a> {
     pub payload: &'a JsVal,
     /// `(read, id)` for each id its `keyOf` gives, in the order `reads` names them.

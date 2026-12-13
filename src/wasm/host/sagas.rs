@@ -1,5 +1,3 @@
-//! Saga runs through a host.
-
 use super::{JsHost, parent_span};
 use crate::block::Name;
 use crate::dynamic::Val;

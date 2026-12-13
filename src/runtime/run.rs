@@ -1,6 +1,3 @@
-//! One run of a model: what it is given, its state, and the runtime that
-//! owns it.
-
 use crate::dynamic::Val;
 use crate::model::ModelDef;
 use crate::vault::Vault;
@@ -14,15 +11,12 @@ use super::{Handlers, Inner, LocalFut, Moment, Polling, RunTelemetry, Shared, Un
 pub(crate) struct Setup {
     pub model: Rc<ModelDef>,
     pub wiring: Rc<Wiring>,
-    /// The handlers, built from the model's factories.
     pub handlers: Handlers,
-    /// What the run records its spans and metrics with.
     pub telemetry: Rc<RunTelemetry>,
     /// `()`, the state an aggregate's event carries to its consumers.
     pub unit: Val,
 }
 
-/// One run of a model, shared by what runs in it.
 pub(crate) struct Run {
     state: RefCell<Inner>,
     pub setup: Setup,
@@ -65,13 +59,8 @@ impl Drop for Runtime {
     }
 }
 
-/// A fresh runtime for one run of the model, set up as `wiring` says: how
-/// its calls are answered, the rules it holds each commit to, and what
-/// records its telemetry.
-///
-/// # Errors
-/// The fault of a factory of the model's handlers, or the model refused as
-/// they were built.
+/// Fails with the fault of a factory of the model's handlers, or the model refused as they
+/// were built.
 pub(crate) fn new_runtime(
     model: Rc<ModelDef>,
     wiring: Rc<Wiring>,

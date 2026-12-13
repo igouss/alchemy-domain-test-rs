@@ -28,7 +28,6 @@ export const makeSession = (wasm: Wasm, domain: any, options: any, model: Model,
     outer,
     handles,
     time: { now: Date.parse("2026-01-01T00:00:00.000Z") },
-    // External systems stubbed by options.stub, by name.
     stubbed: new Map<string, any>((options.stub ?? []).map((s: any) => [s.systemName, s])),
     // The services handlers run under: each host module adds its clients.
     hostContext: Context.empty() as Context.Context<unknown>,

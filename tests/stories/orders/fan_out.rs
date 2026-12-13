@@ -54,7 +54,7 @@ fn fans(writes: bool) -> InMemory {
     )
 }
 
-/// Upstream: StoryOrder.test.ts "policies that commit to no common stream run in one order"
+/// Upstream: StoryOrder.test.ts.
 #[test]
 #[story]
 fn policies_that_commit_to_no_common_stream_run_in_one_order() {
@@ -72,7 +72,7 @@ fn policies_that_commit_to_no_common_stream_run_in_one_order() {
     assert_eq!(runs.get(), 1);
 }
 
-/// Upstream: StoryOrder.test.ts "too many orders on one stream fail the story instead of checking some"
+/// Upstream: StoryOrder.test.ts.
 #[test]
 #[story]
 fn too_many_orders_on_one_stream_fail_the_story_instead_of_checking_some() {

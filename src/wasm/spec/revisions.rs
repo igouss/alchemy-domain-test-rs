@@ -1,5 +1,3 @@
-//! A rewrite's spec, and a compaction's with its handler in one run.
-
 use crate::Defect;
 use crate::Envelope;
 use crate::dynamic::{BatchVal, CompactionHandler, CompactionSpec, Fault, RewriteSpec, Val};

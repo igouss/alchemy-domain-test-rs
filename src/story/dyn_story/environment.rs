@@ -1,6 +1,3 @@
-//! A dynamic story's steps that set what the model runs in: the clock,
-//! the vault and services.
-
 use crate::dynamic::Advance;
 use crate::story::Step;
 use crate::time::ClockAt;

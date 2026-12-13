@@ -4,7 +4,7 @@ use super::{failure, in_memory};
 use alchemy_domain_test::{Aggregate, Redacted, Story, Str, story};
 use bank_domain::*;
 
-/// Upstream: Story.test.ts "a report never prints a redacted value"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn a_report_never_prints_a_redacted_value() {

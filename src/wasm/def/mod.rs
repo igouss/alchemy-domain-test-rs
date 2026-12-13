@@ -215,7 +215,6 @@ impl Sources {
     }
 }
 
-/// A model defined from JavaScript.
 pub(crate) struct Defined {
     pub def: Rc<ModelDef>,
     pub model: crate::Model,

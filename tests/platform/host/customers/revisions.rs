@@ -110,8 +110,6 @@ impl Rewrite for Overdraw {
     }
 }
 
-// ------------------------------------------------------------ compactions
-
 /// Rolls an account up into one event that carries its state.
 #[derive(Debug, Block)]
 pub(crate) struct BringForward;

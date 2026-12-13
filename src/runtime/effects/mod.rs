@@ -1,6 +1,3 @@
-//! What a policy or a saga acts through: [`Effects`], in a file per family
-//! of effects.
-
 #[cfg(feature = "wasm")]
 mod binding;
 mod calls;
@@ -52,7 +49,6 @@ pub(crate) async fn hold_turn(rt: &Shared) {
     pause(rt, Note::Busy).await;
 }
 
-/// End the task with a defect.
 pub(crate) async fn die<T>(rt: &Shared, defect: impl Into<Defect>) -> T {
     let defect = defect.into();
     loop {

@@ -1,5 +1,3 @@
-//! A policy's spec: its sources, and the task its handler runs as.
-
 use super::keyed;
 use crate::dynamic::{PolicyHandler, PolicySourceSpec, PolicySpec, TriggerVal, Val};
 use crate::model::Resources;

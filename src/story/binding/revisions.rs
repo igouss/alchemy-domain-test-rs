@@ -1,5 +1,3 @@
-//! A story by name's steps that revise recorded events.
-
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{Key, Val};
 use crate::rewrite::RewriteOptions;

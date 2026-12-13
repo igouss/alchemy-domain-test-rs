@@ -1,5 +1,3 @@
-//! A story by name's steps about commands.
-
 use crate::block::StreamRef;
 use crate::dynamic::Val;
 use crate::story::{DynStory, IntoExpected, Sending, StreamId};

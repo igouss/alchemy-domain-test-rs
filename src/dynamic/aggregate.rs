@@ -1,5 +1,3 @@
-//! Aggregates and the commands they decide, as the dynamic layer holds them.
-
 use super::declared::{Declares, Tags};
 use super::{Fault, Val};
 use crate::Exit;
@@ -247,7 +245,6 @@ impl fmt::Display for UndeclaredEvent {
     }
 }
 
-/// A command an aggregate decides.
 #[derive(Clone)]
 pub(crate) struct CommandSpec {
     pub(crate) name: Name,

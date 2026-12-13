@@ -25,7 +25,6 @@ fn counters() -> Origin {
     Origin::Aggregate(Name::from("Counter"))
 }
 
-/// A query that answers 0.
 fn zero(name: &'static str) -> QuerySpec {
     QuerySpec::single(name, |_| Ok(Rc::new(|_: &Val, _: &_| Ok(Exit::Success(msg("Zero", "", 0))))))
 }

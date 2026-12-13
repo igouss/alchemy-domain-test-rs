@@ -16,7 +16,6 @@ use crate::telemetry::{DomainAttribute, SpanContext, SpanExit, SpanKind, SpanNam
 use crate::vault::Seal;
 use std::fmt;
 
-/// A command to schedule, and who schedules it.
 pub(crate) struct Scheduling<'a> {
     pub key: &'a Key,
     pub command: Val,
@@ -24,15 +23,12 @@ pub(crate) struct Scheduling<'a> {
     /// The id the command is sent with when it fires, derived as a send's
     /// would be: a schedule's own, apart from the id it is scheduled under.
     pub command_id: String,
-    /// The flow it belongs to.
     pub correlation_id: String,
-    /// The span it is scheduled from, when a tracer recorded it.
     pub parent: Option<SpanContext>,
     /// The services the command is given when it fires.
     pub services: &'a Services,
 }
 
-/// Why a command could not be scheduled.
 #[derive(Clone, Debug)]
 pub(crate) enum Unschedulable {
     /// The decision that decides it: only an aggregate's command is
@@ -135,7 +131,6 @@ pub(crate) fn schedule(
     Ok(ScheduleReceipt { command_id: id, at: at.into() })
 }
 
-/// A scheduled command as it fires.
 struct Firing {
     slot: ScheduleKey,
     command_id: String,

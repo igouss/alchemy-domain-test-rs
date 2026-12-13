@@ -4,7 +4,6 @@ use crate::wasm::js::{self, get, invalid};
 use js_sys::Function;
 use wasm_bindgen::JsValue;
 
-/// A query.
 pub(crate) struct QueryDef {
     pub name: Name,
     /// It answers a page of rows at a time (upstream's `paged`).

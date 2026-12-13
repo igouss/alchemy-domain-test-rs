@@ -15,7 +15,7 @@ use alchemy_domain_test::{
 use bank_domain::*;
 use std::convert::Infallible;
 
-/// Upstream: Rewrite.test.ts "a rewrite and a compaction are steps"
+/// Upstream: Rewrite.test.ts.
 #[test]
 #[story]
 fn a_rewrite_and_a_compaction_are_steps() {
@@ -203,7 +203,7 @@ fn a_removed_event_leaves_a_gap_and_the_instance_keeps_its_version() {
         .check_on(&InMemory::new(bank().unwrap()).stub::<Score>());
 }
 
-/// Upstream: Rewrite.test.ts "a rewrite that breaks an invariant fails the story"
+/// Upstream: Rewrite.test.ts.
 #[test]
 #[story]
 fn a_rewrite_that_breaks_an_invariant_fails_the_story() {

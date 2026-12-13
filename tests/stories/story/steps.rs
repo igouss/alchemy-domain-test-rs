@@ -6,7 +6,7 @@ use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::message::Matches;
 use alchemy_domain_test::{Story, story};
 
-/// Upstream: Story.test.ts "decides, evolves, replies and projects"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn decides_evolves_replies_and_projects() {
@@ -31,7 +31,7 @@ impl Matches<CounterState> for WithTotal {
     }
 }
 
-/// Upstream: Story.test.ts "asserts part of an aggregate's state"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn asserts_part_of_an_aggregates_state() {
@@ -43,7 +43,7 @@ fn asserts_part_of_an_aggregates_state() {
         .check_on(&counters());
 }
 
-/// Upstream: Story.test.ts "a partial state that does not match fails"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn a_partial_state_that_does_not_match_fails() {
@@ -59,7 +59,7 @@ fn a_partial_state_that_does_not_match_fails() {
     );
 }
 
-/// Upstream: Story.test.ts "asserts rejections"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn asserts_rejections() {
@@ -70,7 +70,7 @@ fn asserts_rejections() {
         .check_on(&counters());
 }
 
-/// Upstream: Story.test.ts "fails on an unasserted rejection"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn fails_on_an_unasserted_rejection() {
@@ -81,7 +81,7 @@ fn fails_on_an_unasserted_rejection() {
     assert_eq!(failed.reason(), "the command was rejected with TooBig, which no step asserts");
 }
 
-/// Upstream: Story.test.ts "routes one event to two keys, each with its own handlers"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn routes_one_event_to_two_keys_each_with_its_own_handlers() {
@@ -102,7 +102,7 @@ fn routes_one_event_to_two_keys_each_with_its_own_handlers() {
         .check_on(&counters());
 }
 
-/// Upstream: Story.test.ts "a view consumes another view's events with its state"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn a_view_consumes_another_views_events_with_its_state() {
@@ -113,7 +113,7 @@ fn a_view_consumes_another_views_events_with_its_state() {
         .check_on(&counters());
 }
 
-/// Upstream: Story.test.ts "history reaches views but never policies"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn history_reaches_views_but_never_policies() {

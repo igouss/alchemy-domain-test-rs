@@ -139,7 +139,7 @@ fn probe_model() -> ModelBuilder {
     Model::builder("Probes").aggregate(Probe).policy(|_| StartProbeRun).saga(ProbeRun, |_| ProbeRun)
 }
 
-/// Upstream: Story.test.ts "a saga is signalled while it waits on a call"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn a_saga_is_signalled_while_it_waits_on_a_call() {
@@ -191,7 +191,7 @@ impl Reacts<Probe> for StartAskBoth {
     }
 }
 
-/// Upstream: Story.test.ts "a saga runs two activities at once"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn a_saga_runs_two_activities_at_once() {

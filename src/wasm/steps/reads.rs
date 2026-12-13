@@ -1,5 +1,3 @@
-//! Steps that read what the model holds.
-
 use super::{check, partial, text, value};
 use crate::dynamic::{EmissionVal, Val};
 use crate::story::step::Check;

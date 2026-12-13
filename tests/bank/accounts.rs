@@ -5,7 +5,7 @@ use super::{in_memory, opened};
 use alchemy_domain_test::{Aggregate, Story, Str, story};
 use bank_domain::*;
 
-/// Upstream: cluster-domain Bank.story.test.ts "a customer opens an account for themselves"
+/// Upstream: cluster-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn a_customer_opens_an_account_for_themselves() {
@@ -21,7 +21,7 @@ fn a_customer_opens_an_account_for_themselves() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cluster-domain Bank.story.test.ts "an account id is opened once"
+/// Upstream: cluster-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn an_account_id_is_opened_once() {
@@ -33,7 +33,7 @@ fn an_account_id_is_opened_once() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cluster-domain Bank.story.test.ts "only a customer opens an account"
+/// Upstream: cluster-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn only_a_customer_opens_an_account() {
@@ -44,7 +44,7 @@ fn only_a_customer_opens_an_account() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cluster-domain Bank.story.test.ts "deposits and withdrawals reply with the new balance"
+/// Upstream: cluster-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn deposits_and_withdrawals_reply_with_the_new_balance() {
@@ -83,7 +83,7 @@ fn an_overdraft_is_rejected_with_the_balance() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cloudflare-domain Bank.story.test.ts "withdraw replies with the new balance and updates projections"
+/// Upstream: cloudflare-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn withdraw_replies_with_the_new_balance_and_updates_projections() {
@@ -109,7 +109,7 @@ fn withdraw_replies_with_the_new_balance_and_updates_projections() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cloudflare-domain Bank.story.test.ts "an unasserted rejection fails the story"
+/// Upstream: cloudflare-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn an_unasserted_rejection_fails_the_story() {
@@ -128,7 +128,7 @@ fn an_unasserted_rejection_fails_the_story() {
     );
 }
 
-/// Upstream: cluster-domain Bank.story.test.ts "a customer can't touch someone else's account"
+/// Upstream: cluster-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn a_customer_cant_touch_someone_elses_account() {
@@ -140,7 +140,7 @@ fn a_customer_cant_touch_someone_elses_account() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cloudflare-domain Bank.story.test.ts "a customer can't withdraw from someone else's account"
+/// Upstream: cloudflare-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn a_customer_cant_withdraw_from_someone_elses_account() {
@@ -155,7 +155,7 @@ fn a_customer_cant_withdraw_from_someone_elses_account() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cloudflare-domain Bank.story.test.ts "the daily limit uses the story clock"
+/// Upstream: cloudflare-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn the_daily_limit_uses_the_story_clock() {
@@ -188,7 +188,7 @@ fn the_daily_limit_uses_the_story_clock() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cloudflare-domain Bank.story.test.ts "freezing twice records nothing"
+/// Upstream: cloudflare-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn freezing_twice_records_nothing() {
@@ -213,7 +213,7 @@ fn freezing_twice_records_nothing() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cloudflare-domain Bank.story.test.ts "a settlement on a closed account can't be rejected, so it is refunded"
+/// Upstream: cloudflare-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn a_settlement_on_a_closed_account_cant_be_rejected_so_it_is_refunded() {

@@ -10,7 +10,6 @@ use crate::runtime::{
 use crate::telemetry::{DomainAttribute, Link, SpanContext, SpanKind, SpanName, SpanStart};
 use std::rc::Rc;
 
-/// A saga run to start, and who starts it.
 pub(crate) struct Starting<'a> {
     /// The model's saga of this name, which it has.
     pub saga: &'a str,

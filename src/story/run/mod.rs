@@ -1,5 +1,4 @@
-//! A story's steps as they run, over the state the steps share: one method
-//! per kind of step, in a file per family of steps.
+//! A story's steps as they run, over the state the steps share: one method per kind of step.
 
 mod calls;
 mod commands;

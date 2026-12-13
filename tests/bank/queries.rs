@@ -61,7 +61,7 @@ fn deposits(amounts: &[u32]) -> Story<WhiteBox, After<DepositMoney>, CurrentActo
     story
 }
 
-/// Upstream: Query.test.ts "reads rows a projection wrote, and refuses who the handler refuses"
+/// Upstream: Query.test.ts.
 #[test]
 #[story]
 fn reads_rows_a_projection_wrote_and_refuses_who_the_handler_refuses() {
@@ -75,7 +75,7 @@ fn reads_rows_a_projection_wrote_and_refuses_who_the_handler_refuses() {
         .check_on(&in_memory());
 }
 
-/// Upstream: Query.test.ts "pages by cursor, and clamps take to the declared maximum"
+/// Upstream: Query.test.ts.
 #[test]
 #[story]
 fn pages_by_cursor_and_clamps_take_to_the_declared_maximum() {
@@ -209,7 +209,7 @@ fn ledger_model<const DEFAULT: u32, const MAX: u32>() -> Model {
         .unwrap()
 }
 
-/// Upstream: Query.test.ts "a handler scopes a cross-key result to what the caller may see"
+/// Upstream: Query.test.ts.
 #[test]
 #[story]
 fn a_handler_scopes_a_cross_key_result_to_what_the_caller_may_see() {
@@ -268,7 +268,7 @@ fn a_paged_query_takes_its_page_sizes_from_its_handler() {
         .check_on(&ledgers::<2, 2>());
 }
 
-/// Upstream: cloudflare-domain Bank.story.test.ts "the Ledger projection records each movement; its owner reads them, a page at a time"
+/// Upstream: cloudflare-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn the_ledger_projection_records_each_movement_its_owner_reads_them_a_page_at_a_time() {
@@ -317,7 +317,7 @@ fn the_ledger_projection_records_each_movement_its_owner_reads_them_a_page_at_a_
         .check_on(&in_memory());
 }
 
-/// Upstream: cloudflare-domain Bank.story.test.ts "the ledger is as private as the account: agents read it, other customers can't"
+/// Upstream: cloudflare-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn the_ledger_is_as_private_as_the_account_agents_read_it_other_customers_cant() {
@@ -357,7 +357,7 @@ fn a_paged_query_asked_for_one_answer_answers_its_first_page_at_its_default_size
         .check_on(&in_memory());
 }
 
-/// Upstream: Query.test.ts "answers a single result"
+/// Upstream: Query.test.ts.
 #[test]
 #[story]
 fn answers_a_single_result() {
@@ -366,7 +366,7 @@ fn answers_a_single_result() {
         .check_on(&in_memory());
 }
 
-/// Upstream: Query.test.ts "a story fails on a query rejection no step asserts"
+/// Upstream: Query.test.ts.
 #[test]
 #[story]
 fn a_story_fails_on_a_query_rejection_no_step_asserts() {
@@ -382,7 +382,7 @@ fn a_story_fails_on_a_query_rejection_no_step_asserts() {
     assert_eq!(failure.step(), 3);
 }
 
-/// Upstream: Query.test.ts "a story shows the rows it expected and the rows it got"
+/// Upstream: Query.test.ts.
 #[test]
 #[story]
 fn a_story_shows_the_rows_it_expected_and_the_rows_it_got() {

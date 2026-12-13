@@ -1,5 +1,3 @@
-//! The steps about sagas.
-
 use crate::block::Name;
 use crate::dynamic::{Key, Val};
 use crate::runtime::{RunKey, RunStatus, SignalKey, Starting, start};

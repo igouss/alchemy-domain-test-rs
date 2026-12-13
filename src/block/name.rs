@@ -1,5 +1,3 @@
-//! Names of a model's blocks: an aggregate's, a view's, a route's, a signal's.
-
 use std::borrow::Borrow;
 use std::cmp::Ordering;
 use std::fmt;

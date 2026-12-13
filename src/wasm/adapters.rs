@@ -17,7 +17,6 @@ use wasm_bindgen::{JsCast, JsValue};
 /// that answered what it may not.
 type Called = Pin<Box<dyn Future<Output = Result<Exit<Val, Val>, Fault>>>>;
 
-/// The adapter of one operation.
 pub(crate) struct Adapting {
     pub operation: OperationRef,
     call: Function,

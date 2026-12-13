@@ -132,7 +132,7 @@ fn a_step_s_external_system_call_that_dies_kills_the_saga() {
         .check_on(&checks());
 }
 
-/// Upstream: Saga.test.ts "a saga that dies reads as Died"
+/// Upstream: Saga.test.ts.
 #[test]
 #[story]
 fn a_saga_that_dies_reads_as_died() {
@@ -143,7 +143,7 @@ fn a_saga_that_dies_reads_as_died() {
         .check_on(&checks());
 }
 
-/// Upstream: Saga.test.ts "a saga that dies fails the story unless a step asserts it"
+/// Upstream: Saga.test.ts.
 #[test]
 #[story]
 fn a_saga_that_dies_fails_the_story_unless_a_step_asserts_it() {

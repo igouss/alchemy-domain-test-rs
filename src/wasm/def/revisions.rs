@@ -1,11 +1,8 @@
-//! The rewrites and compactions, each of one aggregate.
-
 use crate::block::Name;
 use crate::wasm::js::{self, get};
 use js_sys::Function;
 use wasm_bindgen::JsValue;
 
-/// A rewrite of one of the model's aggregates.
 pub(crate) struct RewriteDef {
     pub name: Name,
     pub aggregate: Name,
@@ -19,7 +16,6 @@ pub(crate) struct RewriteDef {
     pub changes: Option<Vec<String>>,
 }
 
-/// A compaction of one of the model's aggregates.
 pub(crate) struct CompactionDef {
     pub name: Name,
     pub aggregate: Name,

@@ -1,5 +1,3 @@
-//! A story by name's steps about sagas.
-
 use crate::block::Name;
 use crate::dynamic::{Key, Val};
 use crate::saga::{SagaExpected, SagaStatus};

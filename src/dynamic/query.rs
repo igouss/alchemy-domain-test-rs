@@ -48,7 +48,6 @@ pub(crate) type BuildQuery = Rc<dyn Fn(&mut Resources) -> Result<QueryHandler, F
 /// Builds a paged query for one run, over the run's resources.
 pub(crate) type BuildPagedQuery = Rc<dyn Fn(&mut Resources) -> Result<PagedQueryHandler, Fault>>;
 
-/// A paged query as one run built it.
 #[derive(Clone)]
 pub(crate) struct PagedQueryHandler {
     /// The page sizes (upstream's `take`, an option of the implementation each
@@ -72,7 +71,7 @@ pub(crate) struct PageSizes {
 }
 
 impl PageSizes {
-    /// Upstream's: 50 rows a page, 500 at most.
+    /// Upstream's.
     pub(crate) const UPSTREAM: PageSizes = PageSizes { default: 50, max: 500 };
 }
 
@@ -83,7 +82,6 @@ pub(crate) enum QueryBuild {
     Paged(BuildPagedQuery),
 }
 
-/// A query as one run built it.
 #[derive(Clone)]
 pub(crate) enum BuiltQuery {
     Single(QueryHandler),

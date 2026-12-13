@@ -22,7 +22,7 @@ use crate::model::ModelDef;
 pub(crate) enum RewriteFailure<E> {
     Refused(E),
     Unlisted(Unlisted),
-    /// A compaction's `archive` failed: the compaction's name, and its defect.
+    /// A compaction's `archive` failed.
     Archive(Name, Defect),
     /// A replacement or a roll-up holds an event the aggregate does not
     /// store: one it does not declare, or one that holds a value still plain.
@@ -131,7 +131,6 @@ impl Inner {
         rewritten
     }
 
-    /// Run a rewrite: see [`rewrite`](Self::rewrite).
     fn rewrite_on(
         &mut self,
         setup: &Setup,
@@ -286,7 +285,6 @@ impl Inner {
         Ok(copies)
     }
 
-    /// Change the journal's copies as a rewrite changed the events.
     fn apply_copies(&mut self, copies: Vec<(usize, Option<Val>)>) {
         for (index, next) in copies.into_iter().rev() {
             match next {

@@ -1,5 +1,3 @@
-//! An aggregate's callbacks.
-
 use super::{envelope_of, services, snapshot, threw};
 use crate::dynamic::Fault;
 use crate::wasm::def::ModelDef;

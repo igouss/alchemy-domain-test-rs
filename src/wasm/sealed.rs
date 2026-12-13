@@ -79,7 +79,6 @@ pub(crate) fn write(sealed: &Sealed<String>, json: &str) -> JsValue {
     ])
 }
 
-/// Why a value does not open.
 pub(crate) enum Unopened {
     /// It is not a sealed value: a misuse.
     NotSealed,

@@ -1,12 +1,9 @@
-//! The projections, and the streams they write.
-
 use super::{Handlers, Sources};
 use crate::block::{Name, Origin};
 use crate::wasm::js::{self, get, invalid};
 use js_sys::Function;
 use wasm_bindgen::JsValue;
 
-/// A projection.
 pub(crate) struct ProjectionDef {
     pub name: Name,
     pub from: Vec<Origin>,

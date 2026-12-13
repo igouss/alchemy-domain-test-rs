@@ -1,5 +1,3 @@
-//! One rule of a report, how far it holds, and the shortest sequence found that breaks it.
-
 use crate::story::{ScriptStep, story_lines};
 use std::fmt;
 

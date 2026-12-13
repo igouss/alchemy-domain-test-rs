@@ -1,5 +1,3 @@
-//! The functions of `runtime.js`, and helpers to read and build JavaScript objects.
-
 use crate::Defect;
 use crate::dynamic::Fault;
 use crate::wasm::driven::Driven;

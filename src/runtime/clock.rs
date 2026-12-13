@@ -1,5 +1,3 @@
-//! A moment on a run's clock.
-
 use crate::Timestamp;
 use crate::time::millis;
 use std::time::Duration;
@@ -15,10 +13,7 @@ impl Moment {
         Moment(millis)
     }
 
-    /// The moment `at` names.
-    ///
-    /// # Panics
-    /// On a symbolic `at`, as [`Timestamp::millis`] does.
+    /// Panics on a symbolic `at`, as [`Timestamp::millis`] does.
     #[track_caller]
     pub(crate) fn of(at: Timestamp) -> Moment {
         Moment(at.millis())
@@ -29,8 +24,6 @@ impl Moment {
         Moment(self.0.saturating_add(millis(by)))
     }
 
-    /// The time from `earlier` to this one: none when `earlier` is the
-    /// later, as with std's `Instant::duration_since`.
     pub(crate) fn duration_since(self, earlier: Moment) -> Duration {
         Duration::from_millis(u64::try_from(self.0.saturating_sub(earlier.0)).unwrap_or(0))
     }

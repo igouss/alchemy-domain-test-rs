@@ -1,5 +1,3 @@
-//! A saga's spec: the task each run is.
-
 use crate::dynamic::{SagaHandler, SagaSpec};
 use crate::model::Resources;
 use crate::wasm::def::ModelDef;

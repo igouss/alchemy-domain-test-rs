@@ -1,5 +1,3 @@
-//! A dynamic story's steps about commands.
-
 use crate::dynamic::Val;
 use crate::runtime::{Cause, Run};
 use crate::story::{Carried, Expected, ExpectedEvents, Sending, Step, StreamId, summarize_all};

@@ -100,7 +100,7 @@ pub(crate) struct Guides {
 /// each guide is at most the bytes its pin in `[guides]` says, each has a pin, and each pin is a
 /// guide's: what fails that, then each guide under its pin, and how many files there are of each.
 pub(crate) fn sizes(files: &[String]) -> Fallible<(Found, Found, Guides)> {
-    let pins = Expected::read()?.table(SIZES)?;
+    let pins = Expected::read()?.table(&[SIZES])?;
     let (not_guides, guides): (Vec<&str>, Vec<&str>) = files
         .iter()
         .map(String::as_str)

@@ -1,6 +1,3 @@
-//! Who reads a view or a stream, as the runtime holds it: the request contexts a client's read
-//! is sent with, whether it declares rejections, and the validator that judges each read.
-
 use super::{Fault, Val};
 use crate::Exit;
 use crate::context::ContextKey;

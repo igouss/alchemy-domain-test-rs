@@ -50,7 +50,6 @@ impl StreamSpec {
     }
 }
 
-/// One input a projection handles.
 #[derive(Debug)]
 pub(crate) struct InputVal<'a> {
     pub key: &'a str,
@@ -122,7 +121,6 @@ pub(crate) type Rewriter<'a> =
 pub(crate) type BuildProjection =
     Rc<dyn Fn(&mut Resources) -> Result<Rc<dyn ProjectionHandler>, Fault>>;
 
-/// One source a projection consumes.
 #[derive(Clone)]
 pub(crate) struct ProjectionSourceSpec {
     pub(crate) origin: Origin,
@@ -206,7 +204,6 @@ impl ProjectionSpec {
 /// One entry of a stream key, as the runtime keeps it.
 #[derive(Clone, Debug)]
 pub(crate) struct EntryVal {
-    /// The event the projection appended to the key.
     pub event: Val,
     /// Its number on the key, from 1.
     pub seq: u64,

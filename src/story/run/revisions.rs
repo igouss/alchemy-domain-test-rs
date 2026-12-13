@@ -1,5 +1,3 @@
-//! The steps that revise recorded events.
-
 use crate::story::{Revise, StepFailed, StreamId};
 
 use super::{Fail, StoryRun};

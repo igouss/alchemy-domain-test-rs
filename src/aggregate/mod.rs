@@ -3,9 +3,7 @@
 //! it lists ([`Handles`](crate::Handles)) against its state, and its state is the fold of
 //! the events it recorded ([`Envelope`](crate::Envelope) says where and when each was).
 //! Its rules are [`Invariant`](crate::Invariant)s and [`Transition`]s, a transition over the
-//! [`Step`] a command took; a [`Ref`] names one instance, and [`Cx`](crate::Cx) is
-//! what `decide` sees besides the state and the command. This module holds what the crate's
-//! root does not.
+//! [`Step`] a command took.
 
 #[cfg(feature = "wasm")]
 mod binding;

@@ -16,7 +16,7 @@ fn requested(amount: u32, requested_by: CurrentActor, needs_approval: bool) -> T
     }
 }
 
-/// Upstream: cluster-domain Bank.story.test.ts "a transfer debits the source, credits the destination and completes"
+/// Upstream: cluster-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn a_transfer_debits_the_source_credits_the_destination_and_completes() {
@@ -46,7 +46,7 @@ fn a_transfer_debits_the_source_credits_the_destination_and_completes() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cloudflare-domain Bank.story.test.ts "a transfer completes: the process manager drives both accounts"
+/// Upstream: cloudflare-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn a_transfer_completes_the_process_manager_drives_both_accounts() {
@@ -77,7 +77,7 @@ fn a_transfer_completes_the_process_manager_drives_both_accounts() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cluster-domain Bank.story.test.ts "a transfer from someone else's account fails without moving money"
+/// Upstream: cluster-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn a_transfer_from_someone_elses_account_fails_without_moving_money() {
@@ -101,7 +101,7 @@ fn a_transfer_from_someone_elses_account_fails_without_moving_money() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cloudflare-domain Bank.story.test.ts "a customer can't move money out of someone else's account with a transfer"
+/// Upstream: cloudflare-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn a_customer_cant_move_money_out_of_someone_elses_account_with_a_transfer() {
@@ -120,7 +120,7 @@ fn a_customer_cant_move_money_out_of_someone_elses_account_with_a_transfer() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cluster-domain Bank.story.test.ts "a transfer to an unopened account is refunded"
+/// Upstream: cluster-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn a_transfer_to_an_unopened_account_is_refunded() {
@@ -157,7 +157,7 @@ fn a_transfer_to_an_unopened_account_is_refunded() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cluster-domain Bank.story.test.ts "a transfer to the same account is rejected"
+/// Upstream: cluster-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn a_transfer_to_the_same_account_is_rejected() {
@@ -168,7 +168,7 @@ fn a_transfer_to_the_same_account_is_rejected() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cloudflare-domain Bank.story.test.ts "a large transfer waits for a support agent's approval"
+/// Upstream: cloudflare-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn a_large_transfer_waits_for_a_support_agents_approval() {
@@ -221,7 +221,7 @@ fn a_large_transfer_waits_for_a_support_agents_approval() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cloudflare-domain Bank.story.test.ts "an unapproved transfer expires when its approval window closes"
+/// Upstream: cloudflare-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn an_unapproved_transfer_expires_when_its_approval_window_closes() {
@@ -251,7 +251,7 @@ fn an_unapproved_transfer_expires_when_its_approval_window_closes() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cloudflare-domain Bank.story.test.ts "a transfer to a closed account is compensated"
+/// Upstream: cloudflare-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn a_transfer_to_a_closed_account_is_compensated() {

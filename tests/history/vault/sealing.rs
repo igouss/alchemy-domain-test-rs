@@ -21,7 +21,7 @@ fn plain(subject: &str, name: &str) -> Sealed<Str> {
     Sealed::plain(subject, name)
 }
 
-/// Upstream: Vault.test.ts "the test Vault seals the same value the same way, and shreds"
+/// Upstream: Vault.test.ts.
 #[test]
 #[story]
 fn the_test_vault_seals_the_same_value_the_same_way_and_shreds() {
@@ -37,7 +37,7 @@ fn the_test_vault_seals_the_same_value_the_same_way_and_shreds() {
         .check_on(&InMemory::new(customers()));
 }
 
-/// Upstream: Vault.test.ts "a sealed command sent again with the same id and input answers its first receipt"
+/// Upstream: Vault.test.ts.
 #[test]
 #[story]
 fn a_sealed_command_sent_again_with_the_same_id_and_input_answers_its_first_receipt() {
@@ -56,7 +56,7 @@ fn a_sealed_command_sent_again_with_the_same_id_and_input_answers_its_first_rece
         .check_on(&InMemory::new(customers()));
 }
 
-/// Upstream: Vault.test.ts "shredding a subject's key leaves every copy unreadable, and changes no event"
+/// Upstream: Vault.test.ts.
 #[test]
 #[story]
 fn shredding_a_subjects_key_leaves_every_copy_unreadable_and_changes_no_event() {
@@ -80,7 +80,7 @@ fn shredding_a_subjects_key_leaves_every_copy_unreadable_and_changes_no_event() 
         .check_on(&InMemory::new(customers()));
 }
 
-/// Upstream: Vault.test.ts "a scheduled command is stored sealed"
+/// Upstream: Vault.test.ts.
 #[test]
 #[story]
 fn a_scheduled_command_is_stored_sealed() {
@@ -98,7 +98,7 @@ fn a_scheduled_command_is_stored_sealed() {
     assert_eq!(named, Named { name: Some("Samuel") });
 }
 
-/// Upstream: Vault.test.ts "a plain value that reaches an event outside a command is never stored"
+/// Upstream: Vault.test.ts.
 #[test]
 #[story]
 fn a_plain_value_that_reaches_an_event_outside_a_command_is_never_stored() {

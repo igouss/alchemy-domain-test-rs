@@ -43,7 +43,7 @@ fn balances<const N: usize>(accounts: [(&str, i64); N]) -> BTreeMap<String, Int>
         .collect()
 }
 
-/// Upstream: cloudflare-domain Bank.story.test.ts "registering claims the username with it, then opens a main account"
+/// Upstream: cloudflare-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn registering_claims_the_username_with_it_then_opens_a_main_account() {
@@ -65,7 +65,7 @@ fn registering_claims_the_username_with_it_then_opens_a_main_account() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cloudflare-domain Bank.story.test.ts "erasing a customer removes their name from everything built from it"
+/// Upstream: cloudflare-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn erasing_a_customer_removes_their_name_from_everything_built_from_it() {
@@ -95,10 +95,8 @@ fn erasing_a_customer_removes_their_name_from_everything_built_from_it() {
             OfCustomer { customer_id: "c-1" },
             AddressReply { address: Some("1 Main St") },
         )
-        // The operator who handles the customer's request starts the erasure.
         .start(EraseCustomer, "c-1", ())
         .saga(EraseCustomer, "c-1", SagaStatus::Completed(()))
-        // The customer and the claim on their username are gone.
         .state(&Customer::at("c-1"), CustomerState::New)
         .state(&sams, ClaimState::Free)
         // The account keeps what it did, without the name: its first event was rewritten.
@@ -117,7 +115,6 @@ fn erasing_a_customer_removes_their_name_from_everything_built_from_it() {
         .view_is(CustomerDashboard, "c-1", |dashboard| {
             dashboard.name.is_none() && dashboard.balances == balances([("c-1-main", 500)])
         })
-        // The card that carried the name was removed from its stream.
         .streamed_nothing(AccountCard, "c-1-main")
         // The address is where it was, and no longer opens: its key was shredded.
         .state(&contact, Contact { address: Some(sealed) })
@@ -131,7 +128,7 @@ fn erasing_a_customer_removes_their_name_from_everything_built_from_it() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cloudflare-domain Bank.story.test.ts "a taken username rejects the registration, and nothing is recorded"
+/// Upstream: cloudflare-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn a_taken_username_rejects_the_registration_and_nothing_is_recorded() {
@@ -143,7 +140,6 @@ fn a_taken_username_rejects_the_registration_and_nothing_is_recorded() {
         .rejected(RegistrationRejection::UsernameTaken)
         .then_nothing(&c2)
         .then_nothing(&Account::at(main_account_id("c-2")))
-        // The customer can try again with another name.
         .when(register("c-2", "alex", "alex"))
         .then(&c2, [registered("alex", "alex")])
         .then(&UsernameClaim::at("alex"), [ClaimEvent::UsernameClaimed { customer_id: "c-2" }])
@@ -151,7 +147,7 @@ fn a_taken_username_rejects_the_registration_and_nothing_is_recorded() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cloudflare-domain Bank.story.test.ts "only agents reassign accounts, and the dashboards re-key"
+/// Upstream: cloudflare-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn only_agents_reassign_accounts_and_the_dashboards_re_key() {

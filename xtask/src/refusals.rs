@@ -9,7 +9,6 @@ use crate::{Fallible, root, state_dir, target_dir};
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
-/// Where the fixtures are, from the workspace's root.
 const FIXTURES: &str = "xtask/refusals";
 
 /// Each fixture that compiles, whose error is not the one kept beside it in `<fixture>.expected`, or
@@ -52,7 +51,6 @@ pub(crate) fn check() -> Fallible<(Found, usize)> {
     Ok((found, fixtures.len()))
 }
 
-/// The fixtures, by name.
 fn fixtures() -> Fallible<Vec<PathBuf>> {
     let mut fixtures = Vec::new();
     for entry in std::fs::read_dir(root()?.join(FIXTURES))? {

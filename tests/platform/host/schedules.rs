@@ -42,7 +42,7 @@ fn an_unscheduled_command_never_fires_on_the_host_s_clock() {
     assert_eq!(balance(&bank, "a-3"), 0);
 }
 
-/// Upstream: Schedule.test.ts "schedule returns the command id and when it is due, to cancel it by"
+/// Upstream: Schedule.test.ts.
 #[test]
 #[story]
 fn schedule_returns_the_command_id_and_when_it_is_due_to_cancel_it_by() {
@@ -121,7 +121,6 @@ fn scheduling_again_after_the_command_ran_arms_it_again() {
         .schedule(Deposit { id: "a-10", amount: 1 }, Due::after(Duration::from_hours(1)).id("x"))
         .unwrap();
     assert_eq!(receipt.command_id, "x");
-    // The new one is pending: it can be cancelled.
     host.unschedule(&a10, "x").unwrap();
 }
 

@@ -1,5 +1,3 @@
-//! Steps about calls to external operations.
-
 use super::{partial, predicate, text, value};
 use crate::dynamic::Val;
 use crate::story::DynStory;
@@ -8,7 +6,6 @@ use crate::wasm::def::ModelDef;
 use crate::wasm::js::{self, get, has, invalid};
 use wasm_bindgen::JsValue;
 
-/// A `Call` step: a call to an external operation.
 pub(super) fn call(def: &ModelDef, story: DynStory, step: &JsValue) -> Result<DynStory, JsValue> {
     let at = def.operation(&text(step, "system")?, &text(step, "operation")?)?;
     let operation = def.operations[at].reference();
@@ -26,7 +23,6 @@ pub(super) fn call(def: &ModelDef, story: DynStory, step: &JsValue) -> Result<Dy
     })
 }
 
-/// An `Answer` step: how a stubbed call ends.
 pub(super) fn answer(def: &ModelDef, story: DynStory, step: &JsValue) -> Result<DynStory, JsValue> {
     let at = def.operation(&text(step, "system")?, &text(step, "operation")?)?;
     let operation = def.operations[at].reference();

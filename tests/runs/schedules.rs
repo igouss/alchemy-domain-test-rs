@@ -119,7 +119,7 @@ fn holds() -> InMemory {
     )
 }
 
-/// Upstream: Schedule.test.ts "a scheduled command fires when it is due"
+/// Upstream: Schedule.test.ts.
 #[test]
 #[story]
 fn a_scheduled_command_fires_when_it_is_due() {
@@ -133,7 +133,7 @@ fn a_scheduled_command_fires_when_it_is_due() {
         .check_on(&holds());
 }
 
-/// Upstream: Schedule.test.ts "an unscheduled command never fires"
+/// Upstream: Schedule.test.ts.
 #[test]
 #[story]
 fn an_unscheduled_command_never_fires() {
@@ -168,7 +168,7 @@ fn unscheduling_cancels_only_that_instance_s_command() {
         .check_on(&holds());
 }
 
-/// Upstream: Schedule.test.ts "a release after the command fired is still recorded"
+/// Upstream: Schedule.test.ts.
 #[test]
 #[story]
 fn a_release_after_the_command_fired_is_still_recorded() {
@@ -312,7 +312,7 @@ fn tickets() -> InMemory {
     )
 }
 
-/// Upstream: Schedule.test.ts "a timer that fired as a no-op fires again once armed again"
+/// Upstream: Schedule.test.ts.
 #[test]
 #[story]
 fn a_timer_that_fired_as_a_no_op_fires_again_once_armed_again() {
@@ -331,7 +331,7 @@ fn a_timer_that_fired_as_a_no_op_fires_again_once_armed_again() {
         .check_on(&tickets());
 }
 
-/// Upstream: Schedule.test.ts "a pending timer is replaced, not doubled"
+/// Upstream: Schedule.test.ts.
 #[test]
 #[story]
 fn a_pending_timer_is_replaced_not_doubled() {

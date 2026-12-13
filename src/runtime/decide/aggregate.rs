@@ -1,5 +1,3 @@
-//! A command at its aggregate's instance.
-
 use crate::Cx;
 use crate::Exit;
 use crate::aggregate::{Commit, Receipt};
@@ -11,8 +9,6 @@ use super::invariants::Change;
 use super::{Decided, Deciding, Undecided, traced};
 
 impl Deciding<'_> {
-    /// Decide a command on the instance `id` of the aggregate at
-    /// `aggregate` (its command at `at`) and record what it decided.
     pub(super) fn on_aggregate(
         &self,
         aggregate: usize,
@@ -55,9 +51,7 @@ impl Deciding<'_> {
         for event in &events {
             declares.event(&spec.name, &decider.name, event)?;
         }
-        // An event the aggregate does not store: the command dies with it.
         spec.stores(&events)?;
-        // Events that would break an invariant, in a run that enforces them: so does it.
         self.enforce(&decider.name, &[Change { aggregate, id, events: &events }])?;
         let tags = traced::tags(self.span, &setup.telemetry, &events);
         let count = events.len() as u64;

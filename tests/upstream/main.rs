@@ -34,8 +34,6 @@ fn commands(rule: &Rule) -> Vec<&str> {
         .collect()
 }
 
-// ------------------------------------------------------------ a counter
-
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
 struct CounterState {
     count: Int,

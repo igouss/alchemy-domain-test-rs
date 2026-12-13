@@ -1,5 +1,3 @@
-//! A command at its decision, over the instances it reads.
-
 use crate::Cx;
 use crate::aggregate::{Commit, Receipt};
 use crate::block::StreamRef;

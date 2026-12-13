@@ -1,6 +1,3 @@
-//! The steps that set what the model runs in: the clock, the vault and
-//! services.
-
 use crate::Timestamp;
 use crate::dynamic::{Advance, Key};
 use crate::host::HostError;
@@ -30,7 +27,6 @@ impl StoryRun<'_, '_> {
                 .compared(format!("{} or later", now.to_iso()), at.to_iso()));
         }
         self.rt.state_mut().now = moved;
-        // Scheduled commands that are now due fire, and their policies run.
         self.settle().await
     }
 

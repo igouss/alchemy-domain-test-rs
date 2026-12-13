@@ -1,5 +1,3 @@
-//! A view's spec, with a source spec per source it folds.
-
 use super::{keyed, source_state};
 use crate::block::Origin;
 use crate::dynamic::{DeliveryVal, Fault, FoldVal, Val, ViewSourceSpec, ViewSpec};

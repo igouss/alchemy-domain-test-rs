@@ -1,9 +1,6 @@
-//! What the runtime keeps its runs, signals and schedules by.
-
 use crate::block::{Name, StreamRef};
 use std::fmt;
 
-/// One run of a saga.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) struct RunKey {
     pub saga: Name,
@@ -23,15 +20,12 @@ impl fmt::Display for RunKey {
     }
 }
 
-/// A signal of one saga run, by its name.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct SignalKey {
     pub run: RunKey,
     pub signal: Name,
 }
 
-/// A command scheduled on an aggregate instance's stream, by the id it is
-/// scheduled under.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct ScheduleKey {
     pub stream: StreamRef,

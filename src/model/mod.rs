@@ -4,10 +4,7 @@
 //! [`Model::builder`](crate::Model::builder)), which checks the declaration as it
 //! builds: each problem it finds is a [`DefinitionProblem`] of the
 //! [`DefinitionError`](crate::DefinitionError) it refuses with. Each run of the model builds
-//! its handlers afresh over one [`Resources`]; [`Services`] are what a
-//! command's middleware (or a story) provides; a model's rules read the
-//! [`World`], and a relation is given an [`Instance`] of each aggregate it
-//! names.
+//! its handlers afresh over one [`Resources`].
 //!
 //! # Examples
 //!

@@ -35,7 +35,6 @@ pub(crate) enum FoldMode {
     Replay,
 }
 
-/// One delivery folded into one key of a view.
 struct KeyFold<'a> {
     view: &'a ViewSpec,
     source: &'a ViewSourceSpec,

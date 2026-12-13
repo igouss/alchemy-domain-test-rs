@@ -21,7 +21,6 @@ impl Inner {
         self.counter
     }
 
-    /// The next position in a projection key's input log.
     pub(crate) fn next_position(&mut self, projection: usize, key: &str) -> u64 {
         let positions = &mut self.positions[projection];
         if let Some(last) = positions.get_mut(key) {
@@ -64,7 +63,6 @@ impl Inner {
         self.instance(aggregate, id).map_or(0, |instance| instance.version)
     }
 
-    /// Hold a stream's state, after a commit, against its aggregate's invariants.
     fn hold_invariants(&mut self, spec: &AggregateSpec, at: usize) {
         let after = self.streams[at].state.clone();
         for rule in &spec.invariants {
@@ -113,9 +111,8 @@ impl Inner {
     /// Record events on an instance as history a story is given: fold them
     /// into its state, the views and the projections.
     ///
-    /// # Errors
-    /// The first event its aggregate does not store (one it does not
-    /// declare, or one that holds a value still plain): then none is recorded.
+    /// Fails at the first event its aggregate does not store (one it does not declare, or one that
+    /// holds a value still plain): then none is recorded.
     pub(crate) fn commit(
         &mut self,
         setup: &Setup,
@@ -210,7 +207,6 @@ impl Inner {
         self.polling.access.write(Resource::Stream(stream));
     }
 
-    /// Queue a task, running in `span` if it runs in one.
     pub(crate) fn spawn(
         &mut self,
         base: String,
@@ -313,7 +309,6 @@ impl Inner {
         }
     }
 
-    /// Move the clock forward by `by`, held at its last millisecond rather than past it.
     pub(crate) fn advance(&mut self, by: Duration) {
         self.now = self.now.saturating_add(by);
     }
@@ -349,7 +344,6 @@ impl Inner {
         }
     }
 
-    /// The first task queued whose state is one of these.
     pub(super) fn first(&self, state: impl Fn(&TaskState) -> bool) -> Option<u64> {
         let (id, _) = self.tasks.iter().find(|(_, task)| state(&task.state))?;
         Some(*id)
@@ -373,13 +367,11 @@ impl Inner {
         ready
     }
 
-    /// One key of the view `V`, if any event reached it.
     pub(crate) fn view_state<V: View>(&self, key: &str) -> Option<&V::State> {
         (self.views.get(&(Name::of_static(V::NAME), key.to_string())))
             .and_then(|state| state.downcast_ref::<V::State>())
     }
 
-    /// Every entry appended to a key of the stream `St`, in order.
     pub(crate) fn entries_at<St: Stream>(&self, key: &str) -> Vec<Entry<St>> {
         (self.entries.get(&(Name::of_static(St::NAME), key.to_string())))
             .map_or_else(Vec::new, |log| entries_of::<St>(log))

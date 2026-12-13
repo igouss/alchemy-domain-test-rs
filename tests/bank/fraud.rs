@@ -90,7 +90,7 @@ fn split_withdrawals_that_cross_the_daily_threshold_are_reviewed() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cloudflare-domain Bank.story.test.ts "race: the account is closed while the fraud check is pending"
+/// Upstream: cloudflare-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn race_the_account_is_closed_while_the_fraud_check_is_pending() {
@@ -135,7 +135,7 @@ fn a_scoring_outage_freezes_nothing() {
         .check_on(&in_memory());
 }
 
-/// Upstream: cloudflare-domain Bank.story.test.ts "an unanswered external system call fails the story"
+/// Upstream: cloudflare-domain Bank.story.test.ts.
 #[test]
 #[story]
 fn an_unanswered_external_system_call_fails_the_story() {

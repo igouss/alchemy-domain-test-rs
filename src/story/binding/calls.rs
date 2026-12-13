@@ -1,6 +1,3 @@
-//! A story by name's steps about calls to external operations: `call`, the answers of a stubbed
-//! one, and how a real one ended.
-
 use crate::dynamic::{OperationRef, Val};
 use crate::story::{Check, DynStory, Ending, Op};
 use crate::{Defect, Exit};

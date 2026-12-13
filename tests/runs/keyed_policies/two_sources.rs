@@ -143,7 +143,7 @@ impl Reacts<Payment> for LargeMovements {
     }
 }
 
-/// Upstream: Projection.test.ts "a keyed policy runs per route, over two sources"
+/// Upstream: Projection.test.ts.
 #[test]
 #[story]
 fn a_keyed_policy_runs_per_route_over_two_sources() {

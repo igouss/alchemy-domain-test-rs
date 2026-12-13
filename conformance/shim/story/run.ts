@@ -44,7 +44,6 @@ export const runOnWasm = (domain: any, options: any, model: Model, steps: Readon
     hostSagas(session);
     hostVault(session);
     const { buildRun, releaseRun } = storyLayer(session);
-    // The model, for the binding.
     const { aggregateDefs, decisionDefs } = deciders(session);
     const { viewDefs, policyDefs, projectionDefs } = consumers(session);
     const { rewriteDefs, compactionDefs } = revisions(session);
@@ -54,7 +53,6 @@ export const runOnWasm = (domain: any, options: any, model: Model, steps: Readon
     const translated = translateSteps(session, steps);
     if (!Array.isArray(translated)) return translated;
 
-    // --- define and run
     let defined: any;
     try {
       defined = wasm.defineModel({

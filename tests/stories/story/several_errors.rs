@@ -109,7 +109,7 @@ fn doors() -> InMemory {
     )
 }
 
-/// Upstream: Story.test.ts "fails a pending call with each declared error"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn fails_a_pending_call_with_each_declared_error() {
@@ -128,7 +128,7 @@ fn fails_a_pending_call_with_each_declared_error() {
         .check_on(&doors().stub::<SetCode>());
 }
 
-/// Upstream: Story.test.ts "answers a call with its success when it declares several errors"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn answers_a_call_with_its_success_when_it_declares_several_errors() {
@@ -146,7 +146,7 @@ fn answers_a_call_with_its_success_when_it_declares_several_errors() {
         .check_on(&doors().stub::<SetCode>());
 }
 
-/// Upstream: Story.test.ts "a real call fails with either declared error"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn a_real_call_fails_with_either_declared_error() {

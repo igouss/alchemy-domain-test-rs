@@ -30,9 +30,7 @@ pub(crate) fn start(
         match story.run_on(&model).await {
             Ok(()) => Ok(outcome(Ok(()))),
             Err(Halt::Failed(failure)) => Ok(outcome(Err(failure))),
-            // A callback failed: the run rejects with its error.
             Err(Halt::Faulted(fault)) => Err(js::error_of(&fault)),
-            // Its handlers, as a run built them, refuse the model.
             Err(Halt::Refused(error)) => Err(js::invalid(error)),
         }
     };

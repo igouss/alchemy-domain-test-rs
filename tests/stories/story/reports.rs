@@ -11,7 +11,7 @@ fn events_so_far(failed: &StoryFailure) -> Vec<(String, Vec<String>)> {
     (failed.events().iter()).map(|(stream, events)| (stream.to_string(), events.clone())).collect()
 }
 
-/// Upstream: Story.test.ts "a failed then reports every step and the events so far"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn a_failed_then_reports_every_step_and_the_events_so_far() {
@@ -46,7 +46,7 @@ fn a_failed_then_reports_every_step_and_the_events_so_far() {
     );
 }
 
-/// Upstream: Story.test.ts "an unasserted rejection is marked on its command"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn an_unasserted_rejection_is_marked_on_its_command() {
@@ -62,7 +62,7 @@ fn an_unasserted_rejection_is_marked_on_its_command() {
     assert_snapshot!("an_unasserted_rejection_is_marked_on_its_command", failed.to_string());
 }
 
-/// Upstream: Story.test.ts "a wrong rejection shows what was expected and what came"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn a_wrong_rejection_shows_what_was_expected_and_what_came() {
@@ -89,7 +89,7 @@ impl Reacts<Counter> for Boom {
     }
 }
 
-/// Upstream: Story.test.ts "a failed policy is marked on the step that ran it"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn a_failed_policy_is_marked_on_the_step_that_ran_it() {
@@ -114,7 +114,7 @@ fn a_failed_policy_is_marked_on_the_step_that_ran_it() {
     assert_snapshot!("a_failed_policy_is_marked_on_the_step_that_ran_it", failed.to_string());
 }
 
-/// Upstream: Story.test.ts "fails on a committed event no step asserts"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn fails_on_a_committed_event_no_step_asserts() {
@@ -132,7 +132,7 @@ fn fails_on_a_committed_event_no_step_asserts() {
     assert_snapshot!("fails_on_a_committed_event_no_step_asserts", failed.to_string());
 }
 
-/// Upstream: Story.test.ts "fails on the events after the ones a then names"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn fails_on_the_events_after_the_ones_a_then_names() {
@@ -150,7 +150,7 @@ fn fails_on_the_events_after_the_ones_a_then_names() {
     );
 }
 
-/// Upstream: Story.test.ts "fails on events a policy commits on a stream no step names"
+/// Upstream: Story.test.ts.
 #[test]
 #[story]
 fn fails_on_events_a_policy_commits_on_a_stream_no_step_names() {

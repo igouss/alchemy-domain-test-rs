@@ -29,25 +29,24 @@
 use super::{RunKey, ScheduleKey, SignalKey};
 use crate::block::{Name, StreamRef};
 
-/// Something a unit reads or writes.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Resource {
     /// An aggregate instance's stream (`Account/a-1`), or a view key
     /// (`AccountSummary/a-1`): its state and the events it emits.
     Stream(StreamRef),
     /// A key of a stream the projections write (`AccountCard/a-1`).
-    Entries { stream: Name, key: String },
+    Entries {
+        stream: Name,
+        key: String,
+    },
     /// A saga run: whether it runs, and how it ended.
     Run(RunKey),
-    /// A command scheduled under an id on an instance's stream.
     Schedule(ScheduleKey),
-    /// A signal of a saga run, completed or waited for.
     Signal(SignalKey),
     /// A subject's key in the story's vault: shredded, or opened with.
     Subject(String),
 }
 
-/// What one unit read and wrote.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Access {
     reads: Vec<Resource>,
@@ -77,7 +76,6 @@ impl Access {
         }
     }
 
-    /// One writes what the other reads or writes.
     pub(crate) fn conflicts(&self, other: &Access) -> bool {
         let meets = |writes: &[Resource], touched: &Access| {
             writes.iter().any(|resource| {
@@ -114,14 +112,12 @@ mod tests {
         assert!(writes_a.conflicts(&access(&[], &["A"])));
         assert!(writes_a.conflicts(&access(&["A"], &[])));
         assert!(access(&["A"], &[]).conflicts(&writes_a));
-        // Reads alone commute, as do units on different streams.
         assert!(!access(&["A"], &[]).conflicts(&access(&["A"], &[])));
         assert!(!writes_a.conflicts(&access(&["B"], &["B"])));
     }
 
     #[test]
     fn what_shares_a_name_is_still_two_things() {
-        // An aggregate instance, a view key and a stream key of one name and key.
         let instance = Resource::Stream(StreamRef::aggregate("Account", "1"));
         let view_key = Resource::Stream(StreamRef::view("Account", "1"));
         let entries = Resource::Entries { stream: "Account".into(), key: "1".into() };

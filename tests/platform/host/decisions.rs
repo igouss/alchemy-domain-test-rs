@@ -34,7 +34,7 @@ fn transfers() -> Host {
     Host::builder(model).build().unwrap()
 }
 
-/// Upstream: Rewrite.test.ts "a decision sent again after a rewrite answers with its events as they are now"
+/// Upstream: Rewrite.test.ts.
 #[test]
 #[story]
 fn a_decision_sent_again_after_a_rewrite_answers_with_its_events_as_they_are_now() {

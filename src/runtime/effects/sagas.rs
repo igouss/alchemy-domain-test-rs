@@ -1,5 +1,3 @@
-//! The effects of saga runs.
-
 use crate::Defect;
 use crate::block::Name;
 use crate::dynamic::{SagaRun, Val};
@@ -139,9 +137,6 @@ impl Effects {
 
     /// Whether the saga run these effects belong to goes on: `Interrupted`
     /// once it is interrupted (having read so).
-    ///
-    /// # Errors
-    /// The run is interrupted.
     pub(crate) fn interruption(&self) -> Result<(), Interrupted> {
         let Some(run) = &self.run else {
             return Ok(());

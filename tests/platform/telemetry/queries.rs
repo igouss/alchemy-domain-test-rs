@@ -93,7 +93,7 @@ fn a_query_span_records_only_what_its_handler_annotates() {
     all_ended_well(&recorder);
 }
 
-/// Upstream: Query.test.ts "counts queries by outcome"
+/// Upstream: Query.test.ts.
 #[test]
 #[story]
 fn counts_queries_by_outcome() {

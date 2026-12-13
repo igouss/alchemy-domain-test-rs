@@ -219,7 +219,6 @@ pub(crate) fn targets(rt: &Shared, key: &Key, command: &Val) -> Result<Vec<Strea
     }
 }
 
-/// What decides a command, found.
 enum At {
     Aggregate { aggregate: usize, command: usize, id: String },
     Decision { decision: usize, command: Name },
@@ -242,9 +241,6 @@ fn resolve(rt: &Shared, model: &ModelDef, key: &Key, command: &mut Val) -> Resul
 
 /// Send a command to what decides it, as a client does (upstream's
 /// `client.send`, Model.ts): in a span of its own, which the decide continues.
-///
-/// # Errors
-/// As [`decide`].
 pub(crate) fn send(
     rt: &Shared,
     key: &Key,
@@ -329,12 +325,10 @@ fn decide_at(
     decided.map(Ok)
 }
 
-/// A command being decided.
 struct Deciding<'a> {
     rt: &'a Shared,
     model: &'a ModelDef,
     command: &'a Val,
-    /// What the events it records carry.
     cause: &'a Rc<Cause>,
     /// What its receipt keeps to tell it apart (see [`SendMeta::fingerprint`]).
     fingerprint: Option<&'a Val>,

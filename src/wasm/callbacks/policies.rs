@@ -1,5 +1,3 @@
-//! A policy's callbacks.
-
 use super::keys::{Keyed, routed_keys};
 use super::threw;
 use crate::dynamic::Fault;
