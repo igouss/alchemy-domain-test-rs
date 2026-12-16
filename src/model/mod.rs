@@ -140,7 +140,7 @@ pub(crate) struct ModelDef {
     pub rules: Vec<ModelRule>,
     /// Who consumes each origin's events: indexed once the model is built
     /// ([`index_consumers`](Self::index_consumers)).
-    consumers: HashMap<Origin, Consumers>,
+    consumers: crate::runtime::FastMap<Origin, Consumers>,
 }
 
 /// Who consumes one origin's events: each view, projection and policy that
@@ -216,13 +216,14 @@ impl ModelDef {
             compactions: Vec::new(),
             operations: Vec::new(),
             rules: Vec::new(),
-            consumers: HashMap::new(),
+            consumers: crate::runtime::FastMap::default(),
         }
     }
 
     /// Index who consumes each origin's events, once everything is hosted.
     pub(crate) fn index_consumers(&mut self) {
-        let mut consumers: HashMap<Origin, Consumers> = HashMap::new();
+        let mut consumers: crate::runtime::FastMap<Origin, Consumers> =
+            crate::runtime::FastMap::default();
         for (v, view) in self.views.iter().enumerate() {
             for (s, source) in view.sources.iter().enumerate() {
                 let of = consumers.entry(source.origin.clone()).or_default();

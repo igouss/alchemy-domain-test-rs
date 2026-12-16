@@ -226,12 +226,18 @@ impl fmt::Display for NotFound {
 }
 
 /// Whether a `call_as` step already gave a call this name.
-pub(in crate::story) fn named<T>(calls: &[Call<T>], tag: &str) -> bool {
-    calls.iter().any(|call| call.tag.as_deref() == Some(tag))
+pub(in crate::story) fn named<'a, T: 'a>(
+    calls: impl IntoIterator<Item = &'a Call<T>>,
+    tag: &str,
+) -> bool {
+    calls.into_iter().any(|call| call.tag.as_deref() == Some(tag))
 }
 
-pub(in crate::story) fn shown<T>(dialect: &dyn Dialect, calls: &[Call<T>]) -> String {
+pub(in crate::story) fn shown<'a, T: 'a>(
+    dialect: &dyn Dialect,
+    calls: impl IntoIterator<Item = &'a Call<T>>,
+) -> String {
     let shown: Vec<String> =
-        calls.iter().map(|call| call.shown(&|args| dialect.show(args))).collect();
+        calls.into_iter().map(|call| call.shown(&|args| dialect.show(args))).collect();
     dialect.list(&shown)
 }

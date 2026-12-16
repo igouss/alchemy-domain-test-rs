@@ -192,7 +192,7 @@ impl Effects {
     /// others, named `what`; a policy's delivery is one turn, sends and all.
     pub(crate) async fn step(&self, what: impl FnOnce() -> String) {
         if self.run.is_some() {
-            pause(&self.rt, Note::Yielded(what())).await;
+            pause(&self.rt, Note::Yielded(what().into())).await;
         }
     }
 

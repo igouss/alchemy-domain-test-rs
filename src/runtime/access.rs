@@ -26,9 +26,8 @@
 //! more: a command refused in one order and accepted in another, and a unit
 //! that reads what another writes.
 
-use super::{RunKey, ScheduleKey, SignalKey, Unit};
+use super::{FastMap, RunKey, ScheduleKey, SignalKey, Unit};
 use crate::block::{Name, StreamRef};
-use std::collections::HashMap;
 use std::rc::Rc;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -115,7 +114,7 @@ impl Access {
 
 /// What each unit of a run read and wrote, as it ran.
 #[derive(Default)]
-pub(crate) struct Accesses(HashMap<Unit, Access>);
+pub(crate) struct Accesses(FastMap<Unit, Access>);
 
 impl Accesses {
     pub(crate) fn ran(&mut self, unit: &Unit, access: Access) {

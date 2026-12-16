@@ -8,8 +8,8 @@ use crate::model::Services;
 use crate::time::ClockAt;
 
 use super::{
-    Carried, DynStory, InSession, Outcome, ProbeCheck, QueryAnswer, QueryStep, Replies, Sending,
-    Step, StepFailed, StoryFailure, check_holds, failing, step_reports, with_carried,
+    Carried, DynStory, Fail, InSession, Outcome, ProbeCheck, QueryAnswer, QueryStep, Replies,
+    Sending, Step, StepFailed, StoryFailure, check_holds, failing, step_reports, with_carried,
 };
 
 pub(crate) async fn run_session<D: Driver>(
@@ -49,7 +49,7 @@ impl<D: Driver> SessionRun<'_, D> {
         for (index, step) in self.story.steps.iter().enumerate() {
             let at = index + 1;
             (self.replies).before_step(dialect, matches!(step, Step::Rejected { .. }))?;
-            self.step(at, step, &failing(at, step.kind())).await?;
+            self.step(at, step, failing(at, step.kind())).await?;
         }
         match self.replies.unasserted(dialect) {
             Some(unasserted) => Err(unasserted),
@@ -57,12 +57,7 @@ impl<D: Driver> SessionRun<'_, D> {
         }
     }
 
-    async fn step(
-        &mut self,
-        at: usize,
-        step: &Step,
-        fail: &dyn Fn(String) -> StepFailed,
-    ) -> Result<(), StepFailed> {
+    async fn step(&mut self, at: usize, step: &Step, fail: impl Fail) -> Result<(), StepFailed> {
         let dialect = &*self.story.dialect;
         match step {
             Step::When { command, command_id: None, carried: None } => {
@@ -93,7 +88,7 @@ impl<D: Driver> SessionRun<'_, D> {
         at: usize,
         command: &Sending,
         carried: Option<&Services>,
-        fail: &dyn Fn(String) -> StepFailed,
+        fail: impl Fail,
     ) -> Result<(), StepFailed> {
         let Sending { key, command } = command;
         let services = with_carried(&self.services, carried);
@@ -111,7 +106,7 @@ impl<D: Driver> SessionRun<'_, D> {
         &mut self,
         at: usize,
         step: &QueryStep,
-        fail: &dyn Fn(String) -> StepFailed,
+        fail: impl Fail,
     ) -> Result<(), StepFailed> {
         let page = step.page.clone().unwrap_or_default();
         let services = with_carried(&self.services, step.carried.as_ref());
@@ -132,18 +127,14 @@ impl<D: Driver> SessionRun<'_, D> {
         &mut self,
         name: &str,
         check: &ProbeCheck,
-        fail: &dyn Fn(String) -> StepFailed,
+        fail: impl Fail,
     ) -> Result<(), StepFailed> {
         let mut session =
             InSession { driver: self.driver, session: &mut self.session, services: &self.services };
         check_holds(name, check, &mut session).await.map_err(|not_held| fail(not_held.to_string()))
     }
 
-    async fn clock(
-        &mut self,
-        at: &ClockAt,
-        fail: &dyn Fn(String) -> StepFailed,
-    ) -> Result<(), StepFailed> {
+    async fn clock(&mut self, at: &ClockAt, fail: impl Fail) -> Result<(), StepFailed> {
         let at = at.time().map_err(|not_a_time| fail(not_a_time.to_string()))?;
         (self.driver)
             .set_clock(&mut self.session, at)
@@ -151,11 +142,7 @@ impl<D: Driver> SessionRun<'_, D> {
             .map_err(|defect| fail(defect.to_string()))
     }
 
-    async fn advance(
-        &mut self,
-        by: &Advance,
-        fail: &dyn Fn(String) -> StepFailed,
-    ) -> Result<(), StepFailed> {
+    async fn advance(&mut self, by: &Advance, fail: impl Fail) -> Result<(), StepFailed> {
         let by = by.forward().map_err(|not_forward| fail(not_forward.to_string()))?;
         (self.driver)
             .advance(&mut self.session, by)

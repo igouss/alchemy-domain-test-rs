@@ -6,7 +6,7 @@
 use crate::Exit;
 use crate::dynamic::Val;
 
-use super::{Dialect, FailedAt, Outcome, QueryExpect, ReadExpect, StepFailed, summarize};
+use super::{Dialect, Fail, FailedAt, Outcome, QueryExpect, ReadExpect, StepFailed, summarize};
 
 pub(crate) struct QueryAnswer<'a> {
     /// What was asked, as a rejection no step asserts names it: `the query AccountTotal`.
@@ -96,7 +96,7 @@ impl Replies {
         &mut self,
         dialect: &dyn Dialect,
         rejection: &Val,
-        fail: &dyn Fn(String) -> StepFailed,
+        fail: impl Fail,
     ) -> Result<(), StepFailed> {
         let brief = |value: &Val| summarize(dialect, value);
         if let Some(answer) = &self.answered {
@@ -131,7 +131,7 @@ impl Replies {
         &self,
         dialect: &dyn Dialect,
         reply: &Val,
-        fail: &dyn Fn(String) -> StepFailed,
+        fail: impl Fail,
     ) -> Result<(), StepFailed> {
         if self.answered.is_some() {
             return Err(fail(
@@ -160,7 +160,7 @@ impl Replies {
         dialect: &dyn Dialect,
         step: usize,
         asked: QueryAnswer<'_>,
-        fail: &dyn Fn(String) -> StepFailed,
+        fail: impl Fail,
     ) -> Result<(), StepFailed> {
         let QueryAnswer { what, query, input, answer, expect } = asked;
         let expects_rejection = matches!(expect, QueryExpect::Rejection);
@@ -180,7 +180,7 @@ impl Replies {
             }
             QueryExpect::Answer(check) => {
                 let label = format!("{query}({})", summarize(dialect, input));
-                check(dialect, &answer, &label, fail)
+                check(dialect, &answer, &label, &fail)
             }
         }
     }
@@ -193,7 +193,7 @@ impl Replies {
         dialect: &dyn Dialect,
         step: usize,
         read: ReadAnswer<'_>,
-        fail: &dyn Fn(String) -> StepFailed,
+        fail: impl Fail,
     ) -> Result<(), StepFailed> {
         let ReadAnswer { what, of, key, answer, expect } = read;
         let expects_rejection = matches!(expect, ReadExpect::Rejection);
@@ -243,7 +243,7 @@ impl Replies {
         name: &str,
         refused: Unasserted,
         expects_rejection: bool,
-        fail: &dyn Fn(String) -> StepFailed,
+        fail: impl Fail,
     ) -> Result<(), StepFailed> {
         let rejection = refused.rejection.clone();
         if !expects_rejection {

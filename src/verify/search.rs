@@ -3,9 +3,8 @@
 //! run by a front end that says what it broke. The shortest sequence found
 //! that breaks each property is kept.
 
-use crate::runtime::{Access, Accesses, Ready, Scheduler, Unit};
+use crate::runtime::{Access, Accesses, FastMap, Ready, Scheduler, Unit};
 use std::any::Any;
-use std::collections::HashMap;
 use std::future::{Future, poll_fn};
 use std::hash::Hash;
 use std::panic::{self, AssertUnwindSafe};
@@ -93,7 +92,7 @@ pub(super) struct Done<R: Runs + ?Sized> {
     pub(super) trace: Vec<R::Did>,
     pub(super) doing: Option<R::Doing>,
     pub(super) findings: Vec<FindingOf<R>>,
-    looked: HashMap<R::Looked, usize>,
+    looked: FastMap<R::Looked, usize>,
 }
 
 impl<R: Runs + ?Sized> Done<R> {
@@ -130,9 +129,9 @@ pub(super) enum Halt<S> {
 }
 
 pub(super) struct Tally<R: Runs> {
-    pub(super) looked: HashMap<R::Looked, usize>,
+    pub(super) looked: FastMap<R::Looked, usize>,
     /// The shortest finding kept for each property, and how it was found.
-    pub(super) kept: HashMap<R::Property, (FindingOf<R>, Found)>,
+    pub(super) kept: FastMap<R::Property, (FindingOf<R>, Found)>,
     /// Sequences of up to `depth` commands run, and walks.
     pub(super) sequences: usize,
     /// The longest length every sequence of which was run.
@@ -145,8 +144,8 @@ pub(super) struct Tally<R: Runs> {
 impl<R: Runs> Default for Tally<R> {
     fn default() -> Tally<R> {
         Tally {
-            looked: HashMap::new(),
-            kept: HashMap::new(),
+            looked: FastMap::default(),
+            kept: FastMap::default(),
             sequences: 0,
             searched: 0,
             walks: 0,
@@ -211,8 +210,12 @@ impl<R: Runs> Tally<R> {
         length: usize,
         picks: &mut dyn Picker,
     ) -> (Vec<FindingOf<R>>, Result<(), R::Stop>) {
-        let mut done =
-            Done { trace: Vec::new(), doing: None, findings: Vec::new(), looked: HashMap::new() };
+        let mut done = Done {
+            trace: Vec::new(),
+            doing: None,
+            findings: Vec::new(),
+            looked: FastMap::default(),
+        };
         let ran = unwinding(runs.run(length, picks, &mut done)).await;
         let ran = ran.unwrap_or_else(|payload| runs.died(&mut done, panic_message(&*payload)));
         let out_of_order = picks.out_of_order();

@@ -65,11 +65,7 @@ fn run_unit(
                 task.state = TaskState::Ready;
                 task.ticket = inner.next();
                 task.turn += 1;
-                task.label = if task.turn > 1 {
-                    format!("{} → {what} (step {})", task.base, task.turn).into()
-                } else {
-                    format!("{} → {what}", task.base).into()
-                };
+                task.yielded = Some(what);
                 true
             }
             (Poll::Pending, Some(Note::Busy)) => {

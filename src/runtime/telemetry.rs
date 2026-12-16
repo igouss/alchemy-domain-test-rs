@@ -146,6 +146,14 @@ pub(crate) enum Consumer {
 /// How a task span starts, at the time its first task first runs.
 type Describe = Box<dyn FnOnce(Timestamp) -> SpanStart>;
 
+struct TaskSpanState {
+    describe: Option<Describe>,
+    active: Option<ActiveSpan>,
+    /// Its tasks that have not ended.
+    tasks: usize,
+    worst: Ended,
+}
+
 /// The span a task runs in, shared by its tasks: a policy's reaction to one
 /// event for one key (upstream's one span per delivery, its routes inside,
 /// is a task per route here) or a saga run. It starts when its first task
@@ -154,11 +162,7 @@ type Describe = Box<dyn FnOnce(Timestamp) -> SpanStart>;
 pub(crate) struct TaskSpan {
     telemetry: Rc<RunTelemetry>,
     consumer: Consumer,
-    describe: RefCell<Option<Describe>>,
-    active: RefCell<Option<ActiveSpan>>,
-    /// Its tasks that have not ended.
-    tasks: Cell<usize>,
-    worst: RefCell<Ended>,
+    state: RefCell<TaskSpanState>,
 }
 
 impl TaskSpan {
@@ -173,49 +177,58 @@ impl TaskSpan {
             Rc::new(TaskSpan {
                 telemetry: telemetry.clone(),
                 consumer,
-                describe: RefCell::new(Some(Box::new(describe))),
-                active: RefCell::default(),
-                tasks: Cell::new(0),
-                worst: RefCell::new(Ended::Ok),
+                state: RefCell::new(TaskSpanState {
+                    describe: Some(Box::new(describe)),
+                    active: None,
+                    tasks: 0,
+                    worst: Ended::Ok,
+                }),
             })
         })
     }
 
     pub(crate) fn hold(&self) {
-        self.tasks.set(self.tasks.get() + 1);
+        self.state.borrow_mut().tasks += 1;
     }
 
     /// A task of it runs for the first time: it starts, unless another has.
     pub(crate) fn open(&self, now: Moment) {
-        if let Some(describe) = self.describe.borrow_mut().take() {
-            *self.active.borrow_mut() = self.telemetry.start(|| describe(now.into()));
+        let describe = self.state.borrow_mut().describe.take();
+        if let Some(describe) = describe {
+            let active = self.telemetry.start(|| describe(now.into()));
+            self.state.borrow_mut().active = active;
         }
     }
 
     /// The span, once started (and only when a tracer records it).
     pub(crate) fn active(&self) -> Option<ActiveSpan> {
-        self.active.borrow().clone()
+        self.state.borrow().active.clone()
     }
 
     /// A task of it ended: the last one ends the span and records the run.
     pub(crate) fn release(&self, now: Moment, ended: Ended) {
-        {
-            let mut worst = self.worst.borrow_mut();
-            match (&*worst, &ended) {
+        let done = {
+            let mut state = self.state.borrow_mut();
+            match (&state.worst, &ended) {
                 // A death, then a rejection, then an interruption (Workflows.ts `statusOf`).
                 (Ended::Died(_), _)
                 | (_, Ended::Ok)
                 | (Ended::Rejected(_), Ended::Rejected(_) | Ended::Interrupted)
                 | (Ended::Interrupted, Ended::Interrupted) => {}
-                _ => *worst = ended,
+                _ => state.worst = ended,
             }
-        }
-        self.tasks.set(self.tasks.get().saturating_sub(1));
-        if self.tasks.get() > 0 || self.telemetry.closed() {
+            state.tasks = state.tasks.saturating_sub(1);
+            if state.tasks > 0 || self.telemetry.closed() {
+                None
+            } else {
+                let worst = std::mem::replace(&mut state.worst, Ended::Ok);
+                Some((state.active.clone(), worst))
+            }
+        };
+        let Some((active, worst)) = done else {
             return;
-        }
-        let worst = std::mem::replace(&mut *self.worst.borrow_mut(), Ended::Ok);
-        self.telemetry.end(self.active.borrow().as_ref(), now, || match &worst {
+        };
+        self.telemetry.end(active.as_ref(), now, || match &worst {
             Ended::Ok => SpanExit::Success,
             Ended::Rejected(rejection) => SpanExit::Failure(rejection.code().to_string()),
             Ended::Interrupted => SpanExit::Interrupted,

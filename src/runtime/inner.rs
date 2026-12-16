@@ -5,7 +5,6 @@ use crate::dynamic::{AggregateSpec, StepVal, TransitionSpec, Unstorable, Val};
 use crate::model::{ModelDef, NotInModel, World};
 use crate::stream::{Entry, Stream, entries_of};
 use std::cell::Cell;
-use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -141,7 +140,7 @@ impl Inner {
             events: Vec::new(),
             version: 0,
             compacted: 0,
-            receipts: std::collections::HashMap::new(),
+            receipts: super::FastMap::default(),
         });
         let at = self.streams.len() - 1;
         self.index[aggregate].insert(id.to_string(), at);
@@ -223,7 +222,7 @@ impl Inner {
         self.tasks.insert(
             id,
             Task {
-                label: base.clone(),
+                yielded: None,
                 base,
                 serial,
                 ticket,
@@ -363,19 +362,23 @@ impl Inner {
 
     /// The tasks whose units can run now, by id, in the order they were queued.
     pub(super) fn ready(&self) -> Vec<(u64, &Task)> {
+        let mut ready: Vec<(u64, &Task)> = Vec::new();
         // A serial key's tasks run one at a time: the first made runs first.
-        let mut first: HashMap<&Serial, u64> = HashMap::new();
+        let mut seen: Vec<&Serial> = Vec::new();
         for (id, task) in &self.tasks {
             if let Some(key) = &task.serial {
-                first.entry(key).or_insert(*id);
+                if seen.contains(&key) {
+                    continue;
+                }
+                seen.push(key);
+            }
+            if matches!(task.state, TaskState::Ready) {
+                ready.push((*id, task));
             }
         }
-        let mut ready: Vec<(u64, &Task)> = (self.tasks.iter())
-            .filter(|(_, task)| matches!(task.state, TaskState::Ready))
-            .filter(|(id, task)| (task.serial.as_ref()).is_none_or(|key| first[key] == **id))
-            .map(|(id, task)| (*id, task))
-            .collect();
-        ready.sort_by_key(|(_, task)| task.ticket);
+        if ready.len() > 1 {
+            ready.sort_by_key(|(_, task)| task.ticket);
+        }
         ready
     }
 

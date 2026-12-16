@@ -5,7 +5,7 @@ use crate::block::{Name, StreamRef};
 use crate::dynamic::{OperationRef, Val};
 use crate::{Defect, Exit};
 use std::cell::RefCell;
-use std::fmt::Debug;
+use std::fmt::{self, Debug};
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
@@ -20,6 +20,7 @@ mod drive;
 mod effects;
 mod failure;
 mod handlers;
+mod hash;
 mod host;
 mod inner;
 mod keys;
@@ -43,6 +44,7 @@ pub(crate) use drive::*;
 pub use effects::*;
 pub(crate) use failure::{Failure, RuntimeFailure, Unbuilt, Unsettled};
 pub(crate) use handlers::{Handlers, refusal};
+pub(crate) use hash::FastMap;
 pub(crate) use host::{
     Cause, Inner, Instance, Polling, Recorded, Rules, StoredDecision, StoredReceipt, Violation,
 };
@@ -59,7 +61,7 @@ pub(crate) type LocalFut = Pin<Box<dyn Future<Output = ()>>>;
 /// see [`Note::merge`].
 pub(crate) enum Note {
     /// It is about to do this, and waits for its turn.
-    Yielded(String),
+    Yielded(Rc<str>),
     /// It is still in the middle of its turn, and waits for the host it runs on
     /// (a JavaScript promise chain, say) to reach its next effect. Nothing else
     /// runs until it does: its turn ends where a native task's would.
@@ -147,9 +149,28 @@ pub(crate) struct Unit {
 }
 
 #[derive(Clone, Debug)]
+pub(crate) struct TaskLabel {
+    base: Rc<str>,
+    what: Option<Rc<str>>,
+    turn: u32,
+}
+
+impl fmt::Display for TaskLabel {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.what {
+            None => f.write_str(&self.base),
+            Some(what) if self.turn > 1 => {
+                write!(f, "{} → {what} (step {})", self.base, self.turn)
+            }
+            Some(what) => write!(f, "{} → {what}", self.base),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
 pub(crate) struct Ready {
     pub unit: Unit,
-    pub label: Rc<str>,
+    pub label: TaskLabel,
 }
 
 /// A policy's key: its triggers for one key run one at a time, in order.
@@ -161,7 +182,7 @@ pub(crate) struct Serial {
 
 pub(crate) struct Task {
     pub base: Rc<str>,
-    pub label: Rc<str>,
+    pub yielded: Option<Rc<str>>,
     pub serial: Option<Serial>,
     pub ticket: u64,
     pub state: TaskState,
@@ -181,7 +202,14 @@ impl Task {
     }
 
     pub(crate) fn ready(&self) -> Ready {
-        Ready { unit: self.unit(), label: self.label.clone() }
+        Ready {
+            unit: self.unit(),
+            label: TaskLabel {
+                base: self.base.clone(),
+                what: self.yielded.clone(),
+                turn: self.turn,
+            },
+        }
     }
 }
 

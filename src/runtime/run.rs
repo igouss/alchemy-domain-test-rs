@@ -2,11 +2,12 @@ use crate::dynamic::Val;
 use crate::model::ModelDef;
 use crate::vault::Vault;
 use std::cell::{Ref, RefCell, RefMut};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
 
 use super::{
-    Handlers, Inner, KeyedMap, LocalFut, Moment, Polling, RunTelemetry, Shared, Unbuilt, Wiring,
+    FastMap, Handlers, Inner, KeyedMap, LocalFut, Moment, Polling, RunTelemetry, Shared, Unbuilt,
+    Wiring,
 };
 
 /// What a run is given: none of it changes while it runs.
@@ -70,21 +71,21 @@ pub(crate) fn new_runtime(
 ) -> Result<Runtime, Unbuilt> {
     let telemetry = RunTelemetry::new(wiring.instruments.clone());
     let handlers = Handlers::build(&model)?;
-    let index = model.aggregates.iter().map(|_| HashMap::new()).collect();
-    let decided = model.decisions.iter().map(|_| HashMap::new()).collect();
-    let positions = model.projections.iter().map(|_| HashMap::new()).collect();
+    let index = model.aggregates.iter().map(|_| FastMap::default()).collect();
+    let decided = model.decisions.iter().map(|_| FastMap::default()).collect();
+    let positions = model.projections.iter().map(|_| FastMap::default()).collect();
     let state = RefCell::new(Inner {
         now,
         streams: Vec::new(),
         index,
         commits: Vec::new(),
         decided,
-        rewrites: HashMap::new(),
+        rewrites: FastMap::default(),
         journal: Vec::new(),
         inputs: Vec::new(),
         views: KeyedMap::new(),
         folds: KeyedMap::new(),
-        folded: HashMap::new(),
+        folded: FastMap::default(),
         emitted: KeyedMap::new(),
         vault: Vault::default(),
         entries: KeyedMap::new(),
@@ -94,18 +95,18 @@ pub(crate) fn new_runtime(
         tasks: BTreeMap::new(),
         counter: 0,
         polling: Polling::default(),
-        calls: Vec::new(),
+        calls: VecDeque::new(),
         observed: Vec::new(),
         scheduled: Vec::new(),
-        armed: HashMap::new(),
+        armed: FastMap::default(),
         sagas: BTreeMap::new(),
-        signals: HashMap::new(),
+        signals: FastMap::default(),
         run_waiters: Vec::new(),
         interrupts: BTreeSet::new(),
         deaths: Vec::new(),
         failures: Vec::new(),
         violations: Vec::new(),
-        seen: HashMap::new(),
+        seen: FastMap::default(),
         repeated: Vec::new(),
         fault: None,
     });

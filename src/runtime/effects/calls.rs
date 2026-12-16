@@ -212,7 +212,7 @@ impl Effects {
             let mut inner = self.rt.state_mut();
             let task = inner.running();
             let waiting = Waiting { slot: slot.clone(), task };
-            inner.calls.push(Call::new(operation, args, waiting));
+            inner.calls.push_back(Call::new(operation, args, waiting));
         }
         let _withdraw = Withdraw { rt: &self.rt, slot: slot.clone() };
         loop {

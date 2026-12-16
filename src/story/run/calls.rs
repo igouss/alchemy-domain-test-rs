@@ -23,7 +23,7 @@ impl StoryRun<'_, '_> {
         }
         // Calls are kept in the order they were made: each is matched once, earliest first.
         let checked = if self.stubbed(op) {
-            op.check(dialect, Among::Pending, &mut inner.calls, check)
+            op.check(dialect, Among::Pending, inner.calls.make_contiguous(), check)
         } else {
             op.check(dialect, Among::Unasserted, &mut inner.observed, check)
         };
@@ -44,11 +44,12 @@ impl StoryRun<'_, '_> {
         }
         {
             let mut inner = self.rt.state_mut();
-            let at = (op.find(self.dialect(), Among::Pending, &inner.calls))
+            let at = (op.find(self.dialect(), Among::Pending, inner.calls.make_contiguous()))
                 .map_err(|not_found| fail(not_found.to_string()))?;
-            let call = inner.calls.remove(at);
-            *call.how.slot.borrow_mut() = Some(answer.clone());
-            inner.wake(call.how.task);
+            if let Some(call) = inner.calls.remove(at) {
+                *call.how.slot.borrow_mut() = Some(answer.clone());
+                inner.wake(call.how.task);
+            }
         }
         self.settle().await
     }

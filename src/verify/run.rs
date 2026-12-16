@@ -243,10 +243,9 @@ impl ModelRuns<'_> {
                 return Err(Stopped::new(RuleKind::Settles, detail.to_string(), trace));
             }
             let mut inner = rt.state_mut();
-            if inner.calls.is_empty() {
+            let Some(call) = inner.calls.pop_front() else {
                 return Ok(());
-            }
-            let call = inner.calls.remove(0);
+            };
             let again = (inner.tasks.get(&call.how.task))
                 .is_some_and(|task| task.key.redelivered().is_some());
             let Some(answers) =

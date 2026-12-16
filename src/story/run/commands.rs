@@ -151,10 +151,10 @@ impl StoryRun<'_, '_> {
 
     pub(super) fn rejected(&mut self, rejection: &Val, fail: impl Fail) -> Result<(), StepFailed> {
         let dialect = self.dialect();
-        self.replies.rejected(dialect, rejection, &fail)
+        self.replies.rejected(dialect, rejection, fail)
     }
 
     pub(super) fn replied(&self, reply: &Val, fail: impl Fail) -> Result<(), StepFailed> {
-        self.replies.replied(self.dialect(), reply, &fail)
+        self.replies.replied(self.dialect(), reply, fail)
     }
 }

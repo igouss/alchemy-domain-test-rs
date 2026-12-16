@@ -89,7 +89,7 @@ impl StoryRun<'_, '_> {
         let dialect = self.dialect();
         let what = format!("the query {query}");
         let asked = QueryAnswer { what, query: &query.name, input, answer, expect };
-        self.replies.asked(dialect, self.step, asked, &fail)
+        self.replies.asked(dialect, self.step, asked, fail)
     }
 
     /// Read a view key or a stream key's latest entry as a client does,
@@ -123,7 +123,7 @@ impl StoryRun<'_, '_> {
         };
         let what = format!("the read of {of}");
         let answered = ReadAnswer { what, of: &of.name, key, answer, expect };
-        self.replies.read(self.dialect(), self.step, answered, &fail)
+        self.replies.read(self.dialect(), self.step, answered, fail)
     }
 
     pub(super) async fn holds(

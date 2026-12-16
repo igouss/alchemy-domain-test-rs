@@ -18,8 +18,8 @@ pub(super) struct Choice {
 }
 
 impl Choice {
-    fn label(&self, unit: &Unit) -> &str {
-        self.ready.iter().find(|ready| ready.unit == *unit).map_or("", |ready| &ready.label)
+    fn label(&self, unit: &Unit) -> Option<&crate::runtime::TaskLabel> {
+        self.ready.iter().find(|ready| ready.unit == *unit).map(|ready| &ready.label)
     }
 }
 
@@ -84,7 +84,10 @@ pub(super) async fn explore(config: &Config, steps: &[Step]) -> Result<(), Halt>
             let swaps: Vec<String> = path
                 .iter()
                 .filter(|c| c.chosen != c.ready[0].unit)
-                .map(|c| format!("{} ran before {}", c.label(&c.chosen), c.ready[0].label))
+                .map(|c| match c.label(&c.chosen) {
+                    Some(chosen) => format!("{chosen} ran before {}", c.ready[0].label),
+                    None => format!(" ran before {}", c.ready[0].label),
+                })
                 .collect();
             if swaps.is_empty() {
                 return Err(Halt::Failed(failure));
