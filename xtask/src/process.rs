@@ -49,6 +49,8 @@ pub(crate) fn command(program: impl AsRef<OsStr>) -> Fallible<Command> {
     command
         .current_dir(root()?)
         .env("CARGO_BUILD_JOBS", "4")
+        .env("CARGO_TERM_COLOR", "never")
+        .env("NO_COLOR", "1")
         .env_remove("CLIPPY_CONF_DIR")
         .env_remove("UPDATE_SNAPSHOTS")
         .env_remove("UPDATE_VERIFY_LOCK");
