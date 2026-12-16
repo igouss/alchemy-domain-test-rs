@@ -8,14 +8,12 @@ on:
 jobs:
   gates:
     runs-on: ubuntu-latest
-    env:
-      # The upstream checkout whose Story tests the conformance run executes (conformance/README.md),
-      # outside the working tree, which the gate checks is unchanged by its run.
-      ALCHEMY_REPO: ${{ runner.temp }}/alchemy
     steps:
       - uses: actions/checkout@v4
       - name: Check out upstream at the commit the conformance counts were taken on
         run: |
+          ALCHEMY_REPO="$RUNNER_TEMP/alchemy"
+          echo "ALCHEMY_REPO=$ALCHEMY_REPO" >> "$GITHUB_ENV"
           git clone --filter=blob:none https://github.com/alchemy-run/alchemy.git "$ALCHEMY_REPO"
           git -C "$ALCHEMY_REPO" checkout --detach "$(sed -n 's/^commit = "\(.*\)"$/\1/p' conformance/upstream.toml)"
       # The nightly the gate was last run on: cargo-public-api reads rustdoc's JSON, whose format and
