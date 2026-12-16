@@ -6,7 +6,6 @@ mod sagas;
 
 pub(crate) use sagas::ActiveRun;
 
-use crate::Str;
 use crate::Timestamp;
 use crate::dynamic::{Key, Val};
 use crate::model::{ModelDef, NotInModel, Services};
@@ -216,14 +215,14 @@ impl Effects {
     #[must_use]
     pub fn open<T: Clone>(&self, sealed: &Sealed<T>) -> Option<T> {
         let mut inner = self.rt.state_mut();
-        inner.polling.access.read_with(|| Resource::Subject(sealed.subject().as_str().into()));
+        inner.polling.access.read_with(|| Resource::Subject(sealed.subject().into()));
         inner.vault.open(sealed)
     }
 
     /// Seal a value for a subject in server code (upstream's `vault.seal`),
     /// as the story's vault seals what a command carries: it encrypts
     /// nothing, so the value is [`Sealed::in_test`]'s.
-    pub fn seal<T>(subject: impl Into<Str>, value: T) -> Sealed<T> {
+    pub fn seal<T>(subject: impl Into<String>, value: T) -> Sealed<T> {
         Sealed::in_test(subject, value)
     }
 

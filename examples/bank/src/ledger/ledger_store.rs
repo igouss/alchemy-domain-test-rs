@@ -1,6 +1,6 @@
 use crate::Cents;
+use alchemy_domain_test::Message;
 use alchemy_domain_test::query::{Page, PageRequest};
-use alchemy_domain_test::{Message, Str};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
@@ -10,7 +10,7 @@ pub struct LedgerRow {
     /// `stream:seq` (and `:route`): the input it came from, so a replay upserts the same row.
     pub id: String,
     /// The account the money moved on, by id.
-    pub account: Str,
+    pub account: String,
     /// What moved the money, and which way.
     pub kind: MovementKind,
     /// How much moved, in cents.
@@ -72,7 +72,7 @@ impl LedgerStore {
 
     /// One account's rows, by id.
     #[must_use]
-    pub fn for_account(&self, account: &Str) -> Vec<LedgerRow> {
+    pub fn for_account(&self, account: &String) -> Vec<LedgerRow> {
         self.0.borrow().values().filter(|row| row.account == *account).cloned().collect()
     }
 }

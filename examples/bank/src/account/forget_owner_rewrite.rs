@@ -1,14 +1,14 @@
 use super::{Account, AccountEvent, AccountState, Open};
 use alchemy_domain_test::message::Variants;
 use alchemy_domain_test::rewrite::Rewrite;
-use alchemy_domain_test::{Block, Envelope, Message, Str, variants};
+use alchemy_domain_test::{Block, Envelope, Message, variants};
 
 /// Removes a customer's name from the accounts they opened, as an erasure
 /// request asks. What the account did stays.
 #[derive(Clone, Debug, PartialEq, Message, Block)]
 pub struct ForgetOwner {
     /// The customer whose name to remove from the accounts they opened.
-    pub customer_id: Str,
+    pub customer_id: String,
 }
 
 impl Rewrite for ForgetOwner {
@@ -23,7 +23,7 @@ impl Rewrite for ForgetOwner {
             {
                 AccountEvent::AccountOpened {
                     customer_id: customer_id.clone(),
-                    owner: Str::default(),
+                    owner: String::new(),
                     tax_id: tax_id.clone(),
                 }
             }
@@ -31,7 +31,7 @@ impl Rewrite for ForgetOwner {
                 if open.customer_id == self.customer_id =>
             {
                 AccountEvent::BalanceBroughtForward {
-                    account: AccountState::Open(Open { owner: Str::default(), ..open.clone() }),
+                    account: AccountState::Open(Open { owner: String::new(), ..open.clone() }),
                 }
             }
             other => other.clone(),

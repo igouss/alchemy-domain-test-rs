@@ -7,8 +7,7 @@ use alchemy_domain_test::block::StreamRef;
 use alchemy_domain_test::query::{Answers, Ask, Query};
 use alchemy_domain_test::rewrite::{Batch, Compaction, Compacts};
 use alchemy_domain_test::{
-    Aggregate, Block, Defect, Effects, Exit, InMemory, Model, Policy, Reacts, Story, Str, Trigger,
-    story,
+    Aggregate, Block, Defect, Effects, Exit, InMemory, Model, Policy, Reacts, Story, Trigger, story,
 };
 use bank_domain::*;
 use std::convert::Infallible;
@@ -75,7 +74,7 @@ fn a_rewrite_after_a_compaction_reaches_what_the_views_kept() {
         .view(
             AccountHolder,
             "sam-1",
-            Holder { owner: Some(Str::default()), balance: 100, folded: 2 },
+            Holder { owner: Some(String::new()), balance: 100, folded: 2 },
         )
         .check_on(&in_memory());
 }

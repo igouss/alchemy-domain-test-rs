@@ -20,7 +20,7 @@
 //! use alchemy_domain_test::stream::{Stream, StreamWrites};
 //!
 //! #[derive(Clone, Debug, PartialEq, Message)]
-//! struct BalanceChanged { balance: Int }
+//! struct BalanceChanged { balance: i64 }
 //!
 //! #[derive(Debug, Stream)]
 //! #[stream(event = BalanceChanged)]
@@ -179,12 +179,12 @@ pub trait Projection: Block + Sized + 'static {
 /// use std::rc::Rc;
 ///
 /// /// Each run written, as the balances it gathered.
-/// type Written = RefCell<Vec<Vec<Int>>>;
+/// type Written = RefCell<Vec<Vec<i64>>>;
 ///
 /// #[derive(Debug, Projection)]
 /// #[projection(sources(Account), batches)]
 /// struct Balances {
-///     run: RefCell<Vec<Int>>,
+///     run: RefCell<Vec<i64>>,
 ///     written: Rc<Written>,
 /// }
 ///

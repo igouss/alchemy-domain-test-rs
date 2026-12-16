@@ -2,7 +2,7 @@
 //! overdrafts, the daily limit, freezing, and a settlement on a closed account refunded.
 
 use super::{in_memory, opened};
-use alchemy_domain_test::{Aggregate, Story, Str, story};
+use alchemy_domain_test::{Aggregate, Story, story};
 use bank_domain::*;
 
 /// Upstream: cluster-domain Bank.story.test.ts.
@@ -14,8 +14,8 @@ fn a_customer_opens_an_account_for_themselves() {
         .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })
         .then(&Account::at("a-1"), [opened("c-1")])
         .view_is(AccountSummary, "a-1", |summary| {
-            summary.customer_id == Some(Str::new("c-1"))
-                && summary.owner == Some(Str::new("sam"))
+            summary.customer_id == Some(String::from("c-1"))
+                && summary.owner == Some(String::from("sam"))
                 && summary.balance == 0
         })
         .check_on(&in_memory());
@@ -208,7 +208,7 @@ fn freezing_twice_records_nothing() {
         .when(FreezeAccount { account_id: "a-1", reason: "again" })
         .then_nothing(&a1)
         .state_is(&a1, |account| {
-            matches!(account, AccountState::Open(open) if open.frozen == Some(Str::new("kyc")))
+            matches!(account, AccountState::Open(open) if open.frozen == Some(String::from("kyc")))
         })
         .check_on(&in_memory());
 }

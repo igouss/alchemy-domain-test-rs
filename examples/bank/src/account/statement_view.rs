@@ -1,7 +1,7 @@
 use super::{Account, AccountEvent, NotOwner, OwnedBy, must_own};
 use crate::{Cents, CurrentActor};
 use alchemy_domain_test::read::{ReadRequest, Validates};
-use alchemy_domain_test::{Fold, Folds, Int, Message, View};
+use alchemy_domain_test::{Fold, Folds, Message, View};
 
 /// What moved money on a statement line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Message)]
@@ -28,7 +28,7 @@ pub struct StatementLine {
     /// How much moved, in cents.
     pub amount: Cents,
     /// The account's balance after the movement, in cents.
-    pub balance: Int,
+    pub balance: i64,
 }
 
 /// Every movement of money on an account, oldest first, as one kind of line.

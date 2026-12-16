@@ -1,7 +1,6 @@
 //! What a span and a metric are annotated with: keys (the runtime's own
 //! `domain.*` ones, or a handler's) and values.
 
-use crate::{Int, Str};
 use std::borrow::Cow;
 use std::fmt;
 use std::hash::{Hash, Hasher};
@@ -284,27 +283,6 @@ impl From<bool> for AttributeValue {
 impl From<Vec<String>> for AttributeValue {
     fn from(texts: Vec<String>) -> AttributeValue {
         AttributeValue::Strings(texts)
-    }
-}
-
-/// A known `Int`'s value. A handler annotates only where a tracer records
-/// it (a story), never in a proof, where the value is symbolic.
-impl From<Int> for AttributeValue {
-    fn from(value: Int) -> AttributeValue {
-        AttributeValue::Int(value.get())
-    }
-}
-
-/// A known `Str`'s text; see `From<Int>`.
-impl From<Str> for AttributeValue {
-    fn from(text: Str) -> AttributeValue {
-        AttributeValue::String(Cow::Owned(text.to_string()))
-    }
-}
-
-impl From<&Str> for AttributeValue {
-    fn from(text: &Str) -> AttributeValue {
-        AttributeValue::String(Cow::Owned(text.to_string()))
     }
 }
 

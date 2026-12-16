@@ -148,4 +148,20 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
         let report = report(&self.properties, tally, bounds);
         NotVerified::unless(failures(&report, undone), report)
     }
+
+    pub(super) async fn verify_trace(&self, bounds: &Bounds) -> Result<Report, NotVerified> {
+        let mut tally = Tally::default();
+        let mut undone = Vec::new();
+        if self.unrunnable.is_empty() {
+            match tally.run_trace(self).await {
+                Ok(()) => {}
+                Err(Halt::Budget(why)) => undone.push(why),
+                Err(Halt::Stopped { stop, .. }) => undone.push(stop.to_string()),
+            }
+        } else {
+            undone.extend(self.unrunnable.iter().cloned());
+        }
+        let report = report(&self.properties, tally, bounds);
+        NotVerified::unless(failures(&report, undone), report)
+    }
 }

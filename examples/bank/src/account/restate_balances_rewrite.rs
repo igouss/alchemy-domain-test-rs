@@ -1,14 +1,14 @@
 use super::{Account, AccountEvent};
 use alchemy_domain_test::message::Variants;
 use alchemy_domain_test::rewrite::Rewrite;
-use alchemy_domain_test::{Block, Envelope, Int, Message, variants};
+use alchemy_domain_test::{Block, Envelope, Message, variants};
 
 /// Corrects the balance recorded after every movement of an account. A
 /// correction that would overdraw the account is refused.
 #[derive(Clone, Debug, PartialEq, Message, Block)]
 pub struct RestateBalances {
     /// The balance every deposit and withdrawal is to record instead, in cents.
-    pub balance_after: Int,
+    pub balance_after: i64,
 }
 
 impl Rewrite for RestateBalances {

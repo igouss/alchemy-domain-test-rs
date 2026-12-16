@@ -12,8 +12,8 @@ use alchemy_domain_test::stream::{Stream, StreamWrites};
 use alchemy_domain_test::telemetry::{AttributeValue, DomainAttribute, Histogram, Recorder};
 use alchemy_domain_test::view::To;
 use alchemy_domain_test::{
-    Aggregate, Block, Command, Cx, Defect, Effects, Envelope, Fold, Handles, InMemory, Int,
-    Message, Model, Policy, Reacts, Story, Trigger, story,
+    Aggregate, Block, Command, Cx, Defect, Effects, Envelope, Fold, Handles, InMemory, Message,
+    Model, Policy, Reacts, Story, Trigger, story,
 };
 use std::cell::RefCell;
 use std::convert::Infallible;
@@ -24,7 +24,7 @@ use std::rc::Rc;
 struct Tally;
 #[derive(Clone, Debug, PartialEq, Message)]
 enum TallyEvent {
-    Added { n: Int },
+    Added { n: i64 },
 }
 impl Aggregate for Tally {
     type State = ();
@@ -37,7 +37,7 @@ impl Aggregate for Tally {
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 struct Add {
     id: &'static str,
-    ns: Vec<Int>,
+    ns: Vec<i64>,
 }
 impl Handles<Add> for Tally {
     fn target(add: &Add) -> String {
@@ -82,13 +82,13 @@ impl Rewrite for Bump {
     type Aggregate = Tally;
     fn event(&self, event: &TallyEvent, _: &Envelope<'_>) -> Option<TallyEvent> {
         let TallyEvent::Added { n } = event;
-        Some(TallyEvent::Added { n: Int::new(n.get() + 1) })
+        Some(TallyEvent::Added { n: n + 1 })
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
 struct Total {
-    n: Int,
+    n: i64,
 }
 #[derive(Debug, Stream)]
 #[stream(event = Total)]
@@ -121,7 +121,7 @@ impl Projects<Tally> for Tallies {
     }
     fn project(&self, input: &Fold<'_, Tally>, writes: &mut StreamWrites) -> Result<(), Defect> {
         let TallyEvent::Added { n } = input.event;
-        self.run.borrow_mut().push(Seen::Added(n.get()));
+        self.run.borrow_mut().push(Seen::Added(*n));
         writes.append(Totals, Total { n: *n });
         Ok(())
     }
@@ -144,7 +144,7 @@ impl Rewrites<Tally> for Tallies {
         input: &Rewritten<'_, Tally>,
         writes: &mut StreamWrites,
     ) -> Result<(), Defect> {
-        let n = |event: Option<&TallyEvent>| event.map(|TallyEvent::Added { n }| n.get());
+        let n = |event: Option<&TallyEvent>| event.map(|TallyEvent::Added { n }| *n);
         self.run.borrow_mut().push(Seen::Rewritten(n(input.before), n(input.after)));
         writes.replace(Totals, input.after.map(|TallyEvent::Added { n }| Total { n: *n }));
         Ok(())
@@ -296,7 +296,7 @@ fn a_policy_that_reads_a_stream_reads_what_is_held_written() {
 struct Adder;
 impl Reacts<Memo> for Adder {
     async fn react(&self, cx: Effects, _: Trigger<Memo>) {
-        let _ = cx.send(Add { id: "t-1", ns: vec![Int::new(5)] }).await;
+        let _ = cx.send(Add { id: "t-1", ns: vec![5] }).await;
     }
 }
 
@@ -459,7 +459,7 @@ fn a_run_that_failed_writes_none_of_its_stream_entries() {
     assert_eq!(host.failures().len(), 1);
     let totals: Vec<Total> =
         host.entries(Totals, "t-1").unwrap().into_iter().map(|entry| entry.event).collect();
-    assert_eq!(totals, [Total { n: Int::new(1) }]);
+    assert_eq!(totals, [Total { n: 1 }]);
 }
 
 #[test]

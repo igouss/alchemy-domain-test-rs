@@ -8,5 +8,4 @@ Parities.NoTwoAlike (relation) is broken: it does not hold with nothing left to 
         .holds_rule("Parities", "NoTwoAlike")
 
   ✗ Parities.NoTwoAlike (relation): broken, looked at 10 times
-      not proved: a relation is only checked (the relation prover is not ported)
   6 sequences run, with each event delivered twice, each reaction also run behind the others that wait

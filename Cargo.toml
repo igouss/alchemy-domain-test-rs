@@ -21,20 +21,24 @@ include = [
     "/tests/snapshots/alchemy_domain_test/**",
 ]
 
-# docs.rs documents the default features. Not `prove`: z3-sys downloads its solver as it builds
-# (`gh-release`, which reads no DOCS_RS), and docs.rs builds offline; the prover's guide is
-# docs/proving-rules.md. Not `wasm`: it is the JavaScript binding wasm/ builds, not a Rust API.
+# docs.rs documents the default features. Not `wasm`: it is the JavaScript binding wasm/ builds,
+# not a Rust API.
 [package.metadata.docs.rs]
 features = ["derive"]
 
 [dependencies]
-# `#[derive(Message)]`, `#[derive(Symbolic)]` and `#[story]`.
+# `#[derive(Message)]` and `#[story]`.
 alchemy-domain-derive = { version = "0.1.0", path = "derive", optional = true }
-# Feature `prove`: a prebuilt, statically linked Z3, downloaded as it first builds: no solver is built from source.
-z3 = { version = "=0.25.0", features = ["gh-release"], optional = true }
 # Feature `wasm`.
 wasm-bindgen = { workspace = true, optional = true }
 js-sys = { version = "0.3", optional = true }
+# Feature `serde` / `wire`: serialization for core types and the wire-protocol driver.
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
+# Feature `proptest`: property-based testing and shrinking for `Verify` and core types.
+proptest = { version = "1", optional = true }
+# Feature `bolero`: unified property testing, fuzzing, and optional Kani harnesses.
+bolero = { version = "0.13", optional = true }
 
 [dev-dependencies]
 alchemy-domain-derive = { version = "0.1.0", path = "derive" }
@@ -45,36 +49,15 @@ people-domain = { path = "examples/people" }
 # A service that is not event-sourced, driven through its own ports: what tests/verification/todo runs its stories and verifications on.
 todo-service = { path = "examples/todo" }
 
-# The prover's tests: they need its feature.
 [[test]]
-name = "account_proof"
-path = "tests/account_proof.rs"
-required-features = ["prove"]
+name = "proptest_verifier"
+path = "tests/proptest_verifier.rs"
+required-features = ["proptest"]
 
 [[test]]
-name = "derive"
-path = "tests/derive.rs"
-required-features = ["prove"]
-
-[[test]]
-name = "lock"
-path = "tests/lock/main.rs"
-required-features = ["prove"]
-
-[[test]]
-name = "rules"
-path = "tests/rules/main.rs"
-required-features = ["prove"]
-
-[[test]]
-name = "upstream"
-path = "tests/upstream/main.rs"
-required-features = ["prove"]
-
-[[test]]
-name = "verify"
-path = "tests/verify/main.rs"
-required-features = ["prove"]
+name = "bolero_verifier"
+path = "tests/bolero_verifier.rs"
+required-features = ["bolero"]
 
 [[bench]]
 name = "verify_and_explore"
@@ -83,16 +66,22 @@ harness = false
 [features]
 default = ["derive"]
 derive = ["dep:alchemy-domain-derive"]
-# The prover: module `prove`, with z3.
-prove = ["dep:z3"]
 # The JavaScript binding wasm/ builds: module `wasm`.
 wasm = ["dep:wasm-bindgen", "dep:js-sys"]
+# `serde::Serialize` and `serde::Deserialize` for core value types (`Timestamp`, `Int`, `Str`, `Redacted`, `Page`, `PageOptions`).
+serde = ["dep:serde"]
+# Wire-protocol driver (`driver::WireApp`, `driver::WireTransport`).
+wire = ["serde", "dep:serde_json"]
+# Property-based testing (`Arbitrary` for core types and `Verify` strategy runner).
+proptest = ["dep:proptest"]
+# Unified fuzzing / property testing / Kani (`TypeGenerator` for core types and harness helpers).
+bolero = ["dep:bolero"]
 
 [lints]
 workspace = true
 
 [workspace]
-members = ["wasm", "derive", "examples/bank", "examples/people", "examples/todo", "xtask"]
+members = ["wasm", "wasm-driver", "derive", "examples/bank", "examples/people", "examples/todo", "xtask"]
 
 [workspace.package]
 version = "0.1.0"
@@ -111,6 +100,7 @@ missing_debug_implementations = "warn"
 unreachable_pub = "forbid"
 private_interfaces = "forbid"
 private_bounds = "forbid"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
 
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }

@@ -72,6 +72,7 @@ pub struct PageRequest {
 
 /// A page of a paged query's rows. See [the module's example](crate::query#examples).
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Page<Row> {
     /// The page's rows, in the store's order: at most the `take` asked for.
     pub entries: Vec<Row>,
@@ -83,6 +84,7 @@ pub struct Page<Row> {
 /// How a story asks a paged query: from which cursor, and how many rows.
 /// See [the module's example](crate::query#examples).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct PageOptions {
     pub(crate) after: Option<String>,
     pub(crate) take: Option<i64>,

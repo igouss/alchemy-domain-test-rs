@@ -1,19 +1,19 @@
 use super::{Transfer, TransferEvent, TransferState};
-use alchemy_domain_test::{Command, Cx, Handles, Message, Str, Symbolic};
+use alchemy_domain_test::{Command, Cx, Handles, Message};
 use std::convert::Infallible;
 
 /// The approval window closed. Scheduled by `TransferApprovalDeadline`: it
 /// reports a fact, so it never rejects, and records nothing for a transfer
 /// approved in time.
-#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct ExpireTransfer {
     /// The transfer whose approval window closed.
-    pub transfer_id: Str,
+    pub transfer_id: String,
 }
 
 impl Handles<ExpireTransfer> for Transfer {
     fn target(command: &ExpireTransfer) -> String {
-        command.transfer_id.to_string()
+        command.transfer_id.clone()
     }
     fn decide(
         state: &TransferState,

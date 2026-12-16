@@ -84,7 +84,7 @@ A story `Verify` prints, a prover's counterexample and a story's own `Display` a
 `#[test] #[story]` fn with the driver added (`.check_on(&model)`), they compile and fail the same way, so a
 counterexample becomes a regression test. <!-- test: tests/stories/specs/reports.rs::a_story_written_back_pastes_and_fails_the_same_way --> <!-- test: tests/stories/orders/verifying.rs::verify_finds_the_sequence_that_breaks_a_rule -->
 Values are written as the code that builds them, a variant with its enum (`AccountEvent::Withdrew { amount: 30 }`),
-so a pasted story needs no variant imported. <!-- test: tests/rules/clock.rs::a_counterexample_whose_values_hold_a_time_pastes_into_a_story -->
+so a pasted story needs no variant imported.
 A value that is a whole method argument is not rewritten by `#[story]`, so an `Int` event printed `[-1]` is
 written `[Int::new(-1)]`. What only code can say (the state a counterexample starts from, a death) is a comment.
 

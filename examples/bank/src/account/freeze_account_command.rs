@@ -1,15 +1,15 @@
 use super::{Account, AccountEvent, AccountState, Refusal};
 use crate::CurrentActor;
-use alchemy_domain_test::{Command, Cx, Handles, Message, Str, Symbolic};
+use alchemy_domain_test::{Command, Cx, Handles, Message};
 
 /// Stop money leaving an account. Freezing a frozen account records nothing.
-#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(context = CurrentActor, rejection = FreezeRejection)]
 pub struct FreezeAccount {
     /// The account to freeze.
-    pub account_id: Str,
+    pub account_id: String,
     /// Why, as `AccountFrozen` records it and every later refusal of money out repeats it.
-    pub reason: Str,
+    pub reason: String,
 }
 
 /// Why an account was not frozen.
@@ -32,7 +32,7 @@ impl From<Refusal> for FreezeRejection {
 
 impl Handles<FreezeAccount> for Account {
     fn target(command: &FreezeAccount) -> String {
-        command.account_id.to_string()
+        command.account_id.clone()
     }
     fn decide(
         state: &AccountState,

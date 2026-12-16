@@ -1,4 +1,4 @@
-use alchemy_domain_test::{Aggregate, Block, Envelope, Message, Redacted, Str};
+use alchemy_domain_test::{Aggregate, Block, Envelope, Message, Redacted};
 
 /// Whether a customer has registered, and under what name and username.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
@@ -9,9 +9,9 @@ pub enum CustomerState {
     /// Registered, by `Registration`.
     Registered {
         /// The customer's name, as they registered it.
-        name: Str,
+        name: String,
         /// The username they claimed as they registered.
-        username: Str,
+        username: String,
     },
 }
 
@@ -21,11 +21,11 @@ pub enum CustomerEvent {
     /// The customer signed up: `Registration` records it with the username's claim.
     CustomerRegistered {
         /// The customer's name, as they gave it.
-        name: Str,
+        name: String,
         /// The username they claimed.
-        username: Str,
+        username: String,
         /// Their tax id, never printed in a report.
-        tax_id: Redacted<Str>,
+        tax_id: Redacted<String>,
     },
 }
 

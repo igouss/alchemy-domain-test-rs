@@ -4,7 +4,7 @@ file = "examples/cloudflare-domain/packages/domain/test/Bank.prove.test.ts"
 
 [[case]]
 name = "no command can break an account's invariants"
-tests = ["tests/verify/account.rs::the_account_is_proved_in_the_search", "tests/account_proof.rs::the_account_is_proved_as_far_as_it_holds"]
+tests = ["tests/proptest_verifier.rs::proptest_inductively_checks_account_withdraw_step"]
 
 [[case]]
 name = "no registration gives a name to two customers"

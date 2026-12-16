@@ -1,24 +1,24 @@
 use super::{Account, AccountEvent, AccountState};
 use crate::Cents;
-use alchemy_domain_test::{Command, Cx, Handles, Message, Str, Symbolic};
+use alchemy_domain_test::{Command, Cx, Handles, Message};
 use std::convert::Infallible;
 
 /// Money a payment processor settled on an account. It reports a fact that
 /// already happened, so it never rejects: an account no longer open records
 /// it for `SettlementRefund` to return.
-#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct RecordSettlement {
     /// The account the money settled on.
-    pub account_id: Str,
+    pub account_id: String,
     /// The processor's id of the settlement.
-    pub settlement_id: Str,
+    pub settlement_id: String,
     /// How much settled, in cents.
     pub amount: Cents,
 }
 
 impl Handles<RecordSettlement> for Account {
     fn target(command: &RecordSettlement) -> String {
-        command.account_id.to_string()
+        command.account_id.clone()
     }
     fn decide(
         state: &AccountState,

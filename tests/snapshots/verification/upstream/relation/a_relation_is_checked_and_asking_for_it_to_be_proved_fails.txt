@@ -1,5 +1,0 @@
-Vague.ASeatedMembersSeatIsTaken is required to be proved, and is only checked
-
-  ✓ Vague.ASeatedMembersSeatIsTaken (relation): checked, looked at 36 times
-      not proved: a relation is only checked (the relation prover is not ported)
-  20 sequences run, with each event delivered twice, each reaction also run behind the others that wait

@@ -84,10 +84,10 @@ impl Reacts<Race> for RegisterEight {
     async fn react(&self, cx: Effects, _: Trigger<Race>) {
         let cx = cx.with(CurrentActor::System("bank".into()));
         let register = |i: usize| RegisterCustomer {
-            customer_id: format!("r-{i}").into(),
+            customer_id: format!("r-{i}"),
             name: "Racer".into(),
             username: "sam".into(),
-            tax_id: Redacted::new(format!("tax-{i}").into()),
+            tax_id: Redacted::new(format!("tax-{i}")),
         };
         all((0..8).map(|i| cx.send(register(i)))).await;
     }

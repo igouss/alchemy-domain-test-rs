@@ -2,7 +2,7 @@
 //! builds equals the one built without it.
 
 use super::{Id, Named};
-use alchemy_domain_test::{Int, Redacted, Str, Timestamp, story};
+use alchemy_domain_test::{Redacted, Timestamp, story};
 use std::any::type_name_of_val;
 use std::borrow::Cow;
 use std::rc::Rc;
@@ -39,10 +39,10 @@ struct Bag {
     small: u8,
     big: u64,
     single: f32,
-    amount: Int,
-    debt: Int,
-    secret: Redacted<Str>,
-    hidden: Redacted<Int>,
+    amount: i64,
+    debt: i64,
+    secret: Redacted<String>,
+    hidden: Redacted<i64>,
     boxed: Box<str>,
     shared: Rc<str>,
     sync: Arc<str>,
@@ -50,7 +50,7 @@ struct Bag {
 }
 
 struct Borrowing<'a> {
-    amount: &'a Int,
+    amount: &'a i64,
 }
 
 fn plain_bag() -> Bag {
@@ -64,10 +64,10 @@ fn plain_bag() -> Bag {
         small: 5,
         big: 10_000_000_000,
         single: 0.5,
-        amount: Int::new(3_000_000_000),
-        debt: Int::new(-3_000_000_000),
-        secret: Redacted::new(Str::new("123-45-6789")),
-        hidden: Redacted::new(Int::new(42)),
+        amount: 3_000_000_000,
+        debt: -3_000_000_000,
+        secret: Redacted::new(String::from("123-45-6789")),
+        hidden: Redacted::new(42),
         boxed: "box".into(),
         shared: "rc".into(),
         sync: "arc".into(),
@@ -115,7 +115,7 @@ fn every_kind_of_field() {
     };
     assert_eq!(bag, plain_bag());
     let borrowing = Borrowing { amount: &100 };
-    assert_eq!(*borrowing.amount, Int::new(100));
+    assert_eq!(*borrowing.amount, 100);
 }
 
 #[test]
@@ -256,7 +256,7 @@ fn closures_nested_items_and_every_kind_of_block() {
 
 #[derive(Debug, PartialEq)]
 struct Stamped {
-    name: Str,
+    name: String,
     at: Timestamp,
     on: Timestamp,
 }
@@ -268,7 +268,7 @@ fn a_str_and_a_time_from_its_rfc_3339_text_or_a_date() {
     assert_eq!(
         stamped,
         Stamped {
-            name: Str::new("sam"),
+            name: String::from("sam"),
             at: Timestamp::from_millis(1_767_344_400_000),
             on: Timestamp::from_millis(1_767_312_000_000),
         }

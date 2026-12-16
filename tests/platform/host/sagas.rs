@@ -7,9 +7,7 @@ use alchemy_domain_test::host::{Caller, Host, HostError, SendOptions, block_on};
 use alchemy_domain_test::message::Variants;
 use alchemy_domain_test::rewrite::Rewrite;
 use alchemy_domain_test::saga::SagaStatus;
-use alchemy_domain_test::{
-    Aggregate, Block, Envelope, Int, Message, Model, Redacted, story, variants,
-};
+use alchemy_domain_test::{Aggregate, Block, Envelope, Message, Model, Redacted, story, variants};
 use bank_domain::*;
 
 /// The bank, with Alice's account holding `balance` and Bob's empty, each
@@ -25,7 +23,7 @@ pub(super) fn accounts(balance: u32) -> Host {
         let open = OpenAccount {
             account_id: id.into(),
             owner: owner.into(),
-            tax_id: Redacted::new(format!("tax-{id}").into()),
+            tax_id: Redacted::new(format!("tax-{id}")),
         };
         let by_owner = Caller::new().provide(CurrentActor::Customer(id.into()));
         host.send_with(open, SendOptions::default().by(by_owner)).unwrap();
@@ -46,7 +44,7 @@ pub(super) fn input(amount: u32) -> TransferInput {
     }
 }
 
-pub(super) fn balance(host: &Host, id: &str) -> Int {
+pub(super) fn balance(host: &Host, id: &str) -> i64 {
     host.state(&Account::at(id)).unwrap().balance()
 }
 
@@ -61,8 +59,8 @@ fn starting_a_saga_twice_runs_it_once_and_its_client_reads_the_result() {
     let (result, settled) = block_on(join(host.result(ExecuteTransfer, "t-9"), host.settle()));
     settled.unwrap();
     result.unwrap();
-    assert_eq!(balance(&host, "alice"), Int::from(60));
-    assert_eq!(balance(&host, "bob"), Int::from(40));
+    assert_eq!(balance(&host, "alice"), i64::from(60));
+    assert_eq!(balance(&host, "bob"), i64::from(40));
 }
 
 #[test]
@@ -79,7 +77,7 @@ fn a_run_waits_for_its_signal_and_its_rejection_is_its_result() {
         panic!("the run ends with its rejection");
     };
     assert_eq!(refused, TransferRefused::Debit(short));
-    assert_eq!(balance(&host, "alice"), Int::from(10_000));
+    assert_eq!(balance(&host, "alice"), i64::from(10_000));
 }
 
 #[test]
@@ -124,7 +122,7 @@ fn restatable_transfers() -> Host {
         let open = OpenAccount {
             account_id: id.into(),
             owner: owner.into(),
-            tax_id: Redacted::new(format!("tax-{id}").into()),
+            tax_id: Redacted::new(format!("tax-{id}")),
         };
         let by_owner = Caller::new().provide(CurrentActor::Customer(id.into()));
         host.send_with(open, SendOptions::default().by(by_owner)).unwrap();
@@ -170,7 +168,7 @@ fn a_waiting_saga_run_is_neither_restarted_nor_told_when_the_event_that_started_
     let (result, settled) = block_on(join(host.result(ExecuteTransfer, "t-1"), host.settle()));
     settled.unwrap();
     result.unwrap();
-    assert_eq!(balance(&host, "alice"), Int::from(8_000));
-    assert_eq!(balance(&host, "bob"), Int::from(12_000));
+    assert_eq!(balance(&host, "alice"), i64::from(8_000));
+    assert_eq!(balance(&host, "bob"), i64::from(12_000));
     assert_eq!(host.failures(), Vec::new());
 }

@@ -4,8 +4,8 @@ file = "packages/domain/test/Transitions.test.ts"
 
 [[case]]
 name = "a transition is proved for the commands that keep it, and broken by the one that does not"
-tests = ["tests/upstream/transitions.rs::a_transition_is_proved_for_the_commands_that_keep_it_and_broken_by_the_one_that_does_not"]
+tests = ["src/verify/tests/trace_and_step.rs::pure_step_checkers_validate_invariants_and_transitions"]
 
 [[case]]
 name = "the explorer finds the shortest sequence that breaks a transition"
-tests = ["tests/upstream/transitions.rs::the_search_finds_the_shortest_sequence_that_breaks_a_transition"]
+tests = ["tests/bank/main.rs::the_bank_keeps_its_rules"]

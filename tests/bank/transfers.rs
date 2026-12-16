@@ -3,7 +3,7 @@
 
 use super::{in_memory, opened};
 use alchemy_domain_test::saga::SagaStatus;
-use alchemy_domain_test::{Aggregate, Story, Str, story};
+use alchemy_domain_test::{Aggregate, Story, story};
 use bank_domain::*;
 
 fn requested(amount: u32, requested_by: CurrentActor, needs_approval: bool) -> TransferEvent {
@@ -160,7 +160,7 @@ fn a_transfer_to_an_unopened_account_is_refunded() {
         )
         .view_is(TransferStatus, "t-1", |progress| {
             progress.legs.refunded
-                && progress.failed_reason == Some(Str::new("destination account not open"))
+                && progress.failed_reason == Some(String::from("destination account not open"))
         })
         .check_on(&in_memory());
 }

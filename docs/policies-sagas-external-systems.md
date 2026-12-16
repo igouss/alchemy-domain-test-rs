@@ -70,7 +70,7 @@ A step that must be undone should the run not complete registers its compensatio
 # impl Executes<MoveMoney> for MoveMoney {
 #     async fn run(&self, cx: Effects, key: String, input: TransferInput) -> Result<(), TransferRefused> {
 #         let TransferInput { from, to, amount, requested_by, .. } = input;
-#         let transfer_id = Str::from(key.as_str());
+#         let transfer_id = key;
 cx.send(DebitTransfer { account_id: from.clone(), transfer_id: transfer_id.clone(), amount, requested_by })
     .await
     .map_err(TransferRefused::Debit)?;
@@ -91,14 +91,14 @@ cx.send(CreditTransfer { account_id: to, transfer_id, amount }).await.map_err(|_
 #     requested_by: CurrentActor::Customer("sam".into()),
 #     needs_approval: false,
 # };
-# let deposited = AccountEvent::MoneyDeposited { amount: Cents::new(50), balance_after: Int::new(50) };
-# let (t9, amount) = (Str::new("t-9"), Cents::new(20));
+# let deposited = AccountEvent::MoneyDeposited { amount: Cents::new(50), balance_after: 50 };
+# let (t9, amount) = (String::from("t-9"), Cents::new(20));
 # Story::new()
 #     .given(&Account::at("a-1"), [opened("sam"), deposited])
 #     .given(&Account::at("a-2"), [opened("kim")])
 #     .start(MoveMoney, "t-9", input)
-#     .then(&Account::at("a-1"), [AccountEvent::TransferDebited { transfer_id: t9.clone(), amount, balance_after: Int::new(30) }])
-#     .then(&Account::at("a-2"), [AccountEvent::TransferCredited { transfer_id: t9, amount, balance_after: Int::new(20) }])
+#     .then(&Account::at("a-1"), [AccountEvent::TransferDebited { transfer_id: t9.clone(), amount, balance_after: 30 }])
+#     .then(&Account::at("a-2"), [AccountEvent::TransferCredited { transfer_id: t9, amount, balance_after: 20 }])
 #     .saga(MoveMoney, "t-9", SagaStatus::Completed(()))
 #     .check_on(&InMemory::new(bank));
 ```

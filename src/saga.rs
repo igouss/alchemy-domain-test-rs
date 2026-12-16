@@ -22,7 +22,7 @@
 //! impl Executes<MoveMoney> for MoveMoney {
 //!     async fn run(&self, cx: Effects, key: String, input: TransferInput) -> Result<(), TransferRefused> {
 //!         let TransferInput { from, to, amount, requested_by, .. } = input;
-//!         let transfer_id = Str::from(key.as_str());
+//!         let transfer_id = key;
 //!         let debit = DebitTransfer { account_id: from.clone(), transfer_id: transfer_id.clone(), amount, requested_by };
 //!         cx.send(debit).await.map_err(TransferRefused::Debit)?;
 //!         let refund = RefundTransfer { account_id: from, transfer_id: transfer_id.clone(), amount };

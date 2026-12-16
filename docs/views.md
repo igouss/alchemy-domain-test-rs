@@ -62,8 +62,8 @@ let bank = Model::builder("Bank")
     .view(RepeatedMovements) // #[view(.., sources(Emitted<LargeMovements>))]
     .policy(|_| MovementReview) // yours: impl Reacts<Emitted<LargeMovements>> (tests/bank/views.rs has one)
     .build()?;
-# let deposit = |amount: i64, after: i64| AccountEvent::MoneyDeposited { amount: Cents::new(amount as u32), balance_after: Int::new(after) };
-# let opened = AccountEvent::AccountOpened { customer_id: Str::new("sam"), owner: Str::new("sam"), tax_id: Redacted::new(Str::new("tax-sam")) };
+# let deposit = |amount: i64, after: i64| AccountEvent::MoneyDeposited { amount: Cents::new(amount as u32), balance_after: after };
+# let opened = AccountEvent::AccountOpened { customer_id: "sam".into(), owner: "sam".into(), tax_id: Redacted::new("tax-sam".into()) };
 # Story::new()
 #     .given(&Account::at("a-1"), [opened, deposit(1000, 1000), deposit(5, 1005), deposit(2000, 3005)])
 #     .view(LargeMovements, "a-1", Movements { large: 2 })
@@ -109,12 +109,12 @@ impl Validates<AccountSummary> for AccountSummary {
 #     .view(AccountSummary)
 #     .build()
 #     .unwrap();
-# let opened = AccountEvent::AccountOpened { customer_id: Str::new("c-1"), owner: Str::new("sam"), tax_id: Redacted::new(Str::new("tax-sam")) };
+# let opened = AccountEvent::AccountOpened { customer_id: "c-1".into(), owner: "sam".into(), tax_id: Redacted::new("tax-sam".into()) };
 # Story::new()
 #     .given(&Account::at("a-1"), [opened])
-#     .provide(CurrentActor::Customer(Str::new("c-1")))
-#     .read(AccountSummary, "a-1", Summary { customer_id: Some(Str::new("c-1")), ..Summary::default() })
-#     .provide(CurrentActor::Customer(Str::new("c-2")))
+#     .provide(CurrentActor::Customer("c-1".into()))
+#     .read(AccountSummary, "a-1", Summary { customer_id: Some("c-1".into()), ..Summary::default() })
+#     .provide(CurrentActor::Customer("c-2".into()))
 #     .read_rejected(AccountSummary, "a-1")
 #     .rejected(NotOwner)
 #     .check_on(&InMemory::new(bank));

@@ -32,7 +32,6 @@ not_ported = "decisions: upstream's `Prove.decision`"
 
 [[case]]
 name = "an aggregate that folds a decision's events is proved only with the decision"
-tests = ["tests/verify/not_proved.rs::a_decision_that_reads_the_aggregate_keeps_a_rule_checked"]
 not_ported = "an aggregate a decision reads keeps its rules unproved"
 
 [[case]]

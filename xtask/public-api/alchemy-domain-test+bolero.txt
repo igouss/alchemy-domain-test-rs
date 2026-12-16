@@ -1,0 +1,82 @@
+impl<T: bolero_generator::TypeGenerator> bolero_generator::TypeGenerator for alchemy_domain_test::Redacted<T>
+pub fn alchemy_domain_test::Redacted<T>::generate<D: bolero_generator::driver::Driver>(&mut D) -> core::option::Option<Self>
+impl bolero_generator::TypeGenerator for alchemy_domain_test::Timestamp
+pub fn alchemy_domain_test::Timestamp::generate<D: bolero_generator::driver::Driver>(&mut D) -> core::option::Option<Self>
+pub fn alchemy_domain_test::Verify<Of>::bolero(&self) -> alchemy_domain_test::verify::bolero::TraceRunner<'_, Of>
+impl<Of: alchemy_domain_test::verify::search::Verifiable> alchemy_domain_test::Verify<Of>
+impl<T: bolero_generator::TypeGenerator> bolero_generator::TypeGenerator for alchemy_domain_test::vault::Sealed<T>
+pub fn alchemy_domain_test::vault::Sealed<T>::generate<D: bolero_generator::driver::Driver>(&mut D) -> core::option::Option<Self>
+pub mod alchemy_domain_test::verify::bolero
+pub struct alchemy_domain_test::verify::bolero::AllCommandsGenerator<A, S>
+impl<A, S> bolero_generator::ValueGenerator for alchemy_domain_test::verify::bolero::AllCommandsGenerator<A, S> where A: alchemy_domain_test::Aggregate, <A as alchemy_domain_test::Aggregate>::Commands: alchemy_domain_test::verify::bolero::BoleroCommands<A>, S: bolero_generator::ValueGenerator<Output = <A as alchemy_domain_test::Aggregate>::State>
+pub type alchemy_domain_test::verify::bolero::AllCommandsGenerator<A, S>::Output = alchemy_domain_test::verify::bolero::StepOutcome
+pub fn alchemy_domain_test::verify::bolero::AllCommandsGenerator<A, S>::generate<D: bolero_generator::driver::Driver>(&self, &mut D) -> core::option::Option<Self::Output>
+impl<A: core::fmt::Debug, S: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::verify::bolero::AllCommandsGenerator<A, S>
+pub fn alchemy_domain_test::verify::bolero::AllCommandsGenerator<A, S>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct alchemy_domain_test::verify::bolero::StatefulTracesGenerator<M>
+impl<M: alchemy_domain_test::verify::bolero::TraceModel> bolero_generator::ValueGenerator for alchemy_domain_test::verify::bolero::StatefulTracesGenerator<M>
+pub type alchemy_domain_test::verify::bolero::StatefulTracesGenerator<M>::Output = alloc::vec::Vec<alchemy_domain_test::verify::Action>
+pub fn alchemy_domain_test::verify::bolero::StatefulTracesGenerator<M>::generate<D: bolero_generator::driver::Driver>(&self, &mut D) -> core::option::Option<Self::Output>
+impl<M: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::verify::bolero::StatefulTracesGenerator<M>
+pub fn alchemy_domain_test::verify::bolero::StatefulTracesGenerator<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct alchemy_domain_test::verify::bolero::StepOutcome(_)
+impl alchemy_domain_test::verify::bolero::StepOutcome
+pub fn alchemy_domain_test::verify::bolero::StepOutcome::as_result(&self) -> core::result::Result<(), &alchemy_domain_test::verify::StepViolation>
+pub fn alchemy_domain_test::verify::bolero::StepOutcome::assert_ok(&self)
+impl core::clone::Clone for alchemy_domain_test::verify::bolero::StepOutcome
+pub fn alchemy_domain_test::verify::bolero::StepOutcome::clone(&self) -> Self
+impl core::cmp::Eq for alchemy_domain_test::verify::bolero::StepOutcome
+impl core::cmp::PartialEq for alchemy_domain_test::verify::bolero::StepOutcome
+pub fn alchemy_domain_test::verify::bolero::StepOutcome::eq(&self, &Self) -> bool
+impl core::fmt::Debug for alchemy_domain_test::verify::bolero::StepOutcome
+pub fn alchemy_domain_test::verify::bolero::StepOutcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for alchemy_domain_test::verify::bolero::StepOutcome
+pub struct alchemy_domain_test::verify::bolero::TraceRunner<'a, Of>(_)
+impl<Of: alchemy_domain_test::verify::search::Verifiable> alchemy_domain_test::verify::bolero::TraceRunner<'_, Of>
+pub fn alchemy_domain_test::verify::bolero::TraceRunner<'_, Of>::check_trace(&self, impl core::iter::traits::collect::IntoIterator<Item = impl core::borrow::Borrow<alchemy_domain_test::verify::Action>>)
+pub fn alchemy_domain_test::verify::bolero::TraceRunner<'_, Of>::check_trace_with<F>(&self, impl core::iter::traits::collect::IntoIterator<Item = impl core::borrow::Borrow<alchemy_domain_test::verify::Action>>, F) where F: core::ops::function::FnOnce(core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alchemy_domain_test::verify::Report, alchemy_domain_test::verify::NotVerified>> + '_)>>) -> core::result::Result<alchemy_domain_test::verify::Report, alchemy_domain_test::verify::NotVerified>
+pub fn alchemy_domain_test::verify::bolero::TraceRunner<'_, Of>::run_trace(&self, impl core::iter::traits::collect::IntoIterator<Item = impl core::borrow::Borrow<alchemy_domain_test::verify::Action>>) -> core::result::Result<alchemy_domain_test::verify::Report, alchemy_domain_test::verify::NotVerified>
+pub async fn alchemy_domain_test::verify::bolero::TraceRunner<'_, Of>::run_trace_async(&self, impl core::iter::traits::collect::IntoIterator<Item = impl core::borrow::Borrow<alchemy_domain_test::verify::Action>>) -> core::result::Result<alchemy_domain_test::verify::Report, alchemy_domain_test::verify::NotVerified>
+pub fn alchemy_domain_test::verify::bolero::TraceRunner<'_, Of>::run_trace_with<F>(&self, impl core::iter::traits::collect::IntoIterator<Item = impl core::borrow::Borrow<alchemy_domain_test::verify::Action>>, F) -> core::result::Result<alchemy_domain_test::verify::Report, alchemy_domain_test::verify::NotVerified> where F: core::ops::function::FnOnce(core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alchemy_domain_test::verify::Report, alchemy_domain_test::verify::NotVerified>> + '_)>>) -> core::result::Result<alchemy_domain_test::verify::Report, alchemy_domain_test::verify::NotVerified>
+impl<'a, Of: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::verify::bolero::TraceRunner<'a, Of>
+pub fn alchemy_domain_test::verify::bolero::TraceRunner<'a, Of>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub trait alchemy_domain_test::verify::bolero::BoleroCommands<A: alchemy_domain_test::Aggregate>: 'static
+pub const alchemy_domain_test::verify::bolero::BoleroCommands::COUNT: usize
+pub fn alchemy_domain_test::verify::bolero::BoleroCommands::check_at<D: bolero_generator::driver::Driver>(usize, &<A as alchemy_domain_test::Aggregate>::State, alchemy_domain_test::Timestamp, &mut D) -> core::option::Option<core::result::Result<(), alchemy_domain_test::verify::StepViolation>>
+impl<A, C> alchemy_domain_test::verify::bolero::BoleroCommands<A> for C where A: alchemy_domain_test::Aggregate + alchemy_domain_test::Handles<C>, C: alchemy_domain_test::Command + bolero_generator::TypeGenerator, <C as alchemy_domain_test::Command>::Context: bolero_generator::TypeGenerator
+pub const C::COUNT: usize
+pub fn C::check_at<D: bolero_generator::driver::Driver>(usize, &<A as alchemy_domain_test::Aggregate>::State, alchemy_domain_test::Timestamp, &mut D) -> core::option::Option<core::result::Result<(), alchemy_domain_test::verify::StepViolation>>
+impl<A: alchemy_domain_test::Aggregate, L1: alchemy_domain_test::verify::bolero::BoleroCommands<A>, L2: alchemy_domain_test::verify::bolero::BoleroCommands<A>, L3: alchemy_domain_test::verify::bolero::BoleroCommands<A>, L4: alchemy_domain_test::verify::bolero::BoleroCommands<A>, L5: alchemy_domain_test::verify::bolero::BoleroCommands<A>, L6: alchemy_domain_test::verify::bolero::BoleroCommands<A>> alchemy_domain_test::verify::bolero::BoleroCommands<A> for (L1, L2, L3, L4, L5, L6)
+pub const (L1, L2, L3, L4, L5, L6)::COUNT: usize
+pub fn (L1, L2, L3, L4, L5, L6)::check_at<D: bolero_generator::driver::Driver>(usize, &<A as alchemy_domain_test::Aggregate>::State, alchemy_domain_test::Timestamp, &mut D) -> core::option::Option<core::result::Result<(), alchemy_domain_test::verify::StepViolation>>
+impl<A: alchemy_domain_test::Aggregate, L1: alchemy_domain_test::verify::bolero::BoleroCommands<A>, L2: alchemy_domain_test::verify::bolero::BoleroCommands<A>, L3: alchemy_domain_test::verify::bolero::BoleroCommands<A>, L4: alchemy_domain_test::verify::bolero::BoleroCommands<A>, L5: alchemy_domain_test::verify::bolero::BoleroCommands<A>> alchemy_domain_test::verify::bolero::BoleroCommands<A> for (L1, L2, L3, L4, L5)
+pub const (L1, L2, L3, L4, L5)::COUNT: usize
+pub fn (L1, L2, L3, L4, L5)::check_at<D: bolero_generator::driver::Driver>(usize, &<A as alchemy_domain_test::Aggregate>::State, alchemy_domain_test::Timestamp, &mut D) -> core::option::Option<core::result::Result<(), alchemy_domain_test::verify::StepViolation>>
+impl<A: alchemy_domain_test::Aggregate, L1: alchemy_domain_test::verify::bolero::BoleroCommands<A>, L2: alchemy_domain_test::verify::bolero::BoleroCommands<A>, L3: alchemy_domain_test::verify::bolero::BoleroCommands<A>, L4: alchemy_domain_test::verify::bolero::BoleroCommands<A>> alchemy_domain_test::verify::bolero::BoleroCommands<A> for (L1, L2, L3, L4)
+pub const (L1, L2, L3, L4)::COUNT: usize
+pub fn (L1, L2, L3, L4)::check_at<D: bolero_generator::driver::Driver>(usize, &<A as alchemy_domain_test::Aggregate>::State, alchemy_domain_test::Timestamp, &mut D) -> core::option::Option<core::result::Result<(), alchemy_domain_test::verify::StepViolation>>
+impl<A: alchemy_domain_test::Aggregate, L1: alchemy_domain_test::verify::bolero::BoleroCommands<A>, L2: alchemy_domain_test::verify::bolero::BoleroCommands<A>, L3: alchemy_domain_test::verify::bolero::BoleroCommands<A>> alchemy_domain_test::verify::bolero::BoleroCommands<A> for (L1, L2, L3)
+pub const (L1, L2, L3)::COUNT: usize
+pub fn (L1, L2, L3)::check_at<D: bolero_generator::driver::Driver>(usize, &<A as alchemy_domain_test::Aggregate>::State, alchemy_domain_test::Timestamp, &mut D) -> core::option::Option<core::result::Result<(), alchemy_domain_test::verify::StepViolation>>
+impl<A: alchemy_domain_test::Aggregate, L1: alchemy_domain_test::verify::bolero::BoleroCommands<A>, L2: alchemy_domain_test::verify::bolero::BoleroCommands<A>> alchemy_domain_test::verify::bolero::BoleroCommands<A> for (L1, L2)
+pub const (L1, L2)::COUNT: usize
+pub fn (L1, L2)::check_at<D: bolero_generator::driver::Driver>(usize, &<A as alchemy_domain_test::Aggregate>::State, alchemy_domain_test::Timestamp, &mut D) -> core::option::Option<core::result::Result<(), alchemy_domain_test::verify::StepViolation>>
+impl<A: alchemy_domain_test::Aggregate> alchemy_domain_test::verify::bolero::BoleroCommands<A> for ()
+pub const ()::COUNT: usize
+pub fn ()::check_at<D: bolero_generator::driver::Driver>(usize, &<A as alchemy_domain_test::Aggregate>::State, alchemy_domain_test::Timestamp, &mut D) -> core::option::Option<core::result::Result<(), alchemy_domain_test::verify::StepViolation>>
+pub trait alchemy_domain_test::verify::bolero::TraceModel: core::clone::Clone + core::fmt::Debug + 'static
+pub fn alchemy_domain_test::verify::bolero::TraceModel::next_action<D: bolero_generator::driver::Driver>(&mut self, &mut D) -> core::option::Option<alchemy_domain_test::verify::Action>
+pub fn alchemy_domain_test::verify::bolero::all_commands<A>() -> impl bolero_generator::ValueGenerator<Output = alchemy_domain_test::verify::bolero::StepOutcome> where A: alchemy_domain_test::Aggregate, <A as alchemy_domain_test::Aggregate>::State: bolero_generator::TypeGenerator, <A as alchemy_domain_test::Aggregate>::Commands: alchemy_domain_test::verify::bolero::BoleroCommands<A>
+pub fn alchemy_domain_test::verify::bolero::all_commands_with<A, S>(S) -> alchemy_domain_test::verify::bolero::AllCommandsGenerator<A, S> where A: alchemy_domain_test::Aggregate, <A as alchemy_domain_test::Aggregate>::Commands: alchemy_domain_test::verify::bolero::BoleroCommands<A>, S: bolero_generator::ValueGenerator<Output = <A as alchemy_domain_test::Aggregate>::State>
+pub fn alchemy_domain_test::verify::bolero::check_aggregate<A, C>(&<A as alchemy_domain_test::Aggregate>::State, &C, alchemy_domain_test::Timestamp) where A: alchemy_domain_test::Aggregate + alchemy_domain_test::Handles<C>, C: alchemy_domain_test::Command<Context = ()>
+pub fn alchemy_domain_test::verify::bolero::check_aggregate_with_context<A, C>(&<A as alchemy_domain_test::Aggregate>::State, &C, &<C as alchemy_domain_test::Command>::Context, alchemy_domain_test::Timestamp) where A: alchemy_domain_test::Aggregate + alchemy_domain_test::Handles<C>, C: alchemy_domain_test::Command
+pub fn alchemy_domain_test::verify::bolero::check_compaction<C: alchemy_domain_test::rewrite::Compaction>(&<<C as alchemy_domain_test::rewrite::Compaction>::Aggregate as alchemy_domain_test::Aggregate>::State, &str, u64, alchemy_domain_test::Timestamp)
+pub fn alchemy_domain_test::verify::bolero::check_decision<D: alchemy_domain_test::decision::Decision>(&alchemy_domain_test::decision::DecisionStates<D>, &<D as alchemy_domain_test::decision::Decision>::Command, &<<D as alchemy_domain_test::decision::Decision>::Command as alchemy_domain_test::Command>::Context, alchemy_domain_test::Timestamp)
+pub fn alchemy_domain_test::verify::bolero::check_rewrite<R: alchemy_domain_test::rewrite::Rewrite>(&R, &str, &[<<R as alchemy_domain_test::rewrite::Rewrite>::Aggregate as alchemy_domain_test::Aggregate>::Event], alchemy_domain_test::Timestamp)
+pub fn alchemy_domain_test::verify::bolero::stateful_traces<M: alchemy_domain_test::verify::bolero::TraceModel>(M, usize) -> alchemy_domain_test::verify::bolero::StatefulTracesGenerator<M>
+impl<T: bolero_generator::TypeGenerator> bolero_generator::TypeGenerator for alchemy_domain_test::Redacted<T>
+pub fn alchemy_domain_test::Redacted<T>::generate<D: bolero_generator::driver::Driver>(&mut D) -> core::option::Option<Self>
+impl bolero_generator::TypeGenerator for alchemy_domain_test::Timestamp
+pub fn alchemy_domain_test::Timestamp::generate<D: bolero_generator::driver::Driver>(&mut D) -> core::option::Option<Self>
+pub fn alchemy_domain_test::Verify<Of>::bolero(&self) -> alchemy_domain_test::verify::bolero::TraceRunner<'_, Of>
+impl<Of: alchemy_domain_test::verify::search::Verifiable> alchemy_domain_test::Verify<Of>

@@ -45,7 +45,7 @@ impl Projects<Account> for Holders {
     fn keys(source: &Ref<Account>, event: &AccountEvent, (): &()) -> Vec<To> {
         match event {
             AccountEvent::AccountOpened { owner, .. } => {
-                vec![To::route("account", source.id()), To::route("holder", owner.to_string())]
+                vec![To::route("account", source.id()), To::route("holder", owner.clone())]
             }
             _ => Vec::new(),
         }
@@ -118,7 +118,7 @@ impl Folds<Account> for Folded {
     fn keys(source: &Ref<Account>, event: &AccountEvent, (): &()) -> Vec<To> {
         match event {
             AccountEvent::AccountOpened { owner, .. } => {
-                vec![To::route("account", source.id()), To::route("holder", owner.to_string())]
+                vec![To::route("account", source.id()), To::route("holder", owner.clone())]
             }
             _ => vec![To::key(source.id())],
         }

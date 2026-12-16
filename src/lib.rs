@@ -8,11 +8,11 @@
 //!
 //! The crate ports the testing framework of `@alchemy.run/domain` (`Story`
 //! and `Verify`), with the event-sourced domain kernel a story needs to run a
-//! model in memory. With the feature `prove`, [`Verify`] also proves an
-//! aggregate's rules, for every state and input, by running the same code
-//! symbolically. A system that is not event-sourced (a CRUD service, an HTTP
-//! API) is specified by the same stories of what its clients see, run on a
-//! [`Driver`](driver::Driver) of it.
+//! model in memory. Optional `proptest` and `bolero` features (plus zero-dep
+//! `#[cfg(kani)]` helpers) add property-based shrinking, fuzzing, and formal
+//! verification over plain Rust types. A system that is not event-sourced (a
+//! CRUD service, an HTTP API) is specified by the same stories of what its
+//! clients see, run on a [`Driver`](driver::Driver) of it.
 //!
 //! The [`prelude`] is the crate's root, to glob: what a domain crate and its
 //! tests write routinely. Everything else has one home, a module named for its
@@ -133,16 +133,12 @@ pub mod message;
 pub mod model;
 pub mod prelude;
 pub mod projection;
-#[cfg(feature = "prove")]
-#[cfg_attr(docsrs, doc(cfg(feature = "prove")))]
-pub mod prove;
 pub mod query;
 pub mod read;
 pub mod rewrite;
 pub mod saga;
 pub mod story;
 pub mod stream;
-pub mod symbolic;
 pub mod telemetry;
 pub mod time;
 pub mod vault;
@@ -185,9 +181,6 @@ pub use runtime::Effects;
 #[cfg(feature = "derive")]
 pub use story::literal::story;
 pub use story::spec::Story;
-pub use symbolic::int::Int;
-pub use symbolic::str::Str;
-pub use symbolic::value::Symbolic;
 pub use time::timestamp::Timestamp;
 pub use verify::builder::Verify;
 pub use verify::builder::act;
@@ -226,4 +219,10 @@ mod guides {
     struct Telemetry;
     #[doc = include_str!("../docs/views.md")]
     struct Views;
+
+    #[cfg(feature = "proptest")]
+    mod proptest_guides {
+        #[doc = include_str!("../docs/verifying-your-app.md")]
+        struct VerifyingYourApp;
+    }
 }

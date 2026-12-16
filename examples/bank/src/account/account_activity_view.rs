@@ -36,7 +36,7 @@ impl Validates<AccountActivity> for AccountActivity {
         match read.context() {
             CurrentActor::Agent(_) => Ok(()),
             _ => Err(Forbidden {
-                reason: format!("{} of account activity is for agents", read.mode()).into(),
+                reason: format!("{} of account activity is for agents", read.mode()),
             }),
         }
     }

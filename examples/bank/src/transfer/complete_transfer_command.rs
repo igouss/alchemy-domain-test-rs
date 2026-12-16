@@ -1,17 +1,17 @@
 use super::{Transfer, TransferEvent, TransferState};
-use alchemy_domain_test::{Command, Cx, Handles, Message, Str, Symbolic};
+use alchemy_domain_test::{Command, Cx, Handles, Message};
 use std::convert::Infallible;
 
 /// The money arrived. It reports an outcome, so it never rejects.
-#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct CompleteTransfer {
     /// The transfer whose money arrived.
-    pub transfer_id: Str,
+    pub transfer_id: String,
 }
 
 impl Handles<CompleteTransfer> for Transfer {
     fn target(command: &CompleteTransfer) -> String {
-        command.transfer_id.to_string()
+        command.transfer_id.clone()
     }
     fn decide(
         state: &TransferState,

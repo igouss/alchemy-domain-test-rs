@@ -6,7 +6,7 @@
 use crate::Exit;
 use crate::dynamic::Val;
 
-use super::{Dialect, Fail, FailedAt, Outcome, QueryExpect, ReadExpect, StepFailed, summarize};
+use super::{Dialect, Fail, Outcome, QueryExpect, ReadExpect, StepFailed, summarize};
 
 pub(crate) struct QueryAnswer<'a> {
     /// What was asked, as a rejection no step asserts names it: `the query AccountTotal`.
@@ -66,16 +66,17 @@ impl Replies {
     /// step but a `rejected`, and after the last.
     pub(crate) fn unasserted(&self, dialect: &dyn Dialect) -> Option<StepFailed> {
         let rejected = self.unasserted.as_ref()?;
-        Some(StepFailed {
-            at: FailedAt::Step(rejected.step),
-            message: format!(
-                "{} was rejected with {}, which no step asserts",
-                rejected.what,
-                rejected.rejection.tag()
-            ),
-            detail: Some(format!("rejected {}", summarize(dialect, &rejected.rejection))),
-            ..Default::default()
-        })
+        Some(
+            StepFailed::at_step(
+                rejected.step,
+                format!(
+                    "{} was rejected with {}, which no step asserts",
+                    rejected.what,
+                    rejected.rejection.tag()
+                ),
+            )
+            .with_detail(format!("rejected {}", summarize(dialect, &rejected.rejection))),
+        )
     }
 
     /// Before a step: the rejection no step asserted, as the failure it is,

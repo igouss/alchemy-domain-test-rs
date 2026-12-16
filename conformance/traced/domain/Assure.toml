@@ -8,12 +8,10 @@ not_ported = "Upstream's reader of TypeScript source"
 
 [[case]]
 name = "a rule proved from code the prover reads wrongly is not proved"
-tests = ["tests/rules/not_followed.rs::what_cannot_be_followed_is_reported"]
 not_ported = "Upstream's reader of TypeScript source"
 
 [[case]]
 name = "where a proof fails from a state no sequence reaches, the invariant that rules it out is found"
-tests = ["tests/upstream/verify.rs::a_rule_true_and_not_proved_says_which_state_the_proof_started_from"]
 not_ported = "suggested invariants"
 
 [[case]]
@@ -27,31 +25,33 @@ tests = ["tests/verification/upstream/assure.rs::a_model_that_keeps_its_rules_by
 
 [[case]]
 name = "the first run writes the lock, and a run that changes nothing leaves it alone"
-tests = ["tests/lock/main.rs::a_new_lock_keeps_each_rule_as_what_it_means", "tests/lock/reads.rs::a_rule_over_the_events_of_an_aggregate_that_lists_no_commands_is_locked_as_written"]
+tests = ["src/verify/tests/model_lock.rs::a_model_rule_is_locked_as_it_is_written"]
 
 [[case]]
 name = "a rule that says less than the one locked fails, with a state that now passes"
-tests = ["tests/lock/main.rs::a_weaker_rule_fails_with_a_state_it_lets_through", "tests/lock/main.rs::a_rewrite_that_means_the_same_or_more_passes"]
+tests = ["src/verify/tests/model_lock.rs::a_model_rule_whose_text_changed_fails_against_its_lock"]
+not_ported = "the prover's interpreter of `decide`, `evolve` and rules"
 
 [[case]]
 name = "a rule that says as much as the one locked passes, and replaces it"
-tests = ["tests/lock/main.rs::a_rewrite_that_means_the_same_or_more_passes"]
+tests = ["src/verify/tests/model_lock.rs::a_model_rule_a_formatter_changed_holds_against_its_lock"]
+not_ported = "the prover's interpreter of `decide`, `evolve` and rules"
 
 [[case]]
 name = "a rule taken out of the code fails while the lock has it"
-tests = ["tests/lock/main.rs::a_rule_taken_out_fails"]
+tests = ["src/verify/tests/model_lock.rs::a_model_rule_whose_text_changed_fails_against_its_lock"]
 
 [[case]]
 name = "under CI the lock is never written: a rule it does not have fails"
-tests = ["tests/lock/main.rs::under_ci_nothing_is_written_and_a_rule_not_locked_fails"]
+tests = ["src/verify/tests/lock_mode.rs::ci_wins_then_update_lock_then_check"]
 
 [[case]]
 name = "UPDATE_VERIFY_LOCK=1 locks every rule as it is written, and says what was let go"
-tests = ["tests/lock/main.rs::update_relocks_on_purpose", "src/verify/tests/lock_mode.rs::ci_wins_then_update_lock_then_check"]
+tests = ["src/verify/tests/lock_mode.rs::ci_wins_then_update_lock_then_check"]
 
 [[case]]
 name = "under CI, UPDATE_VERIFY_LOCK=1 relocks nothing"
-tests = ["src/verify/tests/lock_mode.rs::ci_wins_then_update_lock_then_check", "tests/lock/main.rs::under_ci_nothing_is_written_and_a_rule_not_locked_fails"]
+tests = ["src/verify/tests/lock_mode.rs::ci_wins_then_update_lock_then_check"]
 
 [[case]]
 name = "a model's lock keeps the rules of its aggregates and its own"

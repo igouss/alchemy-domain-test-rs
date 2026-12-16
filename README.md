@@ -109,10 +109,10 @@ A domain crate whose model implements this crate's traits outside its tests take
 minimum supported Rust version is 1.95. Features:
 
 - `derive` (default): the derives, and `#[story]`.
-- `prove`: proves an aggregate's rules for every state and input, by running its own code symbolically with z3;
-  a model it proves holds this crate's `Int` and `Str` where it would hold `i64` and `String`. <!-- test: tests/account_proof.rs::the_same_code_runs_concretely -->
-  It downloads a prebuilt z3 as it builds, needs `panic = "unwind"`, and builds on Linux (glibc), macOS and
-  Windows, on x86-64 or arm64.
+- `proptest`: optional property-based testing integration (`Verify::proptest()`, stateful trace generators, and
+  inductive single-step checkers for aggregates, decisions, rewrites, and compactions).
+- `bolero`: optional unified property-testing / fuzzing / Kani integration (`Verify::bolero()`, `all_commands`, and
+  stateful trace generators).
 - `wasm`: not a Rust API. The JavaScript binding [wasm/](wasm/README.md) builds on it into an npm package, which
   runs upstream's own tests on this runtime.
 
@@ -137,7 +137,8 @@ client sees, on any of them.
 
 - [Stories](docs/stories.md): steps, the orders a story runs, what a failure prints
 - [Rules](docs/rules.md): what `Verify` searches, and enforcing invariants
-- [Proving an aggregate's rules](docs/proving-rules.md): the prover
+- [Verifying your app](docs/verifying-your-app.md): copy-pasteable recipes for event-sourced and SQL/HTTP apps
+- [Proving rules with property tests, fuzzers, and Kani](docs/proving-rules.md): verification architecture overview
 - [Policies, sagas, external systems](docs/policies-sagas-external-systems.md)
 - [Views](docs/views.md), [Decisions](docs/decisions.md), [Projections and streams](docs/projections-and-streams.md), [Queries](docs/queries.md)
 - [Rewrites and compactions](docs/rewrites-and-compactions.md), [Sealed values and the vault](docs/sealed-values-and-the-vault.md)

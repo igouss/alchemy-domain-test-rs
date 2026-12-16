@@ -6,7 +6,6 @@ use crate::snapshot::assert_snapshot;
 use crate::transfers::{Deposit, TransferMoney, transfer};
 use alchemy_domain_test::aggregate::Transition;
 use alchemy_domain_test::decision::{Decision, DecisionTransition, Slot};
-use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{LockMode, NotVerified, Report, RuleId, RuleKind, Standing};
 use alchemy_domain_test::{
     Aggregate, Block, Command, Cx, Envelope, Handles, InMemory, Message, Model, RequestContext,
@@ -34,7 +33,6 @@ fn verify_runs_a_decisions_command_like_any_other() {
     assert_eq!(conserved.kind(), RuleKind::DecisionTransition);
     assert_eq!(conserved.standing(), Standing::Checked);
     assert_eq!(conserved.seen(), 827);
-    assert!(matches!(conserved.unproved(), Some(Unproved::Decision)));
 }
 
 /// The transfers, verified against the lock `file` in `mode`.
@@ -70,7 +68,7 @@ fn a_decisions_rule_is_locked_as_it_is_written() {
     assert_eq!(
         relocked,
         [
-            "TransferMoney.MoneyIsConserved changed from the rule locked in transfers.lock: only an invariant or a transition of an aggregate is compared with the one it was"
+            "TransferMoney.MoneyIsConserved changed from the rule locked in transfers.lock: only its text is locked"
         ]
     );
     assert_eq!(std::fs::read_to_string(&file).expect("the lock is written"), locked);

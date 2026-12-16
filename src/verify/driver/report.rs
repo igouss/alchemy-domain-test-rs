@@ -30,7 +30,7 @@ pub(super) fn report<D: Driver, R: Driver>(
                 (None, 0) => Standing::Unseen,
                 (None, _) => Standing::Checked,
             };
-            Rule { id: id.clone(), kind: *kind, standing, seen, breach, unproved: None }
+            Rule { id: id.clone(), kind: *kind, standing, seen, breach }
         })
         .collect();
     Report {

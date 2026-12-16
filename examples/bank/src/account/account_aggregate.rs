@@ -5,7 +5,7 @@ use super::{
 use crate::{Cents, CurrentActor};
 use alchemy_domain_test::aggregate::Transition;
 use alchemy_domain_test::{
-    Aggregate, Block, Envelope, Int, Invariant, Message, Redacted, Str, Symbolic, Timestamp, rule,
+    Aggregate, Block, Envelope, Invariant, Message, Redacted, Timestamp, rule,
 };
 
 /// What happened to an account: every fact `Account` records.
@@ -14,18 +14,18 @@ pub enum AccountEvent {
     /// A customer opened the account, for themselves.
     AccountOpened {
         /// The customer who opened it, and so owns it.
-        customer_id: Str,
+        customer_id: String,
         /// The holder's name, as the account shows it: `ForgetOwner` blanks it.
-        owner: Str,
+        owner: String,
         /// The holder's tax id, never printed in a report.
-        tax_id: Redacted<Str>,
+        tax_id: Redacted<String>,
     },
     /// An agent reassigned the account to another customer.
     OwnerChanged {
         /// The customer who owned it before.
-        previous: Str,
+        previous: String,
         /// The customer who owns it now.
-        customer_id: Str,
+        customer_id: String,
         /// The agent who reassigned it.
         by: CurrentActor,
     },
@@ -34,19 +34,19 @@ pub enum AccountEvent {
         /// How much was paid in, in cents.
         amount: Cents,
         /// The account's balance once the deposit applied, in cents.
-        balance_after: Int,
+        balance_after: i64,
     },
     /// Money was taken out by `WithdrawMoney`: it counts toward the day's limit.
     MoneyWithdrawn {
         /// How much was taken out, in cents.
         amount: Cents,
         /// The account's balance once the withdrawal applied, in cents.
-        balance_after: Int,
+        balance_after: i64,
     },
     /// The account was frozen: money no longer leaves it.
     AccountFrozen {
         /// Why it was frozen: every later refusal of money out repeats it.
-        reason: Str,
+        reason: String,
         /// Who froze it: its owner, an agent, or the bank itself (`FraudReview`).
         by: CurrentActor,
     },
@@ -55,50 +55,50 @@ pub enum AccountEvent {
     /// A transfer took its amount out of this account, its source.
     TransferDebited {
         /// The transfer that took the money.
-        transfer_id: Str,
+        transfer_id: String,
         /// How much left the account, in cents.
         amount: Cents,
         /// The account's balance once the debit applied, in cents.
-        balance_after: Int,
+        balance_after: i64,
     },
     /// A transfer paid its amount into this account, its destination.
     TransferCredited {
         /// The transfer that paid the money in.
-        transfer_id: Str,
+        transfer_id: String,
         /// How much arrived, in cents.
         amount: Cents,
         /// The account's balance once the credit applied, in cents.
-        balance_after: Int,
+        balance_after: i64,
     },
     /// A transfer whose credit failed paid its debit back to this account, its source.
     TransferRefunded {
         /// The transfer whose debit was paid back.
-        transfer_id: Str,
+        transfer_id: String,
         /// How much came back, in cents.
         amount: Cents,
         /// The account's balance once the refund applied, in cents.
-        balance_after: Int,
+        balance_after: i64,
     },
     /// A refund reached an account that is no longer open.
     RefundStranded {
         /// The transfer whose debit could not be paid back.
-        transfer_id: Str,
+        transfer_id: String,
         /// How much could not be paid back, in cents.
         amount: Cents,
     },
     /// A payment processor settled money on the open account.
     SettlementReceived {
         /// The processor's id of the settlement.
-        settlement_id: Str,
+        settlement_id: String,
         /// How much settled, in cents.
         amount: Cents,
         /// The account's balance once the settlement applied, in cents.
-        balance_after: Int,
+        balance_after: i64,
     },
     /// Money settled on an account that is no longer open: `SettlementRefund` returns it.
     SettlementOnClosedAccount {
         /// The processor's id of the settlement, which `SettlementRefund` refunds.
-        settlement_id: Str,
+        settlement_id: String,
         /// How much settled, in cents, to be paid back.
         amount: Cents,
     },
@@ -113,7 +113,7 @@ impl AccountEvent {
     /// The balance a movement of money left the account with: `None` for
     /// an event that moves none.
     #[must_use]
-    pub fn balance_after(&self) -> Option<Int> {
+    pub fn balance_after(&self) -> Option<i64> {
         match self {
             AccountEvent::MoneyDeposited { balance_after, .. }
             | AccountEvent::MoneyWithdrawn { balance_after, .. }
@@ -127,7 +127,7 @@ impl AccountEvent {
 }
 
 /// Where an account is in its life: never opened, open, or closed.
-#[derive(Clone, Debug, Default, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, Default, PartialEq, Message)]
 pub enum AccountState {
     /// No `AccountOpened` yet: the state of every account id at first.
     #[default]
@@ -139,34 +139,34 @@ pub enum AccountState {
 }
 
 /// An open account: who owns it, what it holds, and what limits money leaving it.
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message)]
 pub struct Open {
     /// The customer who owns it: who opened it, or whom an agent reassigned it to.
-    pub customer_id: Str,
+    pub customer_id: String,
     /// The holder's name, as the account shows it.
-    pub owner: Str,
+    pub owner: String,
     /// What the account holds, in cents: the rules keep it from going below zero.
-    pub balance: Int,
+    pub balance: i64,
     /// Why the account is frozen, if it is: money no longer leaves it.
-    pub frozen: Option<Str>,
+    pub frozen: Option<String>,
     /// What it has withdrawn today, against `DAILY_LIMIT`.
     pub today: Today,
 }
 
 /// What an account has withdrawn on one day, for its daily limit.
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message)]
 pub struct Today {
     /// The day's first moment.
     pub day: Timestamp,
     /// How much was withdrawn on `day`, in cents.
-    pub withdrawn: Int,
+    pub withdrawn: i64,
 }
 
 impl Today {
     /// What was withdrawn on the day of `at`.
     #[must_use]
-    pub fn withdrawn_on(&self, at: Timestamp) -> Int {
-        if self.day == at.start_of_day() { self.withdrawn } else { Int::new(0) }
+    pub fn withdrawn_on(&self, at: Timestamp) -> i64 {
+        if self.day == at.start_of_day() { self.withdrawn } else { 0 }
     }
 }
 
@@ -208,10 +208,10 @@ impl AccountState {
 
     /// The balance of an open account; nothing otherwise.
     #[must_use]
-    pub fn balance(&self) -> Int {
+    pub fn balance(&self) -> i64 {
         match self {
             AccountState::Open(open) => open.balance,
-            AccountState::Unopened | AccountState::Closed => Int::new(0),
+            AccountState::Unopened | AccountState::Closed => 0,
         }
     }
 }
@@ -228,7 +228,7 @@ impl Open {
             }
             AccountEvent::AccountFrozen { reason, .. } => self.frozen = Some(reason.clone()),
             AccountEvent::OwnerChanged { customer_id, .. } => {
-                self.customer_id = customer_id.clone();
+                self.customer_id.clone_from(customer_id);
             }
             _ => {}
         }
@@ -257,9 +257,9 @@ impl Aggregate for Account {
                 AccountState::Open(Open {
                     customer_id: customer_id.clone(),
                     owner: owner.clone(),
-                    balance: Int::new(0),
+                    balance: 0,
                     frozen: None,
-                    today: Today { day: envelope.at().start_of_day(), withdrawn: Int::new(0) },
+                    today: Today { day: envelope.at().start_of_day(), withdrawn: 0 },
                 })
             }
             (_, AccountEvent::AccountClosed) => AccountState::Closed,

@@ -9,5 +9,4 @@ Careless.AMemberIsInTheirSeat (relation) is broken: it does not hold with nothin
         .holds_rule("Careless", "AMemberIsInTheirSeat")
 
   ✗ Careless.AMemberIsInTheirSeat (relation): broken, looked at 250 times
-      not proved: a relation is only checked (the relation prover is not ported)
   26 sequences run, with each event delivered twice, each reaction also run behind the others that wait

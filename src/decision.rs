@@ -101,6 +101,7 @@ use crate::context::{Context, sent_without};
 use crate::dynamic::{DecisionSpec, Fault, ReadsVal, SlotVal, StepVal, Val};
 use crate::message::typed;
 use crate::model::{Services, Written};
+use crate::verify::StepViolation;
 use crate::{Aggregate, Cx};
 use std::any::TypeId;
 use std::borrow::Cow;
@@ -226,7 +227,8 @@ impl<D: Decision> DecisionStep<'_, D> {
 }
 
 mod sealed {
-    use super::{AggregateList, Reader};
+    use super::{AggregateList, Log, Name, Reader, StepViolation, Val};
+    use std::fmt;
 
     /// What a decision reads: one instance (`Slot<A>`), any number of one
     /// aggregate's (`Vec<Slot<A>>`), or a tuple of up to six of those (nested
@@ -245,14 +247,57 @@ mod sealed {
 
         /// Read the instances `keys` names.
         fn read(keys: Self::Keys, reader: &mut Reader<'_>) -> Self;
+
+        /// The concrete aggregate states matching each slot in `Self`:
+        /// `A::State` for `Slot<A>`, `Vec<A::State>` for `Vec<Slot<A>>`, and
+        /// a tuple of states for a tuple of slots.
+        type States: Clone + fmt::Debug;
+
+        /// Check every aggregate's invariants against `states`.
+        ///
+        /// # Errors
+        /// Returns the first broken aggregate invariant.
+        fn check_invariants(states: &Self::States) -> Result<(), StepViolation>;
+
+        /// Build slots from `keys` and initial `states` for single-step
+        /// checking, recording into `log`.
+        fn build_step(
+            keys: Self::Keys,
+            states: &Self::States,
+            log: &Log,
+            next_read: &mut usize,
+            slots_meta: &mut Vec<(Name, String)>,
+        ) -> Self;
+
+        /// Fold recorded events from `log` onto `before`, returning the
+        /// resulting `Self` and `Self::States` and checking every aggregate's
+        /// invariants.
+        ///
+        /// # Errors
+        /// Returns the first broken aggregate invariant or unsealed event.
+        fn fold_step(
+            before: &Self,
+            events: &[(usize, Val)],
+            slots_meta: &[(Name, String)],
+            now: crate::Timestamp,
+            command_id: &str,
+        ) -> Result<(Self, Self::States), StepViolation>;
     }
 }
 
 pub(crate) use sealed::Reads;
 
+/// The concrete aggregate states corresponding to a [`Decision`]'s
+/// [`Reads`](Decision::Reads) shape: `A::State` for `Slot<A>`, `Vec<A::State>`
+/// for `Vec<Slot<A>>`, and a tuple of states for a tuple of slots.
+/// See [`check_aggregate_step#examples`](crate::verify::check_aggregate_step#examples).
+pub type DecisionStates<D> = <<D as Decision>::Reads as Reads>::States;
+
 mod reading;
+mod reads;
 mod reply;
 
+pub(crate) use reads::{check_decision_invariants_inner, check_decision_step_inner};
 pub use reply::DecisionReplies;
 use reply::RepliedBy;
 
@@ -314,49 +359,6 @@ impl<A: Aggregate> fmt::Debug for Slot<A> {
             .finish_non_exhaustive()
     }
 }
-
-impl<A: Aggregate> Reads for Slot<A> {
-    type Keys = String;
-
-    fn aggregates(list: &mut AggregateList) {
-        list.add::<A>();
-    }
-    fn read(id: String, reader: &mut Reader<'_>) -> Self {
-        reader.slot(id)
-    }
-}
-
-impl<A: Aggregate> Reads for Vec<Slot<A>> {
-    type Keys = Vec<String>;
-
-    fn aggregates(list: &mut AggregateList) {
-        list.add::<A>();
-    }
-    fn read(ids: Vec<String>, reader: &mut Reader<'_>) -> Self {
-        ids.into_iter().map(|id| reader.slot(id)).collect()
-    }
-}
-
-macro_rules! tuple_reads {
-    ($($r:ident $k:ident),+) => {
-        impl<$($r: Reads),+> Reads for ($($r,)+) {
-            type Keys = ($($r::Keys,)+);
-
-            fn aggregates(list: &mut AggregateList) {
-                $($r::aggregates(list);)+
-            }
-            fn read(($($k,)+): Self::Keys, reader: &mut Reader<'_>) -> Self {
-                ($($r::read($k, reader),)+)
-            }
-        }
-    };
-}
-
-tuple_reads!(R1 k1, R2 k2);
-tuple_reads!(R1 k1, R2 k2, R3 k3);
-tuple_reads!(R1 k1, R2 k2, R3 k3, R4 k4);
-tuple_reads!(R1 k1, R2 k2, R3 k3, R4 k4, R5 k5);
-tuple_reads!(R1 k1, R2 k2, R3 k3, R4 k4, R5 k5, R6 k6);
 
 pub(crate) fn decision_spec<D: Decision>() -> DecisionSpec {
     let mut list = AggregateList::default();

@@ -115,7 +115,7 @@ Time moved by a span a command or a state holds, and the span between two times 
 Of a model's relations (`Domain.Relation`), their proof (Relations.ts, `Verify.model`), and a model's
 invariants. A relation is ported as a rule `Verify` checks, as upstream's search does (ModelSearch.ts
 `everywhere` checks it over every choice of distinct instances), and stands `Checked` at best
-(`Unproved::Relation`). <!-- test: tests/verification/upstream/relation/mod.rs::a_relation_is_checked_and_asking_for_it_to_be_proved_fails -->
+(`Unproved::Relation`). <!-- test: tests/verification/upstream/relation/mod.rs::a_relation_is_checked -->
 
 ### P13: Suggested invariants
 
@@ -149,6 +149,6 @@ run interrupted when the story ends is not counted in `domain.runs`. <!-- test: 
 Explore.ts: upstream's explorer reads the TypeScript of `decide` and `evolve` and asks a solver for the command
 values that take a sequence down each path. Here the search sends the values `Verify::commands` lists, and every
 value is the prover's: a proof decides each command over every input, and a command it breaks a rule with joins
-the search. <!-- test: tests/verify/account.rs::a_rule_is_broken_by_the_command_its_proof_found --> Picking values by path takes a reader of Rust's `decide`, a second prover beside
+the search. Picking values by path takes a reader of Rust's `decide`, a second prover beside
 the `prove` feature's. Nor does the search pick what an external system answers a policy: it tries each answer
 `Verify::answers` lists, where upstream's solver picks one.

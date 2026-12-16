@@ -71,9 +71,23 @@ impl Traced {
     /// shown: the story replays to what stayed.
     pub(super) fn record_commits(&self, trace: &mut Vec<Did>) {
         let inner = self.rt.state();
-        let mut committed: Vec<(usize, Vec<Val>)> = Vec::new();
         let unread = self.read.replace(inner.commits.len());
-        for &(at, seq) in &inner.commits[unread..] {
+        let pending = &inner.commits[unread..];
+        if pending.is_empty() {
+            return;
+        }
+        if let &[(at, seq)] = pending {
+            let stream = &inner.streams[at];
+            if let Ok(stayed) = stream.events.binary_search_by_key(&seq, |recorded| recorded.seq) {
+                trace.push(Did::Committed(Committed {
+                    stream: stream.source.clone(),
+                    events: vec![stream.events[stayed].event.clone()],
+                }));
+            }
+            return;
+        }
+        let mut committed: Vec<(usize, Vec<Val>)> = Vec::new();
+        for &(at, seq) in pending {
             let events = &inner.streams[at].events;
             let Ok(stayed) = events.binary_search_by_key(&seq, |recorded| recorded.seq) else {
                 continue;

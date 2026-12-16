@@ -3,8 +3,8 @@
 
 use alchemy_domain_test::aggregate::Refused;
 use alchemy_domain_test::{
-    Aggregate, Block, Command, Cx, Effects, Envelope, Handles, InMemory, Int, Message, Model,
-    Policy, Reacts, Replies, Story, Trigger, story,
+    Aggregate, Block, Command, Cx, Effects, Envelope, Handles, InMemory, Message, Model, Policy,
+    Reacts, Replies, Story, Trigger, story,
 };
 use std::convert::Infallible;
 
@@ -41,7 +41,7 @@ impl Handles<Add> for Counter {
         Ok(vec![CounterEvent::Added {
             by: add.by,
             command_id: cx.command_id().into(),
-            version: cx.version().map_or(-1, Int::get),
+            version: cx.version().and_then(|v| i64::try_from(v).ok()).unwrap_or(-1),
         }])
     }
 }

@@ -4,15 +4,15 @@
 use super::{in_memory, opened};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::message::Matches;
-use alchemy_domain_test::{Aggregate, Int, Story, Str, story};
+use alchemy_domain_test::{Aggregate, Story, story};
 use bank_domain::*;
 
 /// Account a-1, as its summary reads after `opened("c-1")` and one deposit.
 fn summary(balance: i64) -> Summary {
     Summary {
-        customer_id: Some(Str::new("c-1")),
-        owner: Some(Str::new("sam")),
-        balance: Int::new(balance),
+        customer_id: Some(String::from("c-1")),
+        owner: Some(String::from("sam")),
+        balance,
         movements: 1,
         frozen: false,
         closed: false,
@@ -20,7 +20,7 @@ fn summary(balance: i64) -> Summary {
 }
 
 fn owned_by(customer_id: &str) -> OwnedBy {
-    OwnedBy { customer_id: Some(Str::new(customer_id)) }
+    OwnedBy { customer_id: Some(String::from(customer_id)) }
 }
 
 /// Upstream: cloudflare-domain CustomerApi.test.ts "a view is a security boundary: owners and
@@ -246,7 +246,7 @@ fn a_streams_reader_is_judged_on_the_keys_latest_entry() {
     let card = |customer_id: &str, balance: i64| CardEvent::CardChanged {
         customer_id: customer_id.into(),
         owner: "sam",
-        balance: balance.into(),
+        balance,
         frozen: false,
     };
     Story::new()
@@ -282,7 +282,7 @@ struct WithBalance(i64);
 
 impl Matches<Summary> for WithBalance {
     fn matches(&self, actual: &Summary) -> bool {
-        actual.balance == Int::new(self.0)
+        actual.balance == self.0
     }
 }
 

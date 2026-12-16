@@ -5,15 +5,14 @@ use crate::Timestamp;
 use crate::block::Name;
 use crate::telemetry::AttributeValue;
 use crate::{Defect, Redacted};
-use crate::{Int, Str};
 use std::borrow::Cow;
 use std::rc::Rc;
 use std::sync::Arc;
 
 /// `#[story]`: inside the item it is on, a literal written where its place
 /// declares its type is written as that type, so a story writes
-/// `DepositMoney { account_id: "a-1", amount: 100 }` where a `Str` and an
-/// `Int` are expected. Feature `derive` (on by default).
+/// `DepositMoney { account_id: "a-1", amount: 100 }` where a `String` and a
+/// domain newtype are expected. Feature `derive` (on by default).
 ///
 /// A place declares its type in a struct literal's field (a struct's or an
 /// enum variant's) and in an argument of a tuple struct's or a tuple
@@ -49,7 +48,7 @@ use std::sync::Arc;
 /// }
 /// ```
 ///
-/// A literal in a pattern stays the literal it is, which an `Int` does not
+/// A literal in a pattern stays the literal it is, which a newtype does not
 /// match: compare instead (`deposit.amount == 100`).
 ///
 /// ```compile_fail,E0308
@@ -70,8 +69,7 @@ pub use alchemy_domain_derive::story;
 /// which `Debug` prints as one, its elements each written as its own
 /// place's type.
 ///
-/// The literal is typed as `L`, so its range is checked there: an `Int`
-/// takes any `i64`.
+/// The literal is typed as `L`, so its range is checked there.
 ///
 /// # Examples
 ///
@@ -82,7 +80,7 @@ pub use alchemy_domain_derive::story;
 /// #[story]
 /// fn main() {
 ///     let deposited = AccountEvent::MoneyDeposited { amount: 5, balance_after: 9_000_000_000 };
-///     assert_eq!(deposited.balance_after(), Some(Int::new(9_000_000_000)));
+///     assert_eq!(deposited.balance_after(), Some(9_000_000_000));
 ///     let deposit = DepositMoney { account_id: "a-1", amount: 100 };
 ///     assert_eq!(deposit.account_id, "a-1");
 ///     let page: Page<String> = Page { entries: ["a-1", "a-2"], cursor: Some("a-2") };
@@ -127,7 +125,7 @@ pub use alchemy_domain_derive::story;
 #[diagnostic::on_unimplemented(
     message = "a literal `{L}` cannot be a `{Self}`",
     label = "a `{Self}` is expected here",
-    note = "in a #[story], a literal is written as the type its place expects, when that type implements `Literal` for it: `Int` and the integer types take an integer, `f32` and `f64` a float, `Str`, `String` and `&str` a string, and arrays and `Vec` an array"
+    note = "in a #[story], a literal is written as the type its place expects, when that type implements `Literal` for it: integer types take an integer, `f32` and `f64` a float, `String` and `&str` a string, and arrays and `Vec` an array"
 )]
 pub trait Literal<L> {
     /// The value of this type that the literal `literal` writes.
@@ -146,12 +144,6 @@ impl<T, const N: usize> Literal<[T; N]> for Vec<T> {
     }
 }
 
-impl Literal<i64> for Int {
-    fn from_literal(value: i64) -> Int {
-        Int::new(value)
-    }
-}
-
 macro_rules! numbers {
     ($($ty:ty),*) => {$(
         impl Literal<$ty> for $ty {
@@ -162,12 +154,6 @@ macro_rules! numbers {
     )*};
 }
 numbers!(i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize, f32, f64);
-
-impl Literal<&'static str> for Str {
-    fn from_literal(value: &'static str) -> Str {
-        Str::new(value)
-    }
-}
 
 impl Literal<&'static str> for &str {
     fn from_literal(value: &'static str) -> Self {

@@ -1,13 +1,13 @@
 use super::{Transfer, TransferEvent, TransferState};
 use crate::CurrentActor;
-use alchemy_domain_test::{Command, Cx, Handles, Message, Str, Symbolic};
+use alchemy_domain_test::{Command, Cx, Handles, Message};
 
 /// A support agent approves a large transfer before its approval window closes.
-#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(context = CurrentActor, rejection = ApproveRejection)]
 pub struct ApproveTransfer {
     /// The transfer to approve.
-    pub transfer_id: Str,
+    pub transfer_id: String,
 }
 
 /// Why a transfer was not approved.
@@ -21,7 +21,7 @@ pub enum ApproveRejection {
 
 impl Handles<ApproveTransfer> for Transfer {
     fn target(command: &ApproveTransfer) -> String {
-        command.transfer_id.to_string()
+        command.transfer_id.clone()
     }
     fn decide(
         state: &TransferState,

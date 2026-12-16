@@ -238,10 +238,11 @@ pub(crate) struct Features {
     feature: Option<&'static str>,
 }
 
-/// The default features, then the prover's: its tests are the default ones and its own.
-pub(crate) const FEATURES: [Features; 2] = [
+/// The default features, then optional verifier features (`proptest`, `bolero`).
+pub(crate) const FEATURES: [Features; 3] = [
     Features { name: "default", feature: None },
-    Features { name: "prove", feature: Some("alchemy-domain-test/prove") },
+    Features { name: "proptest", feature: Some("alchemy-domain-test/proptest") },
+    Features { name: "bolero", feature: Some("alchemy-domain-test/bolero") },
 ];
 
 impl Features {

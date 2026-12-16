@@ -1,4 +1,4 @@
-//! Rules as a report, a lock file and [`Verify::require_proved`](crate::Verify::require_proved) name them.
+//! Rules as a report and a lock file name them.
 
 use crate::block::Name;
 use std::fmt;

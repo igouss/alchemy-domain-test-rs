@@ -4,16 +4,14 @@ file = "packages/domain/test/Guards.test.ts"
 
 [[case]]
 name = "a command that takes the state out of its schema is not proved"
-tests = ["tests/upstream/guards.rs::a_command_that_takes_the_state_out_of_its_range_is_not_proved", "tests/upstream/guards.rs::a_rule_only_proved_from_a_state_in_range_is_checked"]
+not_ported = "the prover's interpreter of `decide`, `evolve` and rules"
 
 [[case]]
 name = "code the explorer cannot read fails the check"
-tests = ["tests/rules/not_followed.rs::what_cannot_be_followed_is_reported"]
 not_ported = "Upstream's reader of TypeScript source"
 
 [[case]]
 name = "a command that is never accepted proves nothing"
-tests = ["tests/upstream/guards.rs::a_command_that_is_never_accepted_proves_nothing", "tests/verify/not_proved.rs::a_command_never_accepted_fails_the_verification"]
 not_ported = "Coverage in `Verify`'s report"
 
 [[case]]

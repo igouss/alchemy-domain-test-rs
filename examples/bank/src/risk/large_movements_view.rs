@@ -1,6 +1,6 @@
 use crate::Cents;
 use crate::account::{Account, AccountEvent};
-use alchemy_domain_test::{Fold, Folds, Int, Message, View};
+use alchemy_domain_test::{Fold, Folds, Message, View};
 
 /// A movement of money worth a second look, as `LargeMovements` emits it.
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -20,7 +20,7 @@ pub struct Movements {
 }
 
 /// The least a deposit or withdrawal moves to count as large, in cents.
-pub const LARGE: Int = Int::new(1000);
+pub const LARGE: i64 = 1000;
 
 /// Counts each account's large deposits and withdrawals, and emits each one.
 #[derive(Debug, View)]

@@ -255,4 +255,21 @@ impl<D: Driver, Ref: Compared<D>> Verifiable for OfDriver<'_, D, Ref> {
         );
         runs.verify(&verify.bounds).await
     }
+
+    async fn verify_trace(
+        verify: &Verify<Self>,
+        actions: &[super::Action],
+    ) -> Result<Report, NotVerified> {
+        let of = &verify.of;
+        let reference = of.reference.compared();
+        let runs = DriverRuns::new(
+            of.system,
+            reference,
+            &of.probes,
+            actions,
+            &of.contexts,
+            &of.invariants,
+        );
+        runs.verify_trace(&verify.bounds).await
+    }
 }

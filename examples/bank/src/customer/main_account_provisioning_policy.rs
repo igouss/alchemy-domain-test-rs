@@ -1,12 +1,12 @@
 use super::{Customer, CustomerEvent};
 use crate::CurrentActor;
 use crate::account::{OpenAccount, OpenRejection};
-use alchemy_domain_test::{Effects, Policy, Reacts, Str, Trigger};
+use alchemy_domain_test::{Effects, Policy, Reacts, Trigger};
 
 /// The id of a customer's main account: `c-1-main`.
 #[must_use]
-pub fn main_account_id(customer_id: &str) -> Str {
-    format!("{customer_id}-main").into()
+pub fn main_account_id(customer_id: &str) -> String {
+    format!("{customer_id}-main")
 }
 
 /// Whenever a customer registers, open their main account, as the customer.

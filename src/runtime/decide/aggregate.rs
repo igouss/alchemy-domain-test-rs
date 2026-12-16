@@ -2,7 +2,7 @@ use crate::Cx;
 use crate::Exit;
 use crate::aggregate::{Commit, Receipt};
 use crate::block::StreamRef;
-use crate::dynamic::{Fault, StepVal};
+use crate::dynamic::StepVal;
 use crate::runtime::{Provenance, Resource, StoredReceipt};
 
 use super::invariants::Change;
@@ -26,9 +26,6 @@ impl Deciding<'_> {
             inner.polling.access.read(Resource::Stream(stream.clone()));
             (inner.state(self.model, aggregate, id), inner.version(aggregate, id))
         };
-        let before = rt.state_mut().host(i64::try_from(before).map_err(|_| {
-            Fault::new(format!("{stream} holds more events than a version counts"))
-        }))?;
         decider.declares.sent(&decider.name, self.services).map_err(Undecided::Died)?;
         let cx = Cx::traced(self.now(), &self.cause.command_id, self.services, self.span)
             .at_version(before);

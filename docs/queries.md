@@ -49,7 +49,7 @@ let bank = Model::builder("Bank")
     .paged_query(AccountMovements, |r| LedgerMovements { store: r.shared() })
     .build()?;
 # let opened = AccountEvent::AccountOpened { customer_id: "sam".into(), owner: "sam".into(), tax_id: Redacted::new("tax-sam".into()) };
-# let deposit = |amount: u32, after: i64| AccountEvent::MoneyDeposited { amount: Cents::new(amount), balance_after: Int::new(after) };
+# let deposit = |amount: u32, after: i64| AccountEvent::MoneyDeposited { amount: Cents::new(amount), balance_after: after };
 # let sams = || ForAccount { account: "a-1".into() };
 # Story::new()
 #     .given(&Account::at("a-1"), [opened, deposit(10, 10), deposit(20, 30), deposit(30, 60)])

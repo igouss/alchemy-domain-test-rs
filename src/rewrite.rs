@@ -23,7 +23,7 @@
 //! # #[story]
 //! # fn main() -> Result<(), Box<dyn std::error::Error>> {
 //! #[derive(Clone, Debug, PartialEq, Message, Block)]   // a rewrite and a compaction are named by `#[derive(Block)]`
-//! pub struct ForgetOwner { pub customer_id: Str }
+//! pub struct ForgetOwner { pub customer_id: String }
 //!
 //! impl Rewrite for ForgetOwner {
 //!     type Aggregate = Account;
@@ -32,10 +32,10 @@
 //!     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
 //!         Some(match event {
 //!             AccountEvent::AccountOpened { customer_id, tax_id, .. } if *customer_id == self.customer_id => {
-//!                 AccountEvent::AccountOpened { customer_id: customer_id.clone(), owner: Str::default(), tax_id: tax_id.clone() }
+//!                 AccountEvent::AccountOpened { customer_id: customer_id.clone(), owner: String::new(), tax_id: tax_id.clone() }
 //!             }
 //!             AccountEvent::BalanceBroughtForward { account: AccountState::Open(open) } if open.customer_id == self.customer_id => {
-//!                 AccountEvent::BalanceBroughtForward { account: AccountState::Open(Open { owner: Str::default(), ..open.clone() }) }
+//!                 AccountEvent::BalanceBroughtForward { account: AccountState::Open(Open { owner: String::new(), ..open.clone() }) }
 //!             }
 //!             other => other.clone(),
 //!         })
@@ -66,7 +66,7 @@
 //! Story::new()
 //!     .given(&sam, [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
 //!     .rewrite(&sam, ForgetOwner { customer_id: "sam" })
-//!     .view(AccountHolder, "sam-1", Holder { owner: Some(Str::default()), balance: 100, folded: 2 })
+//!     .view(AccountHolder, "sam-1", Holder { owner: Some(String::new()), balance: 100, folded: 2 })
 //!     .compact(&sam, BringForward)
 //!     .then(&sam, [AccountEvent::BalanceBroughtForward {
 //!         account: AccountState::Open(Open {

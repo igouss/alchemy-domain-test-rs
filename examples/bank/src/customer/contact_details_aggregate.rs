@@ -1,6 +1,6 @@
 use super::{Address, SetAddress};
 use alchemy_domain_test::aggregate::Transition;
-use alchemy_domain_test::{Aggregate, Block, Envelope, Message, Symbolic, rule};
+use alchemy_domain_test::{Aggregate, Block, Envelope, Message, rule};
 
 /// How to reach a customer. Everything it records is sealed under the
 /// customer's key, so shredding that key is all it takes to forget it.
@@ -8,7 +8,7 @@ use alchemy_domain_test::{Aggregate, Block, Envelope, Message, Symbolic, rule};
 pub struct ContactDetails;
 
 /// What `ContactDetails` holds of a customer: their address, sealed, if they gave one.
-#[derive(Clone, Debug, Default, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, Default, PartialEq, Message)]
 pub struct Contact {
     /// The customer's address, sealed under their key; `None` until one is set.
     pub address: Option<Address>,

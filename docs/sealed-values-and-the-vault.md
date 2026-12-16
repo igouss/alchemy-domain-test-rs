@@ -16,15 +16,15 @@ and shredding the subject's key leaves every copy unreadable without changing a 
 #     use alchemy_domain_test::prelude::*;
 #     use alchemy_domain_test::vault::Sealed;
 #     use people_domain::{CurrentActor, NotYourAddress};
-pub type Address = Sealed<Str>;
+pub type Address = Sealed<String>;
 
 // The runtime seals every plain value a command carries as it arrives, before it is decided or stored:
 // `#[derive(Message)]` visits every field, nested ones included (an `Option<Address>`, a `Vec<Address>`).
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(context = CurrentActor, rejection = NotYourAddress)]
-pub struct SetAddress { pub customer_id: Str, pub address: Address }
+pub struct SetAddress { pub customer_id: String, pub address: Address }
 # }
-# fn served(ask: &Ask<'_>, address: &Sealed<Str>) -> Option<Str> {
+# fn served(ask: &Ask<'_>, address: &Sealed<String>) -> Option<String> {
 
 // A query opens it where it serves it: `None` once the key is shredded.
 ask.open(address)

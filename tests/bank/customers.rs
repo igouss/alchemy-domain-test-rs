@@ -4,7 +4,7 @@
 use super::{in_memory, opened};
 use alchemy_domain_test::saga::SagaStatus;
 use alchemy_domain_test::vault::Sealed;
-use alchemy_domain_test::{Aggregate, Int, Redacted, Story, Str, story};
+use alchemy_domain_test::{Aggregate, Redacted, Story, story};
 use bank_domain::*;
 use std::collections::BTreeMap;
 
@@ -15,7 +15,7 @@ fn register(customer_id: &str, name: &str, username: &str) -> RegisterCustomer {
         customer_id: customer_id.into(),
         name: name.into(),
         username: username.into(),
-        tax_id: Redacted::new(format!("tax-{name}").into()),
+        tax_id: Redacted::new(format!("tax-{name}")),
     }
 }
 
@@ -23,7 +23,7 @@ fn registered(name: &str, username: &str) -> CustomerEvent {
     CustomerEvent::CustomerRegistered {
         name: name.into(),
         username: username.into(),
-        tax_id: Redacted::new(format!("tax-{name}").into()),
+        tax_id: Redacted::new(format!("tax-{name}")),
     }
 }
 
@@ -32,15 +32,12 @@ fn main_opened(customer_id: &str, name: &str) -> AccountEvent {
     AccountEvent::AccountOpened {
         customer_id: customer_id.into(),
         owner: name.into(),
-        tax_id: Redacted::new(format!("tax-{name}").into()),
+        tax_id: Redacted::new(format!("tax-{name}")),
     }
 }
 
-fn balances<const N: usize>(accounts: [(&str, i64); N]) -> BTreeMap<String, Int> {
-    accounts
-        .into_iter()
-        .map(|(account, balance)| (account.to_string(), Int::new(balance)))
-        .collect()
+fn balances<const N: usize>(accounts: [(&str, i64); N]) -> BTreeMap<String, i64> {
+    accounts.into_iter().map(|(account, balance)| (account.to_string(), balance)).collect()
 }
 
 /// Upstream: cloudflare-domain Bank.story.test.ts.
@@ -54,8 +51,8 @@ fn registering_claims_the_username_with_it_then_opens_a_main_account() {
         .then(&UsernameClaim::at("sam"), [ClaimEvent::UsernameClaimed { customer_id: "c-1" }])
         .then(&Account::at(main_account_id("c-1")), [main_opened("c-1", "sam")])
         .view_is(AccountSummary, "c-1-main", |summary| {
-            summary.customer_id == Some(Str::new("c-1"))
-                && summary.owner == Some(Str::new("sam"))
+            summary.customer_id == Some(String::from("c-1"))
+                && summary.owner == Some(String::from("sam"))
                 && summary.balance == 0
                 && !summary.frozen
         })
@@ -108,8 +105,8 @@ fn erasing_a_customer_removes_their_name_from_everything_built_from_it() {
             ],
         )
         .view_is(AccountSummary, "c-1-main", |summary| {
-            summary.customer_id == Some(Str::new("c-1"))
-                && summary.owner == Some(Str::default())
+            summary.customer_id == Some(String::from("c-1"))
+                && summary.owner == Some(String::new())
                 && summary.balance == 500
         })
         .view_is(CustomerDashboard, "c-1", |dashboard| {

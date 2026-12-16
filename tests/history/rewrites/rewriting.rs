@@ -10,7 +10,7 @@ use alchemy_domain_test::rewrite::RewriteOptions;
 use alchemy_domain_test::saga::{Executes, Saga, SagaStatus};
 use alchemy_domain_test::stream::StreamWrites;
 use alchemy_domain_test::{
-    Aggregate, Defect, Effects, Fold, InMemory, Model, Story, Str, story, variants,
+    Aggregate, Defect, Effects, Fold, InMemory, Model, Story, story, variants,
 };
 use bank_domain::*;
 use std::convert::Infallible;
@@ -27,11 +27,11 @@ fn a_rewrite_and_a_compaction_are_steps() {
             [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
         )
         .rewrite(&sam, forget_sam())
-        .state_is(&sam, |account| account.as_open().is_some_and(|open| open.owner == ""))
+        .state_is(&sam, |account| account.as_open().is_some_and(|open| open.owner.is_empty()))
         .view(
             AccountHolder,
             "sam-1",
-            Holder { owner: Some(Str::default()), balance: 100, folded: 2 },
+            Holder { owner: Some(String::new()), balance: 100, folded: 2 },
         )
         // What `given` recorded stays seen: a `then` sees only what commits later.
         .when(DepositMoney { account_id: "sam-1", amount: 5 })
@@ -331,7 +331,7 @@ fn a_projection_given_none_of_the_variants_a_rewrite_changes_need_not_follow_it(
         .rewrite(&sam, ForgetOwner { customer_id: "sam" })
         .rewrite(&sam, ClearFreezes)
         .state_is(&sam, |account| {
-            account.as_open().is_some_and(|open| open.owner == "" && open.frozen.is_none())
+            account.as_open().is_some_and(|open| open.owner.is_empty() && open.frozen.is_none())
         })
         .check_on(&InMemory::new(accounts_with::<Deposits>()));
 }
@@ -451,7 +451,7 @@ fn a_saga_rewrites_and_every_view_has_followed_when_the_step_returns() {
         )
         .start(Erase, "sam", vec!["a-1".to_string(), "a-2".to_string()])
         .saga(Erase, "sam", SagaStatus::Completed(2))
-        .view_is(AccountHolder, "a-2", |holder| holder.owner == Some(Str::default()))
+        .view_is(AccountHolder, "a-2", |holder| holder.owner == Some(String::new()))
         .check_on(&InMemory::new(model));
 }
 
@@ -463,6 +463,6 @@ fn a_rewrite_with_an_id_is_a_step_that_runs_once_under_it() {
         .given(&sam, [opened_by("sam")])
         .rewrite_with(&sam, forget_sam(), RewriteOptions::id("forget-1"))
         .rewrite_with(&sam, DeleteAccount, RewriteOptions::id("forget-1"))
-        .state_is(&sam, |account| account.as_open().is_some_and(|open| open.owner == ""))
+        .state_is(&sam, |account| account.as_open().is_some_and(|open| open.owner.is_empty()))
         .check_on(&in_memory());
 }

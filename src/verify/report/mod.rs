@@ -2,14 +2,11 @@
 //! and the shortest sequence found that breaks it.
 
 mod rule;
-mod unproved;
 
 pub use rule::{Answered, Breach, Rule, RuleKind, Sequence, Standing};
-pub use unproved::Unproved;
 
 use super::RuleId;
 use super::builder::Injected;
-use super::proving::{Proofs, deaths};
 use crate::block::Name;
 use crate::story::story_lines;
 use std::fmt;
@@ -47,15 +44,9 @@ impl fmt::Display for RepeatedCall {
 /// What only one kind of verification says.
 #[derive(Clone, Debug)]
 pub(super) enum Ran {
-    /// A model's: what each prover said, how the lock held, the faults its sequences ran with,
+    /// A model's: how the lock held, the faults its sequences ran with,
     /// and what policies called again handling their events again.
-    Model {
-        proofs: Proofs,
-        relocked: Vec<String>,
-        unread: Vec<String>,
-        faults: Vec<Injected>,
-        repeated: Vec<RepeatedCall>,
-    },
+    Model { relocked: Vec<String>, faults: Vec<Injected>, repeated: Vec<RepeatedCall> },
     /// A driver's: how far the search went.
     Driver(Searched),
 }
@@ -114,15 +105,6 @@ impl Report {
         }
     }
 
-    /// The rules of a lock a prover cannot read, kept as they are written only: each with why.
-    #[must_use]
-    pub fn unread(&self) -> &[String] {
-        match &self.ran {
-            Ran::Model { unread, .. } => unread,
-            Ran::Driver(_) => &[],
-        }
-    }
-
     /// The faults a model's sequences ran with, in upstream's order: none for a driver's, or
     /// when no sequence ran.
     #[must_use]
@@ -148,33 +130,16 @@ impl Report {
 impl fmt::Display for Report {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.ran {
-            Ran::Model { proofs, relocked, unread, faults, repeated } => {
+            Ran::Model { relocked, faults, repeated } => {
                 for rule in &self.rules {
                     let (mark, standing) = rule.standing.shown();
                     let (title, seen) = (rule.title(), rule.seen);
                     writeln!(f, "  {mark} {title}: {standing}, looked at {seen} times")?;
-                    if let Some(unproved) = &rule.unproved {
-                        for line in unproved.lines("      ") {
-                            writeln!(f, "{line}")?;
-                        }
-                    }
-                }
-                for line in deaths(proofs) {
-                    writeln!(f, "{line}")?;
                 }
                 if !relocked.is_empty() {
                     writeln!(f, "  Relocked with UPDATE_VERIFY_LOCK=1")?;
                     for line in relocked {
                         writeln!(f, "    ! {line}")?;
-                    }
-                }
-                if !unread.is_empty() {
-                    writeln!(
-                        f,
-                        "Locked as written only, as the prover cannot read what they mean:"
-                    )?;
-                    for line in unread {
-                        writeln!(f, "  {line}")?;
                     }
                 }
                 if !repeated.is_empty() {

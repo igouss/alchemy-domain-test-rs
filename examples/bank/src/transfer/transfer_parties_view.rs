@@ -2,7 +2,7 @@ use super::{Transfer, TransferEvent};
 use crate::Cents;
 use alchemy_domain_test::aggregate::Ref;
 use alchemy_domain_test::view::To;
-use alchemy_domain_test::{Fold, Folds, Int, Message, View};
+use alchemy_domain_test::{Fold, Folds, Message, View};
 
 /// What `TransferParties` emits to each party of a requested transfer.
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -23,9 +23,9 @@ pub enum PartyEvent {
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub struct PartyTotals {
     /// The total of the requested transfers it sends, in cents.
-    pub out: Int,
+    pub out: i64,
     /// The total of the requested transfers it receives, in cents.
-    pub r#in: Int,
+    pub r#in: i64,
 }
 
 /// What each account was asked to pay out and to receive: a requested

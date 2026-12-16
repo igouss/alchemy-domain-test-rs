@@ -1,18 +1,18 @@
 use super::{Account, AccountEvent, AccountState, Refusal};
 use crate::Cents;
 use crate::CurrentActor;
-use alchemy_domain_test::{Command, Cx, Handles, Int, Message, Str, Symbolic};
+use alchemy_domain_test::{Command, Cx, Handles, Message};
 
 /// Take a transfer's amount out of the source account, if the transfer's
 /// requester may. Sent by `ExecuteTransfer`: who requested the transfer is
 /// a fact recorded on it, so it is input rather than who sends.
-#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = DebitRejection)]
 pub struct DebitTransfer {
     /// The transfer's source account, to take the money from.
-    pub account_id: Str,
+    pub account_id: String,
     /// The transfer the money belongs to.
-    pub transfer_id: Str,
+    pub transfer_id: String,
     /// How much to take out, in cents.
     pub amount: Cents,
     /// Who requested the transfer: a customer may only debit an account they own.
@@ -30,12 +30,12 @@ pub enum DebitRejection {
     /// The source account is frozen: no money leaves it.
     Frozen {
         /// Why it was frozen, as `AccountFrozen` recorded it.
-        reason: Str,
+        reason: String,
     },
     /// The source account holds less than the transfer moves.
     InsufficientFunds {
         /// What the account holds, in cents.
-        balance: Int,
+        balance: i64,
         /// What the transfer asked to take out, in cents.
         requested: Cents,
     },
@@ -52,7 +52,7 @@ impl From<Refusal> for DebitRejection {
 
 impl Handles<DebitTransfer> for Account {
     fn target(command: &DebitTransfer) -> String {
-        command.account_id.to_string()
+        command.account_id.clone()
     }
     fn decide(
         state: &AccountState,

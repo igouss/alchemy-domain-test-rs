@@ -1,15 +1,15 @@
 use super::{Account, AccountEvent, AccountState};
 use crate::CurrentActor;
-use alchemy_domain_test::{Command, Cx, Handles, Message, Str, Symbolic};
+use alchemy_domain_test::{Command, Cx, Handles, Message};
 
 /// Reassign an account to another customer.
-#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(context = CurrentActor, rejection = ChangeOwnerRejection)]
 pub struct ChangeOwner {
     /// The account to reassign.
-    pub account_id: Str,
+    pub account_id: String,
     /// The customer who is to own it.
-    pub customer_id: Str,
+    pub customer_id: String,
 }
 
 /// Why an account was not reassigned.
@@ -23,7 +23,7 @@ pub enum ChangeOwnerRejection {
 
 impl Handles<ChangeOwner> for Account {
     fn target(command: &ChangeOwner) -> String {
-        command.account_id.to_string()
+        command.account_id.clone()
     }
     fn decide(
         state: &AccountState,

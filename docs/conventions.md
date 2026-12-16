@@ -23,7 +23,7 @@ How to lay out a domain crate. The example domains follow them: `examples/bank` 
   errors; a saga file the saga, its input, its rejection and the signals it waits on. A decision is named after
   its command. <!-- test: tests/verification/decisions/definition.rs::a_command_has_one_decider -->
 - A block is a unit type (`pub struct Account;`), named once, by its type, so every call names it by value:
-  `.aggregate(Account)`, `cx.view(AccountSummary, key)`, `Prove::new(Account)`. What it keeps per run (a store, a
+  `.aggregate(Account)`, `cx.view(AccountSummary, key)`. What it keeps per run (a store, a
   lease) is held by a value the factory it was registered with builds for each run. A block something names (a
   saga, a compaction, a query) is declared apart from that value, as upstream's `make` is apart from its
   `toLayer`: `.saga(ExecuteTransfer, make)`.

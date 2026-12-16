@@ -1,7 +1,7 @@
 use super::{ApproveTransfer, CompleteTransfer, ExpireTransfer, FailTransfer, RequestTransfer};
 use crate::Cents;
 use crate::CurrentActor;
-use alchemy_domain_test::{Aggregate, Block, Envelope, Message, Str, Symbolic};
+use alchemy_domain_test::{Aggregate, Block, Envelope, Message};
 
 /// What happened to a transfer.
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -10,9 +10,9 @@ pub enum TransferEvent {
     #[message(tag = "TransferRequested")]
     Requested {
         /// The source account, by id.
-        from: Str,
+        from: String,
         /// The destination account, by id.
-        to: Str,
+        to: String,
         /// How much to move, in cents.
         amount: Cents,
         /// Who asked: a customer may only move money out of an account they own.
@@ -25,9 +25,9 @@ pub enum TransferEvent {
     #[message(tag = "TransferApproved")]
     Approved {
         /// The source account, by id, as requested.
-        from: Str,
+        from: String,
         /// The destination account, by id, as requested.
-        to: Str,
+        to: String,
         /// How much to move, in cents, as requested.
         amount: Cents,
         /// Who requested the transfer.
@@ -42,17 +42,17 @@ pub enum TransferEvent {
     #[message(tag = "TransferFailed")]
     Failed {
         /// Why: `TransferRefused::reason`'s words, or `not approved in time`.
-        reason: Str,
+        reason: String,
     },
 }
 
 /// What a transfer moves, and for whom.
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message)]
 pub struct Details {
     /// The account the money leaves, by id.
-    pub from: Str,
+    pub from: String,
     /// The account the money goes to, by id.
-    pub to: Str,
+    pub to: String,
     /// How much moves, in cents.
     pub amount: Cents,
     /// Who requested the transfer.
@@ -60,7 +60,7 @@ pub struct Details {
 }
 
 /// Where a transfer is in its life.
-#[derive(Clone, Debug, Default, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, Default, PartialEq, Message)]
 pub enum TransferState {
     /// Not requested yet: the state of every transfer id at first.
     #[default]
@@ -74,7 +74,7 @@ pub enum TransferState {
     /// The money did not move, or no agent approved it in time.
     Failed {
         /// Why, as `TransferEvent::Failed` recorded it.
-        reason: Str,
+        reason: String,
     },
 }
 

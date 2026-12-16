@@ -1,14 +1,14 @@
 use super::{Account, AccountEvent, AccountState, Balance, Refusal};
 use crate::Cents;
 use crate::CurrentActor;
-use alchemy_domain_test::{Command, Cx, Handles, Message, Replies, Str, Symbolic};
+use alchemy_domain_test::{Command, Cx, Handles, Message, Replies};
 
 /// Pay money into an account.
-#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(context = CurrentActor, rejection = DepositRejection, reply = Balance)]
 pub struct DepositMoney {
     /// The account to pay into.
-    pub account_id: Str,
+    pub account_id: String,
     /// How much to pay in, in cents.
     pub amount: Cents,
 }
@@ -38,7 +38,7 @@ impl From<Refusal> for DepositRejection {
 
 impl Handles<DepositMoney> for Account {
     fn target(command: &DepositMoney) -> String {
-        command.account_id.to_string()
+        command.account_id.clone()
     }
     fn decide(
         state: &AccountState,

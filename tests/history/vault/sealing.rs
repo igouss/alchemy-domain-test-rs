@@ -6,18 +6,18 @@ use alchemy_domain_test::aggregate::Ref;
 use alchemy_domain_test::block::StreamRef;
 use alchemy_domain_test::host::{Host, block_on};
 use alchemy_domain_test::vault::Sealed;
-use alchemy_domain_test::{Aggregate, InMemory, Story, Str, story};
+use alchemy_domain_test::{Aggregate, InMemory, Story, story};
 use std::time::Duration;
 
 fn sam() -> Ref<Customer> {
     Customer::at("c-1")
 }
 
-fn sealed(subject: &str, name: &str) -> Sealed<Str> {
+fn sealed(subject: &str, name: &str) -> Sealed<String> {
     Sealed::in_test(subject, name)
 }
 
-fn plain(subject: &str, name: &str) -> Sealed<Str> {
+fn plain(subject: &str, name: &str) -> Sealed<String> {
     Sealed::plain(subject, name)
 }
 

@@ -1,13 +1,13 @@
 use super::ContactDetails;
 use crate::{CurrentActor, Forbidden};
 use alchemy_domain_test::query::{Answers, Ask, Query};
-use alchemy_domain_test::{Aggregate, Exit, Message, Str};
+use alchemy_domain_test::{Aggregate, Exit, Message};
 
 /// Which customer's address to read.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct OfCustomer {
     /// The customer whose address to open.
-    pub customer_id: Str,
+    pub customer_id: String,
 }
 
 /// A customer's address, opened: `None` when none was set, and once the
@@ -15,7 +15,7 @@ pub struct OfCustomer {
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct AddressReply {
     /// The address in plain text; `None` when none was set, or the customer's key is shredded.
-    pub address: Option<Str>,
+    pub address: Option<String>,
 }
 
 /// A customer's address, opened for the customer or an agent.

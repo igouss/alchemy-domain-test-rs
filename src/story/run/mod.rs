@@ -13,8 +13,8 @@ use crate::dynamic::{Key, Val};
 use crate::model::{ModelDef, NotInModel, Services};
 use crate::runtime::{Inner, RunKey, Runtime, Scheduler};
 use crate::story::{
-    Config, Dialect, Fail, FailedAt, Provider, Reach, Replies, Step, StepFailed, failing,
-    hand_over, settle, shown, summarize, summarize_all,
+    Config, Dialect, Fail, Provider, Reach, Replies, Step, StepFailed, failing, hand_over, settle,
+    shown, summarize, summarize_all,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -171,25 +171,23 @@ impl<'a> StoryRun<'a, '_> {
         let dialect = self.dialect();
         let rt = self.rt;
         let inner = rt.state();
-        let at_end =
-            |message: String| StepFailed { at: FailedAt::End, message, ..Default::default() };
         if let Some(death) =
             inner.deaths.iter().find(|death| !self.asserted_deaths.contains(&death.run))
         {
-            return Err(at_end(format!(
+            return Err(StepFailed::at_end(format!(
                 "saga {} run {} died with {}, which no step asserts",
                 death.run.saga, death.run.key, death.defect
             )));
         }
         let inside = self.config.reach == Reach::WhiteBox;
         if inside && !inner.observed.is_empty() {
-            return Err(at_end(format!(
+            return Err(StepFailed::at_end(format!(
                 "real external system calls no step asserts (use returned, failed or died): {}",
                 shown(dialect, &inner.observed)
             )));
         }
         if !inner.calls.is_empty() {
-            return Err(at_end(format!(
+            return Err(StepFailed::at_end(format!(
                 "unanswered external system calls at the end of the story: {}",
                 shown(dialect, &inner.calls)
             )));
@@ -198,21 +196,19 @@ impl<'a> StoryRun<'a, '_> {
         if loose.is_empty() {
             return Ok(());
         }
-        Err(StepFailed {
-            detail: Some(loose.join("\n")),
-            ..at_end(format!(
-                "committed events no step asserts (assert them with then): {}",
-                std::fmt::from_fn(|f| {
-                    for (i, item) in loose.iter().enumerate() {
-                        if i > 0 {
-                            f.write_str("; ")?;
-                        }
-                        f.write_str(item)?;
+        Err(StepFailed::at_end(format!(
+            "committed events no step asserts (assert them with then): {}",
+            std::fmt::from_fn(|f| {
+                for (i, item) in loose.iter().enumerate() {
+                    if i > 0 {
+                        f.write_str("; ")?;
                     }
-                    Ok(())
-                })
-            ))
-        })
+                    f.write_str(item)?;
+                }
+                Ok(())
+            })
+        ))
+        .with_detail(loose.join("\n")))
     }
 
     /// Every committed event past its stream's cursor: one no `then` asserts.

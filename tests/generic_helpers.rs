@@ -7,7 +7,7 @@ use alchemy_domain_test::model::{Instance, ModelBuilder, Resources, Services};
 use alchemy_domain_test::query::{Answers, Ask, Query, Unpaged};
 use alchemy_domain_test::read::Validates;
 use alchemy_domain_test::{
-    Cx, Exit, InMemory, Int, Message, Model, RequestContext, Story, Timestamp, View, rule, story,
+    Cx, Exit, InMemory, Message, Model, RequestContext, Story, Timestamp, View, rule, story,
 };
 use bank_domain::*;
 use std::convert::Infallible;
@@ -24,11 +24,7 @@ fn pay_in<R, L, X: Carries<CurrentActor>, T: RequestContext>(
 ) -> Story<R, (), T> {
     story
         .when(DepositMoney { account_id: account.into(), amount: Cents::new(amount) })
-        .query(
-            Holding,
-            ForAccount { account: account.into() },
-            Held { balance: holds.map(Into::into) },
-        )
+        .query(Holding, ForAccount { account: account.into() }, Held { balance: holds })
         .provide(next)
 }
 
@@ -66,7 +62,7 @@ fn two_accounts(first: &Instance<'_, Account>, second: &Instance<'_, Account>) -
 /// What an account holds, as its holder's view folded it.
 #[derive(Clone, Debug, PartialEq, Message)]
 struct Held {
-    balance: Option<Int>,
+    balance: Option<i64>,
 }
 
 /// One account's balance, read from the model as it stands.

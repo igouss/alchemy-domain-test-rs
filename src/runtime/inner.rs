@@ -62,6 +62,14 @@ impl Inner {
         self.instance(aggregate, id).map_or(0, |instance| instance.version)
     }
 
+    fn bump_seen(&mut self, id: &crate::verify::RuleId) {
+        if let Some(count) = self.seen.get_mut(id) {
+            *count += 1;
+        } else {
+            self.seen.insert(id.clone(), 1);
+        }
+    }
+
     fn hold_invariants(&mut self, spec: &AggregateSpec, at: usize) {
         let after = self.streams[at].state.clone();
         for rule in &spec.invariants {
@@ -73,7 +81,7 @@ impl Inner {
                     detail: format!("{} is {}", self.streams[at].stream, after.code()),
                 }),
             }
-            *self.seen.entry(rule.id.clone()).or_default() += 1;
+            self.bump_seen(&rule.id);
         }
     }
 
@@ -103,7 +111,7 @@ impl Inner {
                     ),
                 }),
             }
-            *self.seen.entry(rule.id.clone()).or_default() += 1;
+            self.bump_seen(&rule.id);
         }
     }
 

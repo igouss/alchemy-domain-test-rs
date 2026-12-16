@@ -4,13 +4,13 @@ use crate::definition::DefinitionError;
 use crate::dynamic::Fault;
 use crate::model::ModelDef;
 use crate::runtime::Inner;
+use std::cmp::Ordering;
 use std::fmt;
-use std::fmt::Debug;
 
 use super::{Dialect, Step};
 
 /// How far a story got with one step. See [the module's example](mod@crate::story#examples).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct StepReport {
     /// The step's number, from 1.
@@ -84,7 +84,7 @@ pub enum StepKind {
 impl StepKind {
     /// Its name, as a failure prints it: `Given`.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             StepKind::Given => "Given",
             StepKind::When => "When",
@@ -143,7 +143,7 @@ pub struct StoryFailure(Box<Failure>);
 /// step's `Result`, and most steps pass.
 #[derive(Clone)]
 struct Failure {
-    failed: StepFailed,
+    failed: StepFailedInner,
     steps: Vec<StepReport>,
     shown: Shown,
     order: Vec<String>,
@@ -232,8 +232,7 @@ impl fmt::Display for StoryFailure {
             Shown::Reason => Ok(()),
             Shown::Steps => {
                 f.write_str("\n\n")?;
-                write_steps(f, failed, steps)?;
-                Ok(())
+                write_steps(f, failed, steps)
             }
             Shown::StepsAndEvents(events) => {
                 f.write_str("\n\n")?;
@@ -255,10 +254,22 @@ impl StoryFailure {
 
     pub(crate) fn of_run(message: String) -> StoryFailure {
         StoryFailure::failed(
-            StepFailed { message, ..StepFailed::default() },
+            StepFailedInner { at: FailedAt::Run, message, compared: None, detail: None },
             Vec::new(),
             Shown::Reason,
         )
+    }
+
+    /// A failed step of a run with no events to show (a run on a driver,
+    /// whose system is a black box): it ends with the step list alone.
+    pub(crate) fn of_steps(
+        failure: StepFailed,
+        steps: &[Step],
+        dialect: &dyn Dialect,
+    ) -> StoryFailure {
+        let failed = failure.into_inner();
+        let reports = story_reports(failed.at, steps, dialect);
+        StoryFailure::failed(failed, reports, Shown::Steps)
     }
 
     /// The same failure, which only this order of the story's concurrent
@@ -266,6 +277,10 @@ impl StoryFailure {
     pub(super) fn in_order(mut self, order: Vec<String>) -> StoryFailure {
         self.0.order = order;
         self
+    }
+
+    fn failed(failed: StepFailedInner, steps: Vec<StepReport>, shown: Shown) -> StoryFailure {
+        StoryFailure(Box::new(Failure { failed, steps, shown, order: Vec::new() }))
     }
 }
 
@@ -311,27 +326,42 @@ impl Halt {
 }
 
 /// A failure inside the runner, before it is turned into a [`StoryFailure`].
-#[derive(Clone, Default)]
-pub(crate) struct StepFailed {
-    pub(crate) at: FailedAt,
-    pub(crate) message: String,
+/// Boxed: a failure travels up through every step's `Result`, and most steps pass.
+#[derive(Clone)]
+pub(crate) struct StepFailed(Box<StepFailedInner>);
+
+#[derive(Clone)]
+struct StepFailedInner {
+    at: FailedAt,
+    message: String,
     /// What the step expected and what it got, when it compares the two.
-    /// Boxed: most failures have none, and the runner passes a failure up
-    /// through every step's `Result`.
-    pub(crate) compared: Option<Box<Mismatch>>,
+    compared: Option<Mismatch>,
     /// A line to print under the failed step.
-    pub(crate) detail: Option<String>,
+    detail: Option<String>,
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) enum FailedAt {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FailedAt {
     /// Before its first step: the story could not run.
-    #[default]
     Run,
     /// At this step, from 1.
     Step(usize),
     /// After its last step: about the whole story.
     End,
+}
+
+impl FailedAt {
+    fn status_of(self, step: usize) -> StepStatus {
+        match self {
+            FailedAt::Run => StepStatus::NotRun,
+            FailedAt::End => StepStatus::Passed,
+            FailedAt::Step(failed) => match step.cmp(&failed) {
+                Ordering::Less => StepStatus::Passed,
+                Ordering::Equal => StepStatus::Failed,
+                Ordering::Greater => StepStatus::NotRun,
+            },
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -342,13 +372,26 @@ pub(crate) struct Compared {
 
 /// What a failed step expected and what it got, and what the pair is about: `Counter/c-1`.
 #[derive(Clone)]
-pub(crate) struct Mismatch {
+struct Mismatch {
     about: Option<String>,
     expected: String,
     actual: String,
 }
 
 impl StepFailed {
+    pub(crate) fn at_step(step: usize, message: impl Into<String>) -> Self {
+        Self::new(FailedAt::Step(step), message.into())
+    }
+
+    pub(crate) fn at_end(message: impl Into<String>) -> Self {
+        Self::new(FailedAt::End, message.into())
+    }
+
+    pub(crate) fn with_detail(mut self, detail: impl Into<String>) -> Self {
+        self.0.detail = Some(detail.into());
+        self
+    }
+
     pub(crate) fn compared(self, expected: impl Into<String>, actual: impl Into<String>) -> Self {
         self.mismatch(None, expected.into(), actual.into())
     }
@@ -362,9 +405,17 @@ impl StepFailed {
         self.mismatch(Some(about.into()), expected.into(), actual.into())
     }
 
+    fn new(at: FailedAt, message: String) -> Self {
+        Self(Box::new(StepFailedInner { at, message, compared: None, detail: None }))
+    }
+
     fn mismatch(mut self, about: Option<String>, expected: String, actual: String) -> Self {
-        self.compared = Some(Box::new(Mismatch { about, expected, actual }));
+        self.0.compared = Some(Mismatch { about, expected, actual });
         self
+    }
+
+    fn into_inner(self) -> StepFailedInner {
+        *self.0
     }
 }
 
@@ -373,34 +424,7 @@ pub(crate) trait Fail: Fn(String) -> StepFailed + Copy {}
 impl<F: Fn(String) -> StepFailed + Copy> Fail for F {}
 
 pub(crate) fn failing(step: usize, kind: StepKind) -> impl Fail {
-    move |message| StepFailed {
-        at: FailedAt::Step(step),
-        message: format!("{kind}: {message}"),
-        ..Default::default()
-    }
-}
-
-/// How far a run got with each step, each given by its kind and its
-/// one-line summary: passed before the failed step, not run after it.
-pub(crate) fn step_reports(
-    failure: &StepFailed,
-    steps: impl IntoIterator<Item = (StepKind, String)>,
-) -> Vec<StepReport> {
-    steps
-        .into_iter()
-        .enumerate()
-        .map(|(index, (kind, summary))| StepReport {
-            step: index + 1,
-            kind,
-            status: match failure.at {
-                FailedAt::Step(failed) if index + 1 < failed => StepStatus::Passed,
-                FailedAt::Step(failed) if index + 1 == failed => StepStatus::Failed,
-                FailedAt::End => StepStatus::Passed,
-                FailedAt::Run | FailedAt::Step(_) => StepStatus::NotRun,
-            },
-            summary,
-        })
-        .collect()
+    move |message| StepFailed::at_step(step, format!("{kind}: {message}"))
 }
 
 pub(super) fn report(
@@ -422,115 +446,28 @@ pub(super) fn report(
             )
         })
         .collect();
-    let reports = story_reports(&failure, steps, dialect);
-    StoryFailure::failed(failure, reports, Shown::StepsAndEvents(events))
+    let failed = failure.into_inner();
+    let reports = story_reports(failed.at, steps, dialect);
+    StoryFailure::failed(failed, reports, Shown::StepsAndEvents(events))
 }
 
-pub(super) fn story_reports(
-    failure: &StepFailed,
-    steps: &[Step],
-    dialect: &dyn Dialect,
-) -> Vec<StepReport> {
-    step_reports(failure, steps.iter().map(|step| (step.kind(), step.describe(dialect))))
-}
-
-impl StoryFailure {
-    /// A failed step of a run with no events to show (a run on a driver,
-    /// whose system is a black box): it ends with the step list alone.
-    pub(crate) fn of_steps(failure: StepFailed, steps: Vec<StepReport>) -> StoryFailure {
-        StoryFailure::failed(failure, steps, Shown::Steps)
-    }
-
-    fn failed(failed: StepFailed, steps: Vec<StepReport>, shown: Shown) -> StoryFailure {
-        StoryFailure(Box::new(Failure { failed, steps, shown, order: Vec::new() }))
-    }
-}
-
-fn digits(mut n: usize) -> usize {
-    let mut width = 1;
-    while n >= 10 {
-        n /= 10;
-        width += 1;
-    }
-    width
-}
-
-fn write_report(
-    f: &mut fmt::Formatter<'_>,
-    failure: &StepFailed,
-    steps: &[StepReport],
-    events: &[(StreamRef, Vec<String>)],
-) -> fmt::Result {
-    if write_steps(f, failure, steps)? {
-        f.write_str("\n")?;
-    }
-    f.write_str("  events so far")?;
-    if events.is_empty() {
-        f.write_str("\n    nothing")?;
-    }
-    for (stream, tags) in events {
-        if tags.is_empty() {
-            write!(f, "\n    {stream}: nothing")?;
-        } else {
-            write!(f, "\n    {stream}: {}", clipped_joined(tags, " → ", 120))?;
-        }
-    }
-    Ok(())
-}
-
-fn write_steps(
-    f: &mut fmt::Formatter<'_>,
-    failure: &StepFailed,
-    steps: &[StepReport],
-) -> Result<bool, fmt::Error> {
-    let width = digits(steps.len());
-    let mut wrote = false;
-    for s in steps {
-        let mark = match s.status {
-            StepStatus::Passed => "✓",
-            StepStatus::Failed => "✗",
-            StepStatus::NotRun => " ",
-        };
-        let head_w = 6 + width + s.kind.as_str().len().max(10);
-        if wrote {
-            f.write_str("\n")?;
-        }
-        wrote = true;
-        if s.status == StepStatus::Failed
-            && let Some(Mismatch { about, expected, actual }) = failure.compared.as_deref()
-        {
-            // `Ref: expected X` / `     got      Y`, with the ref (if any) kept in front.
-            let label_w = about.as_ref().map_or(0, |a| a.chars().count() + 2);
-            write!(f, "  {mark} {:>width$} {:<10} ", s.step, s.kind)?;
-            if let Some(about) = about {
-                write!(f, "{about}: ")?;
+/// How far a run got with each step: passed before the failed step, not run after it.
+fn story_reports(at: FailedAt, steps: &[Step], dialect: &dyn Dialect) -> Vec<StepReport> {
+    steps
+        .iter()
+        .enumerate()
+        .map(|(index, step)| {
+            let step_no = index + 1;
+            StepReport {
+                step: step_no,
+                kind: step.kind(),
+                status: at.status_of(step_no),
+                summary: step.describe(dialect),
             }
-            write!(f, "expected {expected}\n{:head_w$}{:label_w$}got      {actual}", "", "")?;
-        } else if s.summary.trim_end().is_empty() {
-            write!(f, "  {mark} {:>width$} {}", s.step, s.kind)?;
-        } else {
-            write!(f, "  {mark} {:>width$} {:<10} {}", s.step, s.kind, s.summary.trim_end())?;
-        }
-        if s.status == StepStatus::Failed
-            && let Some(detail) = &failure.detail
-        {
-            write!(f, "\n{:head_w$}{detail}", "")?;
-        }
-    }
-    if failure.at == FailedAt::End {
-        let head_w = 16 + width;
-        let mut detail = failure.detail.as_deref().unwrap_or("").lines();
-        if wrote {
-            f.write_str("\n")?;
-        }
-        wrote = true;
-        match detail.next() {
-            Some(first) => write!(f, "  ✗ {:width$} {:<10} {first}", "", "end")?,
-            None => write!(f, "  ✗ {:width$} end", "")?,
-        }
-        for line in detail {
-            write!(f, "\n{:head_w$}{line}", "")?;
-        }
-    }
-    Ok(wrote)
+        })
+        .collect()
 }
+
+mod format;
+
+use format::{write_report, write_steps};

@@ -13,7 +13,7 @@ not_ported = "Declarations given as thunks"
 
 [[case]]
 name = "a relation too weak to prove itself is checked, and says what the proof fails on"
-tests = ["tests/verification/upstream/relation/mod.rs::a_relation_is_checked_and_asking_for_it_to_be_proved_fails"]
+tests = ["tests/verification/upstream/relation/mod.rs::a_relation_is_checked"]
 not_ported = "Of a model's relations (`Domain.Relation`), their proof"
 
 [[case]]

@@ -21,6 +21,8 @@ use std::fmt::Debug;
 /// assert_ne!(open.tax_id, Redacted::new("tax-kim".into()));
 /// ```
 #[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
 pub struct Redacted<T>(T);
 
 impl<T> Redacted<T> {

@@ -27,7 +27,11 @@ struct Published {
 }
 
 const CRATES: [Published; 2] = [
-    Published { name: "alchemy-domain-test", features: &["prove", "wasm"], teaches: true },
+    Published {
+        name: "alchemy-domain-test",
+        features: &["proptest", "bolero", "wasm"],
+        teaches: true,
+    },
     Published { name: "alchemy-domain-derive", features: &[], teaches: false },
 ];
 
@@ -209,13 +213,10 @@ fn things_to_learn(listing: &str) -> usize {
     taught(listing).len()
 }
 
-/// Each thing to learn of the main crate with its default features and with `prove`, as its
-/// snapshots list it: its kind and its path.
+/// Each thing to learn of the main crate with its default features, as its
+/// snapshot lists it: its kind and its path.
 pub(crate) fn learned() -> Fallible<Vec<(String, String)>> {
-    let mut listing = String::new();
-    for name in ["alchemy-domain-test", "alchemy-domain-test+prove"] {
-        listing.push_str(&std::fs::read_to_string(snapshot(name)?)?);
-    }
+    let listing = std::fs::read_to_string(snapshot("alchemy-domain-test")?)?;
     Ok(taught(&listing).into_iter().map(|(kind, path)| (kind.to_string(), path)).collect())
 }
 

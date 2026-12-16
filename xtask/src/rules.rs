@@ -301,7 +301,7 @@ fn in_non_exhaustive_enum(above: &[&str]) -> bool {
 /// not a check.
 pub(crate) fn line_counts(files: &[String]) -> Fallible<String> {
     let dirs: [(&str, &[&str]); 6] = [
-        ("src", &["src/prove", "src/wasm"]),
+        ("src", &["src/wasm"]),
         ("tests", &[]),
         ("derive/src", &[]),
         ("examples", &[]),

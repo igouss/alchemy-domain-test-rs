@@ -1,6 +1,6 @@
 //! The counting model `Verify`'s own tests verify: a counter, and a command that adds to it.
 
-use crate::verify::{Standing, Unproved};
+use crate::verify::Standing;
 use crate::{
     Aggregate, Block, Cx, Envelope, Handles, InMemory, Invariant, Model, Verify, act, rule,
 };
@@ -51,7 +51,6 @@ fn without_a_prover_no_rule_is_proved() {
         .unwrap_or_else(|not| panic!("{not}"));
     let rule = &report.rules()[0];
     assert_eq!(rule.standing(), Standing::Checked);
-    assert!(matches!(rule.unproved(), Some(Unproved::NoProof)), "{report}");
     assert_eq!(
         report.to_string(),
         "  ✓ Count.NonNegative (invariant): checked, looked at 7 times\n  8 sequences run, with each event delivered twice, each reaction also run behind the others that wait"

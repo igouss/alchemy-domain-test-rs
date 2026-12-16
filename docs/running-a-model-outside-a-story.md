@@ -25,8 +25,8 @@ host.send_with(open, SendOptions::id("open-a-1").by(sam))?;
 let receipt = host.send(DepositMoney { account_id: "a-1".into(), amount: Cents::new(500) })?;
 block_on(host.settle())?;                                                   // policies, sagas and due commands run now
 let summary = host.view(AccountSummary, "a-1")?;
-# assert_eq!(receipt.reply, Balance { balance: Int::new(500) });
-# assert_eq!(summary.map(|summary| summary.balance), Some(Int::new(500)));
+# assert_eq!(receipt.reply, Balance { balance: 500 });
+# assert_eq!(summary.map(|summary| summary.balance), Some(500));
 # Ok(())
 # }
 ```

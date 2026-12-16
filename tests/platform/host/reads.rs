@@ -7,8 +7,8 @@ use alchemy_domain_test::host::{Caller, Host, HostError, SendOptions};
 use alchemy_domain_test::read::{ReadRequest, Validates};
 use alchemy_domain_test::stream::{Entry, Stream};
 use alchemy_domain_test::{
-    Aggregate, Block, Command, Cx, Envelope, Fold, Folds, Handles, Int, Message, Model, Replies,
-    RequestContext, Str, View, story,
+    Aggregate, Block, Command, Cx, Envelope, Fold, Folds, Handles, Message, Model, Replies,
+    RequestContext, View, story,
 };
 use bank_domain::{
     Account, AccountCard, AccountCards, AccountSummary, CardEvent, CurrentActor, DepositMoney,
@@ -229,7 +229,7 @@ fn a_stream_is_peeked_at_and_listed_as_its_validator_judges_the_caller() {
     assert!(matches!(refused, Err(HostError::Rejected(NotOwner))), "{refused:?}");
     host.send(DepositMoney { account_id: "a-1", amount: 2 }).unwrap();
     settle(&host);
-    let balances = |caller| -> Result<Vec<Int>, HostError<NotOwner>> {
+    let balances = |caller| -> Result<Vec<i64>, HostError<NotOwner>> {
         let entries = host.entries_as(AccountCard, "a-1", caller)?;
         Ok(entries
             .into_iter()
@@ -238,7 +238,7 @@ fn a_stream_is_peeked_at_and_listed_as_its_validator_judges_the_caller() {
             })
             .collect())
     };
-    assert_eq!(balances(&sam).unwrap(), [Int::new(40), Int::new(42)]);
+    assert_eq!(balances(&sam).unwrap(), [40, 42]);
     assert_eq!(balances(&agent).unwrap().len(), 2);
     assert!(matches!(balances(&kim), Err(HostError::Rejected(NotOwner))));
     let summary = host.view_as(AccountSummary, "a-1", &kim);
@@ -302,7 +302,7 @@ fn a_read_from_inside_the_model_is_not_judged() {
     let refused = host.view_as(AccountSummary, "a-1", &Caller::new());
     assert!(matches!(refused, Err(HostError::Rejected(NotOwner))), "{refused:?}");
     let summary = host.view(AccountSummary, "a-1").unwrap().expect("a summary");
-    assert_eq!(summary.customer_id, Some(Str::new("sam")));
+    assert_eq!(summary.customer_id, Some(String::from("sam")));
 }
 
 /// Another aggregate that calls itself `Note`.

@@ -1,13 +1,13 @@
+use alchemy_domain_test::Message;
 use alchemy_domain_test::saga::Operation;
-use alchemy_domain_test::{Int, Message, Str};
 
 /// The external fraud-scoring system: how risky an amount out of an account looks.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct Score {
     /// The account the money left.
-    pub account_id: Str,
+    pub account_id: String,
     /// How much left it that day, in cents: the total that crossed `REVIEW_THRESHOLD`.
-    pub amount: Int,
+    pub amount: i64,
 }
 
 /// How risky the fraud-scoring system judged the money out.

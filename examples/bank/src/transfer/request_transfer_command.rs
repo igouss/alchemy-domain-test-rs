@@ -1,23 +1,23 @@
 use super::{Transfer, TransferEvent, TransferState};
 use crate::Cents;
 use crate::CurrentActor;
-use alchemy_domain_test::{Command, Cx, Handles, Int, Message, Str, Symbolic};
+use alchemy_domain_test::{Command, Cx, Handles, Message};
 
 /// Transfers of at least this much wait for an agent's approval.
-pub const APPROVAL_THRESHOLD: Int = Int::new(10_000);
+pub const APPROVAL_THRESHOLD: i64 = 10_000;
 
 /// Ask to move money between two accounts; `ExecuteTransfer` carries it
 /// out for whoever asked, once approved if it is large. The client picks
 /// the transfer id, so a retry is idempotent.
-#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(context = CurrentActor, rejection = RequestRejection)]
 pub struct RequestTransfer {
     /// The id the client picks for the transfer, so a retry is idempotent.
-    pub transfer_id: Str,
+    pub transfer_id: String,
     /// The account to take the money from, by id.
-    pub from: Str,
+    pub from: String,
     /// The account to pay it into, by id.
-    pub to: Str,
+    pub to: String,
     /// How much to move, in cents: from `APPROVAL_THRESHOLD` on, it waits for approval.
     pub amount: Cents,
 }
@@ -33,7 +33,7 @@ pub enum RequestRejection {
 
 impl Handles<RequestTransfer> for Transfer {
     fn target(command: &RequestTransfer) -> String {
-        command.transfer_id.to_string()
+        command.transfer_id.clone()
     }
     fn decide(
         state: &TransferState,

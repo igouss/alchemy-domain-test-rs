@@ -1,9 +1,8 @@
 //! A verification as it is set up: the commands its sequences are made of, and its bounds.
 
 use super::contexts::Contexts;
-use super::proving::Provers;
 use super::search::{Bounds, Verifiable};
-use super::{LockMode, NotVerified, Report, RuleId};
+use super::{LockMode, NotVerified, Report};
 use crate::Command;
 use crate::InMemory;
 use crate::RequestContext;
@@ -12,6 +11,7 @@ use crate::dynamic::{OperationKey, Val};
 use crate::runtime::block_on;
 use crate::saga::Operation;
 use crate::story::{Config, Sending};
+use std::borrow::Borrow;
 use std::collections::HashMap;
 use std::fmt;
 use std::path::PathBuf;
@@ -72,7 +72,7 @@ impl PartialEq for Action {
 /// ```
 /// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::vault::Sealed;
-/// # use alchemy_domain_test::verify::{Action, Injected, LockMode, RepeatedCall, Unproved};
+/// # use alchemy_domain_test::verify::{Action, Injected, LockMode, RepeatedCall, Standing};
 /// # use bank_domain::*;
 /// /// What Sam can do: the letters of every sequence the search runs.
 /// #[story]
@@ -110,11 +110,11 @@ impl PartialEq for Action {
 ///         .lock_mode(LockMode::Update)
 ///         .run()?;
 /// #   std::fs::remove_file(&lock)?;
-///     // Checked in every sequence, and proved by none: no prover was given.
+///     // Checked in every sequence run.
 ///     let overdrawn = report.rules().iter().find(|rule| {
 ///         rule.id().is_some_and(|id| id.to_string() == "Account.NeverOverdrawn")
 ///     });
-///     assert!(matches!(overdrawn.and_then(|rule| rule.unproved()), Some(Unproved::NoProof)));
+///     assert_eq!(overdrawn.map(alchemy_domain_test::verify::Rule::standing), Some(Standing::Checked));
 ///     // Each sequence ran with upstream's faults, on unless turned off. A policy's delivery that
 ///     // called a system comes again and calls it again: each call has to be safe to repeat.
 ///     assert_eq!(report.faults(), [Injected::Redeliver, Injected::Reorder]);
@@ -138,8 +138,6 @@ pub struct OfModel {
     pub(super) config: Rc<Config>,
     pub(super) answers: HashMap<OperationKey, Vec<Result<Val, Val>>>,
     pub(super) contexts: Contexts,
-    pub(super) provers: Provers,
-    pub(super) require_proved: Vec<RuleId>,
     pub(super) lock: Option<PathBuf>,
     pub(super) lock_mode: Option<LockMode>,
     pub(super) faults: Faults,
@@ -261,6 +259,49 @@ impl<Of: Verifiable> Verify<Of> {
             panic!("\n{not}\n");
         }
     }
+
+    /// Run one explicit sequence of commands against this verification setup,
+    /// awaiting whatever the story's adapters or drivers await. Accepts owned
+    /// iterators (`Vec<Action>`) or borrowed slices (`&[Action]` / `&Vec<Action>`).
+    ///
+    /// Unlike [`run_async`](Self::run_async), this borrows `&self` so a
+    /// property test, fuzzer, or custom harness can configure `Verify` once
+    /// and execute many generated traces against it.
+    ///
+    /// # Errors
+    /// What the trace breaks, or what of the check was not done.
+    pub async fn run_trace_async(
+        &self,
+        actions: impl IntoIterator<Item = impl Borrow<Action>>,
+    ) -> Result<Report, NotVerified> {
+        let actions: Vec<Action> = actions.into_iter().map(|a| a.borrow().clone()).collect();
+        Of::verify_trace(self, &actions).await
+    }
+
+    /// Run one explicit sequence of commands on this thread. Accepts owned
+    /// iterators (`Vec<Action>`) or borrowed slices (`&[Action]` / `&Vec<Action>`).
+    ///
+    /// # Errors
+    /// As [`run_trace_async`](Self::run_trace_async).
+    pub fn run_trace(
+        &self,
+        actions: impl IntoIterator<Item = impl Borrow<Action>>,
+    ) -> Result<Report, NotVerified> {
+        block_on(self.run_trace_async(actions))
+    }
+
+    /// Run one explicit sequence of commands on this thread, and panic with
+    /// the report if any rule is broken. Accepts owned iterators (`Vec<Action>`)
+    /// or borrowed slices (`&[Action]` / `&Vec<Action>`).
+    ///
+    /// # Panics
+    /// When the trace breaks a rule or cannot run.
+    #[track_caller]
+    pub fn check_trace(&self, actions: impl IntoIterator<Item = impl Borrow<Action>>) {
+        if let Err(not) = self.run_trace(actions) {
+            panic!("\n{not}\n");
+        }
+    }
 }
 
 impl Verify {
@@ -273,8 +314,6 @@ impl Verify {
                 config: Rc::new(model.config()),
                 answers: HashMap::new(),
                 contexts: Contexts::default(),
-                provers: Provers::none(),
-                require_proved: Vec::new(),
                 lock: None,
                 lock_mode: None,
                 faults: FAULTS,
@@ -298,14 +337,6 @@ impl Verify {
     /// it, as one value: one alone, or their tuple.
     pub fn provide<T: RequestContext>(mut self, value: T) -> Self {
         self.of.contexts.add(value);
-        self
-    }
-
-    /// The rules that have to be proved
-    /// (`RuleId::new("Account", "NeverOverdrawn")`): one that is only
-    /// checked fails the verification.
-    pub fn require_proved(mut self, rules: impl IntoIterator<Item = RuleId>) -> Self {
-        self.of.require_proved.extend(rules);
         self
     }
 

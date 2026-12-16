@@ -9,7 +9,7 @@ use crate::time::ClockAt;
 
 use super::{
     Carried, DynStory, Fail, InSession, Outcome, ProbeCheck, QueryAnswer, QueryStep, Replies,
-    Sending, Step, StepFailed, StoryFailure, check_holds, failing, step_reports, with_carried,
+    Sending, Step, StepFailed, StoryFailure, check_holds, failing, with_carried,
 };
 
 pub(crate) async fn run_session<D: Driver>(
@@ -26,12 +26,9 @@ pub(crate) async fn run_session<D: Driver>(
         services: Services::default(),
         replies: Replies::default(),
     };
-    run.steps().await.map_err(|failure| {
-        let dialect = &*story.dialect;
-        let steps = story.steps.iter().map(|step| (step.kind(), step.describe(dialect)));
-        let reports = step_reports(&failure, steps);
-        StoryFailure::of_steps(failure, reports)
-    })
+    let result = run.steps().await;
+    driver.stop(run.session).await;
+    result.map_err(|failure| StoryFailure::of_steps(failure, &story.steps, &*story.dialect))
 }
 
 struct SessionRun<'a, D: Driver> {

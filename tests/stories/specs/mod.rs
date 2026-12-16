@@ -8,7 +8,7 @@ mod reports;
 use alchemy_domain_test::driver::{App, AppDriver, Asks, Sends};
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::query::{Page, PageOptions, PageRequest};
-use alchemy_domain_test::{Defect, Exit, InMemory, Int, Redacted, Str, story};
+use alchemy_domain_test::{Defect, Exit, InMemory, Redacted, story};
 use bank_domain::*;
 use std::collections::BTreeMap;
 use std::convert::Infallible;
@@ -18,9 +18,9 @@ use std::future::ready;
 #[derive(Clone, Debug, Default)]
 struct AccountRow {
     /// Who opened it: none until it is open.
-    customer_id: Option<Str>,
-    owner: Str,
-    balance: Int,
+    customer_id: Option<String>,
+    owner: String,
+    balance: i64,
     /// How many changes the row has had, as a version column counts them.
     version: u64,
 }
@@ -35,16 +35,16 @@ struct CrudBank {
 
 impl CrudBank {
     /// Record a movement on an account, as its next version.
-    fn moved(&mut self, account: &Str, kind: MovementKind, amount: Cents, balance: Int) {
-        let row = self.accounts.entry(account.to_string()).or_default();
+    fn moved(&mut self, account: &String, kind: MovementKind, amount: Cents, balance: i64) {
+        let row = self.accounts.entry(account.clone()).or_default();
         row.balance = balance;
         row.version += 1;
         let id = format!("Account/{account}:{}", row.version);
         self.ledger.insert(id.clone(), LedgerRow { id, account: account.clone(), kind, amount });
     }
 
-    fn account(&self, account: &Str) -> AccountRow {
-        self.accounts.get(&account.to_string()).cloned().unwrap_or_default()
+    fn account(&self, account: &str) -> AccountRow {
+        self.accounts.get(account).cloned().unwrap_or_default()
     }
 }
 
@@ -83,7 +83,7 @@ impl Sends<OpenAccount> for CrudBank {
         open: OpenAccount,
         services: &Services,
     ) -> impl Future<Output = Exit<(), OpenRejection>> {
-        let row = self.accounts.entry(open.account_id.to_string()).or_default();
+        let row = self.accounts.entry(open.account_id.clone()).or_default();
         ready(match services.get::<CurrentActor>() {
             _ if row.customer_id.is_some() => Exit::Failure(OpenRejection::AlreadyOpen),
             Some(CurrentActor::Customer(customer)) => {
@@ -179,7 +179,7 @@ impl Asks<AccountMovements> for CrudBank {
 /// the cursor being the last row's id while more rows follow.
 fn page_of(
     ledger: &BTreeMap<String, LedgerRow>,
-    account: &Str,
+    account: &String,
     page: &PageRequest,
 ) -> Page<LedgerRow> {
     let rows: Vec<&LedgerRow> = (ledger.values())
@@ -203,6 +203,6 @@ fn open(account: &str, owner: &str) -> OpenAccount {
     OpenAccount {
         account_id: account.into(),
         owner: owner.into(),
-        tax_id: Redacted::new(format!("tax-{owner}").into()),
+        tax_id: Redacted::new(format!("tax-{owner}")),
     }
 }

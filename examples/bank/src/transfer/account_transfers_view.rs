@@ -3,7 +3,7 @@ use crate::{Account, Cents, CurrentActor, NotOwner, OwnedBy, must_own};
 use alchemy_domain_test::aggregate::Ref;
 use alchemy_domain_test::read::{ReadRequest, Validates};
 use alchemy_domain_test::view::To;
-use alchemy_domain_test::{Fold, Folds, Message, Str, View};
+use alchemy_domain_test::{Fold, Folds, Message, View};
 
 /// Which way a transfer moved money, seen from one account.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Message)]
@@ -18,7 +18,7 @@ pub enum Direction {
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct TransferMoved {
     /// The transfer that moves the money.
-    pub transfer_id: Str,
+    pub transfer_id: String,
     /// How much the transfer moves, in cents.
     pub amount: Cents,
     /// Whether the money comes into the account or leaves it.

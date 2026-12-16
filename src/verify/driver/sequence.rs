@@ -86,6 +86,13 @@ impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
         self.steps(&picks, done).await
     }
 
+    async fn run_trace(&self, _: &mut dyn Picker, done: &mut Done<Self>) -> Result<(), NoSession> {
+        let picks: Vec<usize> = (0..self.actions.len())
+            .filter_map(|action| self.acts.iter().position(|act| act.action == action))
+            .collect();
+        self.steps(&picks, done).await
+    }
+
     /// A panic in a driver's code ends the sequence: a death of the side it
     /// panicked on.
     fn died(&self, done: &mut Done<Self>, why: String) -> Result<(), NoSession> {
@@ -101,7 +108,11 @@ impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
 }
 
 impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
-    async fn steps(&self, picks: &[usize], done: &mut Done<Self>) -> Result<(), NoSession> {
+    pub(super) async fn steps(
+        &self,
+        picks: &[usize],
+        done: &mut Done<Self>,
+    ) -> Result<(), NoSession> {
         if !self.provided.is_empty() {
             done.trace.push(Did::Provided(self.contexts.step(&self.provided)));
         }
@@ -111,9 +122,13 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
         let reference = match self.reference {
             Some(reference) => {
                 done.doing = Some(Doing::Starting(Side::Reference));
-                let session = (reference.start().await)
-                    .map_err(|defect| NoSession { side: Side::Reference, defect })?;
-                Some((reference, session))
+                match reference.start().await {
+                    Ok(session) => Some((reference, session)),
+                    Err(defect) => {
+                        self.system.stop(system).await;
+                        return Err(NoSession { side: Side::Reference, defect });
+                    }
+                }
             }
             None => None,
         };
@@ -125,25 +140,28 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
             carried: self.provided.clone(),
             services: self.contexts.services(&self.provided),
         };
-        if self.checked(&mut sessions, done).await.is_break() {
-            return Ok(());
-        }
-        for &pick in picks {
-            if let Some(at) = self.actions[self.acts[pick].action].at
-                && sessions.clock.is_none_or(|clock| at > clock)
-            {
-                sessions.clock = Some(at);
-                if self.clocked(&mut sessions, at, done).await.is_break()
+        if self.checked(&mut sessions, done).await.is_continue() {
+            for &pick in picks {
+                if let Some(at) = self.actions[self.acts[pick].action].at
+                    && sessions.clock.is_none_or(|clock| at > clock)
+                {
+                    sessions.clock = Some(at);
+                    if self.clocked(&mut sessions, at, done).await.is_break()
+                        || self.checked(&mut sessions, done).await.is_break()
+                    {
+                        break;
+                    }
+                }
+                if self.sent(&mut sessions, pick, done).await.is_break()
                     || self.checked(&mut sessions, done).await.is_break()
                 {
-                    return Ok(());
+                    break;
                 }
             }
-            if self.sent(&mut sessions, pick, done).await.is_break()
-                || self.checked(&mut sessions, done).await.is_break()
-            {
-                return Ok(());
-            }
+        }
+        self.system.stop(sessions.system).await;
+        if let Some((reference, session)) = sessions.reference {
+            reference.stop(session).await;
         }
         Ok(())
     }

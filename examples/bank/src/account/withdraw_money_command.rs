@@ -1,17 +1,17 @@
 use super::{Account, AccountEvent, AccountState, Balance, Refusal};
 use crate::Cents;
 use crate::CurrentActor;
-use alchemy_domain_test::{Command, Cx, Handles, Int, Message, Replies, Str, Symbolic};
+use alchemy_domain_test::{Command, Cx, Handles, Message, Replies};
 
 /// How much an account may withdraw in a day.
-pub const DAILY_LIMIT: Int = Int::new(100_000);
+pub const DAILY_LIMIT: i64 = 100_000;
 
 /// Take money out of an account, within its balance and the daily limit.
-#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(context = CurrentActor, rejection = WithdrawRejection, reply = Balance)]
 pub struct WithdrawMoney {
     /// The account to take money out of.
-    pub account_id: Str,
+    pub account_id: String,
     /// How much to take out, in cents.
     pub amount: Cents,
 }
@@ -26,19 +26,19 @@ pub enum WithdrawRejection {
     /// The account is frozen: no money leaves it.
     Frozen {
         /// Why it was frozen, as `AccountFrozen` recorded it.
-        reason: Str,
+        reason: String,
     },
     /// The account holds less than the amount asked for.
     InsufficientFunds {
         /// What the account holds, in cents.
-        balance: Int,
+        balance: i64,
         /// What the withdrawal asked to take out, in cents.
         requested: Cents,
     },
     /// The withdrawal would take the day's total over `DAILY_LIMIT`.
     DailyLimitExceeded {
         /// What may still be withdrawn today, in cents.
-        remaining: Int,
+        remaining: i64,
     },
 }
 
@@ -53,7 +53,7 @@ impl From<Refusal> for WithdrawRejection {
 
 impl Handles<WithdrawMoney> for Account {
     fn target(command: &WithdrawMoney) -> String {
-        command.account_id.to_string()
+        command.account_id.clone()
     }
     fn decide(
         state: &AccountState,

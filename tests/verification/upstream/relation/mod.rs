@@ -7,7 +7,6 @@ use super::standings;
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::decision::{Decision, Slot};
 use alchemy_domain_test::story::ScriptStep;
-use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{Report, Rule, RuleId, RuleKind, Standing};
 use alchemy_domain_test::{
     Aggregate, Block, Command, Cx, Envelope, Handles, InMemory, Message, Model, Verify, act, rule,
@@ -45,23 +44,17 @@ fn relations_each_sides_decisions_keep_are_checked() {
             (rule_id("ATakenSeatHasItsMember"), RuleKind::Relation, Standing::Checked),
         ]
     );
-    for rule in report.rules() {
-        assert!(matches!(rule.unproved(), Some(Unproved::Relation)), "{report}");
-    }
     assert_snapshot!("relations_each_sides_decisions_keep_are_checked", report.to_string());
 }
 
-/// Mirrors "a relation too weak to prove itself is checked, and says what
-/// the proof fails on": checked, and asking for it to be proved fails.
+/// Mirrors "a relation too weak to prove itself is checked":
+/// checked across all explored sequences.
 #[test]
-fn a_relation_is_checked_and_asking_for_it_to_be_proved_fails() {
+fn a_relation_is_checked() {
     let verify = || Verify::new(&InMemory::new(vague())).commands(joins_and_leaves());
     let report = verify().walks(20, 12).run().expect("the relation holds");
     let id = RuleId::new("Vague", "ASeatedMembersSeatIsTaken");
     assert_eq!(rule(&report, &id).standing(), Standing::Checked);
-    let not =
-        verify().walks(0, 0).require_proved([id]).run().expect_err("a relation is not proved");
-    assert_snapshot!("a_relation_is_checked_and_asking_for_it_to_be_proved_fails", not.message());
 }
 
 /// Mirrors "a relation one decision breaks fails with the commands that
@@ -168,5 +161,4 @@ fn an_aggregates_own_command_that_breaks_a_relation_is_found_by_the_search() {
     let broken = rule(not.report(), &RuleId::new("Park", "AMemberIsOnTheirBench"));
     assert_eq!(broken.standing(), Standing::Broken);
     assert_eq!(commands(broken), ["SitDown", "Vacate"]);
-    assert!(matches!(broken.unproved(), Some(Unproved::Relation)), "{not}");
 }

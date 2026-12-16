@@ -4,9 +4,7 @@
 
 use crate::opened::opened_by;
 use alchemy_domain_test::query::{Answers, Ask, Query};
-use alchemy_domain_test::{
-    Aggregate, Exit, InMemory, Int, Message, Model, Story, Timestamp, story,
-};
+use alchemy_domain_test::{Aggregate, Exit, InMemory, Message, Model, Story, Timestamp, story};
 use bank_domain::*;
 use std::convert::Infallible;
 
@@ -14,7 +12,7 @@ use std::convert::Infallible;
 /// cards its stream holds, and when it was asked.
 #[derive(Clone, Debug, PartialEq, Message)]
 struct Glance {
-    balance: Option<Int>,
+    balance: Option<i64>,
     cards: usize,
     asked: Timestamp,
 }

@@ -4,8 +4,8 @@
 use super::customers::{Customer, CustomerDashboard, CustomerState, Dashboard, Register};
 use super::sagas::{accounts, balance, input};
 use super::{Bank, settle};
+use alchemy_domain_test::Aggregate;
 use alchemy_domain_test::host::block_on;
-use alchemy_domain_test::{Aggregate, Int};
 use bank_domain::ExecuteTransfer;
 
 /// Upstream: Isolation.test.ts "two models with the same definitions on one platform keep separate data"
@@ -33,9 +33,9 @@ fn two_models_running_the_same_saga_keep_separate_runs() {
     settle(&support);
     block_on(sales.result(ExecuteTransfer, "t-1")).unwrap();
     block_on(support.result(ExecuteTransfer, "t-1")).unwrap();
-    assert_eq!((balance(&sales, "alice"), balance(&sales, "bob")), (Int::from(60), Int::from(40)));
+    assert_eq!((balance(&sales, "alice"), balance(&sales, "bob")), (i64::from(60), i64::from(40)));
     assert_eq!(
         (balance(&support, "alice"), balance(&support, "bob")),
-        (Int::from(90), Int::from(10))
+        (i64::from(90), i64::from(10))
     );
 }

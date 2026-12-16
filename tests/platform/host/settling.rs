@@ -109,7 +109,7 @@ fn the_policies_that_are_ready_run_in_the_order_they_were_queued() {
     let host = Host::builder(bank().unwrap())
         .provide(CurrentActor::Customer("sam".into()))
         .adapter::<Score, _, _>(move |score| {
-            asked.borrow_mut().push(score.account_id.to_string());
+            asked.borrow_mut().push(score.account_id.clone());
             async { Ok(Scored { risk: 0.05 }) }
         })
         .build()

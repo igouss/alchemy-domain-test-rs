@@ -30,14 +30,13 @@
 //!         .query(CustomerAddress, OfCustomer { customer_id: "c-1" }, None)
 //!         .check_on(&InMemory::new(people()?));
 //!
-//!     let sealed: Sealed<Str> = Sealed::in_test("c-1", "1 Main St");
-//!     assert_eq!(Vault::default().open(&sealed), Some(Str::new("1 Main St")));
+//!     let sealed: Sealed<String> = Sealed::in_test("c-1", "1 Main St");
+//!     assert_eq!(Vault::default().open(&sealed), Some("1 Main St".to_string()));
 //!     Ok(())
 //! }
 //! ```
 
 use crate::dynamic::Val;
-use crate::{Str, Symbolic};
 use std::collections::BTreeSet;
 use std::fmt;
 
@@ -57,7 +56,7 @@ use std::fmt;
 /// [`Effects::open`]: crate::Effects::open
 #[derive(Clone)]
 pub struct Sealed<T> {
-    subject: Str,
+    subject: String,
     held: Held,
     value: T,
 }
@@ -91,22 +90,22 @@ impl<T> Sealed<T> {
     /// A value to be sealed for `subject`: plain until a command carries it
     /// into the model, which seals it before anything is stored. The value
     /// is anything that converts into `T`, so a story writes
-    /// `Sealed::plain("c-1", "1 Main St")` for a `Sealed<Str>`; where nothing
+    /// `Sealed::plain("c-1", "1 Main St")` for a `Sealed<String>`; where nothing
     /// says what `T` is, name it: `Sealed::<i64>::plain("c-1", 1)`.
-    pub fn plain(subject: impl Into<Str>, value: impl Into<T>) -> Self {
+    pub fn plain(subject: impl Into<String>, value: impl Into<T>) -> Self {
         Sealed { subject: subject.into(), held: Held::Plain, value: value.into() }
     }
 
     /// The value as a story's vault seals it for `subject`, for a story to
     /// expect (upstream's `sealedInTest`). The value converts as
     /// [`plain`](Self::plain)'s does.
-    pub fn in_test(subject: impl Into<Str>, value: impl Into<T>) -> Self {
+    pub fn in_test(subject: impl Into<String>, value: impl Into<T>) -> Self {
         Sealed { subject: subject.into(), held: Held::Clear, value: value.into() }
     }
 
     /// Whose key it is sealed under, such as a customer's id.
     #[must_use]
-    pub fn subject(&self) -> &Str {
+    pub fn subject(&self) -> &str {
         &self.subject
     }
 
@@ -136,19 +135,6 @@ impl<T> Sealed<T> {
             }
         };
         f.debug_struct("Sealed").field("subject", &self.subject).field(held, value).finish()
-    }
-}
-
-/// A sealed value in a proof: any subject, and any value, sealed. A proof
-/// meets no plain one: the runtime seals what a command carries before
-/// `decide` sees it, and never stores an event that holds one, so a state a
-/// command leaves holding one is not one its type allows.
-impl<T: Symbolic> Symbolic for Sealed<T> {
-    fn fresh(name: &str) -> Self {
-        Sealed::in_test(Str::fresh(&format!("{name}.subject")), T::fresh(&format!("{name}.value")))
-    }
-    fn allowed(&self) -> bool {
-        self.held == Held::Clear && self.value.allowed()
     }
 }
 
@@ -217,7 +203,7 @@ impl<T: crate::Message> crate::Message for Sealed<T> {
         self.held = seal.0;
     }
     fn unsealed(&self) -> Option<&str> {
-        self.is_plain().then(|| self.subject.as_str())
+        self.is_plain().then_some(self.subject.as_str())
     }
     fn fmt_code(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.fmt_holding(f, &crate::message::value::code(&self.value))

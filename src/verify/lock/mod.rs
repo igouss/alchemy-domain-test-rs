@@ -1,19 +1,13 @@
 //! Lock files: the rules a model is held to, kept as written, so that none is
 //! taken out or made to say less without it showing (upstream's `lock`).
 //!
-//! Upstream keeps each rule's source text, and asks the solver about an
-//! aggregate's invariant whose text changed. Every rule is kept as it is
-//! written here too ([`rule!`](crate::rule)), and one whose text changed, but
-//! for what a formatter changes, fails. Rust cannot run old source again, so
-//! with the feature `prove`, an aggregate's invariant or transition a prover reads is kept as
-//! what it *means* too: the formulas the prover gives, which it reads back to ask whether the
-//! rules now allow a state the locked one refuses. A rewrite that means the same is kept; one
-//! that means less fails.
+//! Every rule is kept as it is written ([`rule!`](crate::rule)), and one whose
+//! text changed, other than what a formatter changes, fails until relocked with
+//! `UPDATE_VERIFY_LOCK=1`.
 
 mod file;
 
 use super::RuleKind;
-use super::proving::{Provers, Reader, readings};
 use crate::model::ModelDef;
 use file::{Entry, kind_word, read_lock, render, write};
 use std::collections::BTreeMap;
@@ -61,7 +55,6 @@ struct Held<'a> {
     name: &'a str,
     short: &'a str,
     update: bool,
-    provers: &'a Provers,
 }
 
 impl Held<'_> {
@@ -71,45 +64,20 @@ impl Held<'_> {
         entry: &Entry,
         current: &Entry,
         next: &mut BTreeMap<String, Entry>,
-        reader: Option<&Reader>,
-        unread: Option<&str>,
     ) -> Option<String> {
-        let Held { name, short, update, provers } = *self;
+        let Held { name, short, update } = *self;
         let mut relock = || {
             next.insert(name.to_string(), current.clone());
         };
         let fallen = if entry.kind == current.kind {
-            match (&entry.meaning, reader) {
-                (Some(locked), Some(reader)) if locked == reader.meaning() => {
-                    if !entry.written_as(current) {
-                        relock();
-                    }
-                    return None;
-                }
-                (Some(locked), Some(reader)) => match reader.holds_to(provers, name, short, locked)
-                {
-                    Ok(()) => {
-                        relock();
-                        return None;
-                    }
-                    Err(fallen) => fallen.to_string(),
-                },
-                (Some(_), None) => match unread {
-                    Some(reason) => format!(
-                        "{name} is locked in {short} with what it means, and the prover cannot read it now: {reason}"
-                    ),
-                    None => format!(
-                        "{name} is locked in {short} with what it means, and no prover reads it now: give Verify the aggregate's prover to compare it"
-                    ),
-                },
-                (None, reader) if entry.written_as(current) => {
-                    // Read by a prover now, it gains what it means.
-                    if reader.is_some() {
-                        relock();
-                    }
-                    return None;
-                }
-                (None, reader) => changed(name, short, current.kind, reader.is_some(), unread),
+            if entry.meaning.is_some() {
+                format!(
+                    "{name} is locked in {short} with a prover meaning, and only text locks are supported now"
+                )
+            } else if entry.written_as(current) {
+                return None;
+            } else {
+                changed(name, short, current.kind)
             }
         } else {
             format!(
@@ -125,26 +93,14 @@ impl Held<'_> {
     }
 }
 
-/// Why a rule whose text changed, and whose lock keeps no meaning of it, fails: nothing
-/// compares the two.
-fn changed(name: &str, short: &str, kind: RuleKind, read: bool, unread: Option<&str>) -> String {
-    let why = match (kind, read, unread) {
-        (RuleKind::Invariant | RuleKind::Transition, true, _) => {
-            "no prover read it when it was locked".to_string()
+/// Why a rule whose text changed fails.
+fn changed(name: &str, short: &str, kind: RuleKind) -> String {
+    match kind {
+        RuleKind::Invariant | RuleKind::Transition => {
+            format!("{name} changed from the rule locked in {short}, and only its text is locked")
         }
-        (RuleKind::Invariant | RuleKind::Transition, false, Some(reason)) => {
-            format!("the prover cannot read it: {reason}")
-        }
-        (RuleKind::Invariant | RuleKind::Transition, false, None) => {
-            "no prover reads it: give Verify the aggregate's prover to compare it".to_string()
-        }
-        _ => {
-            return format!(
-                "{name} changed from the rule locked in {short}: only an invariant or a transition of an aggregate is compared with the one it was"
-            );
-        }
-    };
-    format!("{name} changed from the rule locked in {short}, and only its text is locked, as {why}")
+        _ => format!("{name} changed from the rule locked in {short}: only its text is locked"),
+    }
 }
 
 pub(super) struct Locked {
@@ -152,13 +108,11 @@ pub(super) struct Locked {
     pub reasons: Vec<String>,
     /// With `Update`: what no longer held, and was locked again as it is.
     pub relocked: Vec<String>,
-    /// The rules a prover cannot read, kept as they are written only: each with why.
-    pub unread: Vec<String>,
 }
 
 /// Hold the rules as they are against the ones the file keeps, and say each
 /// way they fall short; write the file unless under CI.
-pub(super) fn locking(file: &Path, mode: LockMode, model: &ModelDef, provers: &Provers) -> Locked {
+pub(super) fn locking(file: &Path, mode: LockMode, model: &ModelDef) -> Locked {
     let short = file
         .file_name()
         .map_or_else(|| file.display().to_string(), |name| name.to_string_lossy().into_owned());
@@ -169,16 +123,12 @@ pub(super) fn locking(file: &Path, mode: LockMode, model: &ModelDef, provers: &P
             return Locked {
                 reasons: vec![format!("{} is not a lock file: {error}", file.display())],
                 relocked: Vec::new(),
-                unread: Vec::new(),
             };
         }
     };
     let update = mode == LockMode::Update;
     let ci = mode == LockMode::Ci;
-    let (readers, unread) = readings(provers, model);
-    let read: BTreeMap<&str, &Reader> =
-        readers.iter().map(|(name, reader)| (name.as_str(), reader)).collect();
-    let now = entries_now(model, &read);
+    let now = entries_now(model);
     let kept = models.remove(&model.name).unwrap_or_default();
     let mut fallen: Vec<String> = Vec::new();
     let mut reasons: Vec<String> = Vec::new();
@@ -195,14 +145,8 @@ pub(super) fn locking(file: &Path, mode: LockMode, model: &ModelDef, provers: &P
             continue;
         };
         next.insert(name.clone(), entry.clone());
-        let held = Held { name, short: &short, update, provers };
-        if let Some(line) = held.compare(
-            entry,
-            current,
-            &mut next,
-            read.get(name.as_str()).copied(),
-            unread.get(name).map(String::as_str),
-        ) {
+        let held = Held { name, short: &short, update };
+        if let Some(line) = held.compare(entry, current, &mut next) {
             fallen.push(line);
         }
     }
@@ -235,19 +179,13 @@ pub(super) fn locking(file: &Path, mode: LockMode, model: &ModelDef, provers: &P
             reasons.push(format!("{} could not be written: {error}", file.display()));
         }
     }
-    Locked {
-        reasons,
-        relocked: if update { fallen } else { Vec::new() },
-        unread: unread.into_iter().map(|(name, reason)| format!("{name}: {reason}")).collect(),
-    }
+    Locked { reasons, relocked: if update { fallen } else { Vec::new() } }
 }
 
-fn entries_now(model: &ModelDef, read: &BTreeMap<&str, &Reader>) -> BTreeMap<String, Entry> {
+fn entries_now(model: &ModelDef) -> BTreeMap<String, Entry> {
     (model.written())
         .map(|(id, kind, source)| {
-            let name = id.to_string();
-            let meaning = read.get(name.as_str()).map(|reader| reader.meaning().to_string());
-            (name, Entry { kind, source: source.to_string(), meaning })
+            (id.to_string(), Entry { kind, source: source.to_string(), meaning: None })
         })
         .collect()
 }

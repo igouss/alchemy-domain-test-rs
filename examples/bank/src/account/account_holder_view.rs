@@ -1,14 +1,14 @@
 use super::{Account, AccountEvent, AccountState};
-use alchemy_domain_test::{Fold, Folds, Int, Message, Str, View};
+use alchemy_domain_test::{Fold, Folds, Message, View};
 
 /// Who holds an account and what it holds.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub struct Holder {
     /// The holder's name from the opening, or from a roll-up of an open account; `None` before
     /// either, or after a roll-up of one not open.
-    pub owner: Option<Str>,
+    pub owner: Option<String>,
     /// The balance after the last movement or roll-up folded, in cents.
-    pub balance: Int,
+    pub balance: i64,
     /// How many of the account's events the key folded.
     pub folded: u32,
 }

@@ -1,0 +1,93 @@
+impl<T: proptest::arbitrary::traits::Arbitrary + 'static> proptest::arbitrary::traits::Arbitrary for alchemy_domain_test::Redacted<T>
+pub type alchemy_domain_test::Redacted<T>::Parameters = <T as proptest::arbitrary::traits::Arbitrary>::Parameters
+pub type alchemy_domain_test::Redacted<T>::Strategy = proptest::strategy::traits::BoxedStrategy<alchemy_domain_test::Redacted<T>>
+pub fn alchemy_domain_test::Redacted<T>::arbitrary_with(Self::Parameters) -> Self::Strategy
+impl proptest::arbitrary::traits::Arbitrary for alchemy_domain_test::Timestamp
+pub type alchemy_domain_test::Timestamp::Parameters = ()
+pub type alchemy_domain_test::Timestamp::Strategy = proptest::strategy::traits::BoxedStrategy<alchemy_domain_test::Timestamp>
+pub fn alchemy_domain_test::Timestamp::arbitrary_with(Self::Parameters) -> Self::Strategy
+impl<Of: alchemy_domain_test::verify::search::Verifiable> alchemy_domain_test::Verify<Of>
+pub fn alchemy_domain_test::Verify<Of>::proptest(&self) -> alchemy_domain_test::verify::proptest::ProptestRunner<'_, Of>
+impl<T: proptest::arbitrary::traits::Arbitrary + 'static> proptest::arbitrary::traits::Arbitrary for alchemy_domain_test::vault::Sealed<T>
+pub type alchemy_domain_test::vault::Sealed<T>::Parameters = <T as proptest::arbitrary::traits::Arbitrary>::Parameters
+pub type alchemy_domain_test::vault::Sealed<T>::Strategy = proptest::strategy::traits::BoxedStrategy<alchemy_domain_test::vault::Sealed<T>>
+pub fn alchemy_domain_test::vault::Sealed<T>::arbitrary_with(Self::Parameters) -> Self::Strategy
+pub mod alchemy_domain_test::verify::proptest
+pub enum alchemy_domain_test::verify::proptest::InductiveFailure
+pub alchemy_domain_test::verify::proptest::InductiveFailure::Aborted(alloc::string::String)
+pub alchemy_domain_test::verify::proptest::InductiveFailure::Violation(alchemy_domain_test::verify::StepViolation)
+impl core::clone::Clone for alchemy_domain_test::verify::proptest::InductiveFailure
+pub fn alchemy_domain_test::verify::proptest::InductiveFailure::clone(&self) -> Self
+impl core::cmp::Eq for alchemy_domain_test::verify::proptest::InductiveFailure
+impl core::cmp::PartialEq for alchemy_domain_test::verify::proptest::InductiveFailure
+pub fn alchemy_domain_test::verify::proptest::InductiveFailure::eq(&self, &Self) -> bool
+impl core::error::Error for alchemy_domain_test::verify::proptest::InductiveFailure
+impl core::fmt::Debug for alchemy_domain_test::verify::proptest::InductiveFailure
+pub fn alchemy_domain_test::verify::proptest::InductiveFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for alchemy_domain_test::verify::proptest::InductiveFailure
+pub fn alchemy_domain_test::verify::proptest::InductiveFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for alchemy_domain_test::verify::proptest::InductiveFailure
+pub enum alchemy_domain_test::verify::proptest::ProptestFailure
+pub alchemy_domain_test::verify::proptest::ProptestFailure::Aborted(alloc::string::String)
+pub alchemy_domain_test::verify::proptest::ProptestFailure::NotVerified(alloc::boxed::Box<alchemy_domain_test::verify::NotVerified>)
+impl core::error::Error for alchemy_domain_test::verify::proptest::ProptestFailure
+impl core::fmt::Debug for alchemy_domain_test::verify::proptest::ProptestFailure
+pub fn alchemy_domain_test::verify::proptest::ProptestFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for alchemy_domain_test::verify::proptest::ProptestFailure
+pub fn alchemy_domain_test::verify::proptest::ProptestFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct alchemy_domain_test::verify::proptest::ProptestRunner<'a, Of>
+impl<Of: alchemy_domain_test::verify::search::Verifiable> alchemy_domain_test::verify::proptest::ProptestRunner<'_, Of>
+pub fn alchemy_domain_test::verify::proptest::ProptestRunner<'_, Of>::cases(self, u32) -> Self
+pub fn alchemy_domain_test::verify::proptest::ProptestRunner<'_, Of>::check<S>(&self, S) where S: proptest::strategy::traits::Strategy<Value = alloc::vec::Vec<alchemy_domain_test::verify::Action>>
+pub fn alchemy_domain_test::verify::proptest::ProptestRunner<'_, Of>::check_with<S, F>(&self, S, F) where S: proptest::strategy::traits::Strategy<Value = alloc::vec::Vec<alchemy_domain_test::verify::Action>>, F: core::ops::function::Fn(core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alchemy_domain_test::verify::Report, alchemy_domain_test::verify::NotVerified>> + '_)>>) -> core::result::Result<alchemy_domain_test::verify::Report, alchemy_domain_test::verify::NotVerified>
+pub fn alchemy_domain_test::verify::proptest::ProptestRunner<'_, Of>::config(self, proptest::test_runner::config::Config) -> Self
+pub fn alchemy_domain_test::verify::proptest::ProptestRunner<'_, Of>::run<S>(&self, S) -> core::result::Result<(), alchemy_domain_test::verify::proptest::ProptestFailure> where S: proptest::strategy::traits::Strategy<Value = alloc::vec::Vec<alchemy_domain_test::verify::Action>>
+pub fn alchemy_domain_test::verify::proptest::ProptestRunner<'_, Of>::run_with<S, F>(&self, S, F) -> core::result::Result<(), alchemy_domain_test::verify::proptest::ProptestFailure> where S: proptest::strategy::traits::Strategy<Value = alloc::vec::Vec<alchemy_domain_test::verify::Action>>, F: core::ops::function::Fn(core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alchemy_domain_test::verify::Report, alchemy_domain_test::verify::NotVerified>> + '_)>>) -> core::result::Result<alchemy_domain_test::verify::Report, alchemy_domain_test::verify::NotVerified>
+impl<'a, Of: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::verify::proptest::ProptestRunner<'a, Of>
+pub fn alchemy_domain_test::verify::proptest::ProptestRunner<'a, Of>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub trait alchemy_domain_test::verify::proptest::ProptestCommands<A: alchemy_domain_test::Aggregate>: 'static
+pub fn alchemy_domain_test::verify::proptest::ProptestCommands::run_all<S>(&S, &proptest::test_runner::config::Config) -> core::result::Result<(), alchemy_domain_test::verify::proptest::InductiveFailure> where S: proptest::strategy::traits::Strategy<Value = <A as alchemy_domain_test::Aggregate>::State>
+impl<A, C> alchemy_domain_test::verify::proptest::ProptestCommands<A> for C where A: alchemy_domain_test::Aggregate + alchemy_domain_test::Handles<C>, C: alchemy_domain_test::Command + proptest::arbitrary::traits::Arbitrary, <C as alchemy_domain_test::Command>::Context: proptest::arbitrary::traits::Arbitrary
+pub fn C::run_all<S>(&S, &proptest::test_runner::config::Config) -> core::result::Result<(), alchemy_domain_test::verify::proptest::InductiveFailure> where S: proptest::strategy::traits::Strategy<Value = <A as alchemy_domain_test::Aggregate>::State>
+impl<A: alchemy_domain_test::Aggregate, L1: alchemy_domain_test::verify::proptest::ProptestCommands<A>, L2: alchemy_domain_test::verify::proptest::ProptestCommands<A>, L3: alchemy_domain_test::verify::proptest::ProptestCommands<A>, L4: alchemy_domain_test::verify::proptest::ProptestCommands<A>, L5: alchemy_domain_test::verify::proptest::ProptestCommands<A>, L6: alchemy_domain_test::verify::proptest::ProptestCommands<A>> alchemy_domain_test::verify::proptest::ProptestCommands<A> for (L1, L2, L3, L4, L5, L6)
+pub fn (L1, L2, L3, L4, L5, L6)::run_all<S>(&S, &proptest::test_runner::config::Config) -> core::result::Result<(), alchemy_domain_test::verify::proptest::InductiveFailure> where S: proptest::strategy::traits::Strategy<Value = <A as alchemy_domain_test::Aggregate>::State>
+impl<A: alchemy_domain_test::Aggregate, L1: alchemy_domain_test::verify::proptest::ProptestCommands<A>, L2: alchemy_domain_test::verify::proptest::ProptestCommands<A>, L3: alchemy_domain_test::verify::proptest::ProptestCommands<A>, L4: alchemy_domain_test::verify::proptest::ProptestCommands<A>, L5: alchemy_domain_test::verify::proptest::ProptestCommands<A>> alchemy_domain_test::verify::proptest::ProptestCommands<A> for (L1, L2, L3, L4, L5)
+pub fn (L1, L2, L3, L4, L5)::run_all<S>(&S, &proptest::test_runner::config::Config) -> core::result::Result<(), alchemy_domain_test::verify::proptest::InductiveFailure> where S: proptest::strategy::traits::Strategy<Value = <A as alchemy_domain_test::Aggregate>::State>
+impl<A: alchemy_domain_test::Aggregate, L1: alchemy_domain_test::verify::proptest::ProptestCommands<A>, L2: alchemy_domain_test::verify::proptest::ProptestCommands<A>, L3: alchemy_domain_test::verify::proptest::ProptestCommands<A>, L4: alchemy_domain_test::verify::proptest::ProptestCommands<A>> alchemy_domain_test::verify::proptest::ProptestCommands<A> for (L1, L2, L3, L4)
+pub fn (L1, L2, L3, L4)::run_all<S>(&S, &proptest::test_runner::config::Config) -> core::result::Result<(), alchemy_domain_test::verify::proptest::InductiveFailure> where S: proptest::strategy::traits::Strategy<Value = <A as alchemy_domain_test::Aggregate>::State>
+impl<A: alchemy_domain_test::Aggregate, L1: alchemy_domain_test::verify::proptest::ProptestCommands<A>, L2: alchemy_domain_test::verify::proptest::ProptestCommands<A>, L3: alchemy_domain_test::verify::proptest::ProptestCommands<A>> alchemy_domain_test::verify::proptest::ProptestCommands<A> for (L1, L2, L3)
+pub fn (L1, L2, L3)::run_all<S>(&S, &proptest::test_runner::config::Config) -> core::result::Result<(), alchemy_domain_test::verify::proptest::InductiveFailure> where S: proptest::strategy::traits::Strategy<Value = <A as alchemy_domain_test::Aggregate>::State>
+impl<A: alchemy_domain_test::Aggregate, L1: alchemy_domain_test::verify::proptest::ProptestCommands<A>, L2: alchemy_domain_test::verify::proptest::ProptestCommands<A>> alchemy_domain_test::verify::proptest::ProptestCommands<A> for (L1, L2)
+pub fn (L1, L2)::run_all<S>(&S, &proptest::test_runner::config::Config) -> core::result::Result<(), alchemy_domain_test::verify::proptest::InductiveFailure> where S: proptest::strategy::traits::Strategy<Value = <A as alchemy_domain_test::Aggregate>::State>
+impl<A: alchemy_domain_test::Aggregate> alchemy_domain_test::verify::proptest::ProptestCommands<A> for ()
+pub fn ()::run_all<S>(&S, &proptest::test_runner::config::Config) -> core::result::Result<(), alchemy_domain_test::verify::proptest::InductiveFailure> where S: proptest::strategy::traits::Strategy<Value = <A as alchemy_domain_test::Aggregate>::State>
+pub trait alchemy_domain_test::verify::proptest::TraceModel: core::clone::Clone + core::fmt::Debug + 'static
+pub type alchemy_domain_test::verify::proptest::TraceModel::Step: core::clone::Clone + core::fmt::Debug + 'static
+pub fn alchemy_domain_test::verify::proptest::TraceModel::next_step(&self) -> core::option::Option<proptest::strategy::traits::BoxedStrategy<Self::Step>>
+pub fn alchemy_domain_test::verify::proptest::TraceModel::step(&mut self, Self::Step) -> alchemy_domain_test::verify::Action
+pub fn alchemy_domain_test::verify::proptest::check_aggregate<A, C, S>(S) where A: alchemy_domain_test::Aggregate + alchemy_domain_test::Handles<C>, C: alchemy_domain_test::Command<Context = ()>, S: proptest::strategy::traits::Strategy<Value = (<A as alchemy_domain_test::Aggregate>::State, C)>
+pub fn alchemy_domain_test::verify::proptest::check_aggregate_with_context<A, C, S>(S) where A: alchemy_domain_test::Aggregate + alchemy_domain_test::Handles<C>, C: alchemy_domain_test::Command, S: proptest::strategy::traits::Strategy<Value = (<A as alchemy_domain_test::Aggregate>::State, C, <C as alchemy_domain_test::Command>::Context)>
+pub fn alchemy_domain_test::verify::proptest::check_all_commands<A, S>(S) where A: alchemy_domain_test::Aggregate, <A as alchemy_domain_test::Aggregate>::Commands: alchemy_domain_test::verify::proptest::ProptestCommands<A>, S: proptest::strategy::traits::Strategy<Value = <A as alchemy_domain_test::Aggregate>::State>
+pub fn alchemy_domain_test::verify::proptest::check_all_commands_arbitrary<A>() where A: alchemy_domain_test::Aggregate, <A as alchemy_domain_test::Aggregate>::State: proptest::arbitrary::traits::Arbitrary, <A as alchemy_domain_test::Aggregate>::Commands: alchemy_domain_test::verify::proptest::ProptestCommands<A>
+pub fn alchemy_domain_test::verify::proptest::check_compaction<C, S>(S) where C: alchemy_domain_test::rewrite::Compaction, S: proptest::strategy::traits::Strategy<Value = <<C as alchemy_domain_test::rewrite::Compaction>::Aggregate as alchemy_domain_test::Aggregate>::State>
+pub fn alchemy_domain_test::verify::proptest::check_decision<D, S>(S) where D: alchemy_domain_test::decision::Decision, S: proptest::strategy::traits::Strategy<Value = (alchemy_domain_test::decision::DecisionStates<D>, <D as alchemy_domain_test::decision::Decision>::Command, <<D as alchemy_domain_test::decision::Decision>::Command as alchemy_domain_test::Command>::Context)>
+pub fn alchemy_domain_test::verify::proptest::check_rewrite<R, S>(S) where R: alchemy_domain_test::rewrite::Rewrite, S: proptest::strategy::traits::Strategy<Value = (R, alloc::vec::Vec<<<R as alchemy_domain_test::rewrite::Rewrite>::Aggregate as alchemy_domain_test::Aggregate>::Event>)>
+pub fn alchemy_domain_test::verify::proptest::default_config() -> proptest::test_runner::config::Config
+pub fn alchemy_domain_test::verify::proptest::run_aggregate<A, C, S>(S, &proptest::test_runner::config::Config) -> core::result::Result<(), alchemy_domain_test::verify::proptest::InductiveFailure> where A: alchemy_domain_test::Aggregate + alchemy_domain_test::Handles<C>, C: alchemy_domain_test::Command<Context = ()>, S: proptest::strategy::traits::Strategy<Value = (<A as alchemy_domain_test::Aggregate>::State, C)>
+pub fn alchemy_domain_test::verify::proptest::run_aggregate_with_context<A, C, S>(S, &proptest::test_runner::config::Config) -> core::result::Result<(), alchemy_domain_test::verify::proptest::InductiveFailure> where A: alchemy_domain_test::Aggregate + alchemy_domain_test::Handles<C>, C: alchemy_domain_test::Command, S: proptest::strategy::traits::Strategy<Value = (<A as alchemy_domain_test::Aggregate>::State, C, <C as alchemy_domain_test::Command>::Context)>
+pub fn alchemy_domain_test::verify::proptest::run_all_commands<A, S>(S, &proptest::test_runner::config::Config) -> core::result::Result<(), alchemy_domain_test::verify::proptest::InductiveFailure> where A: alchemy_domain_test::Aggregate, <A as alchemy_domain_test::Aggregate>::Commands: alchemy_domain_test::verify::proptest::ProptestCommands<A>, S: proptest::strategy::traits::Strategy<Value = <A as alchemy_domain_test::Aggregate>::State>
+pub fn alchemy_domain_test::verify::proptest::run_all_commands_arbitrary<A>(&proptest::test_runner::config::Config) -> core::result::Result<(), alchemy_domain_test::verify::proptest::InductiveFailure> where A: alchemy_domain_test::Aggregate, <A as alchemy_domain_test::Aggregate>::State: proptest::arbitrary::traits::Arbitrary, <A as alchemy_domain_test::Aggregate>::Commands: alchemy_domain_test::verify::proptest::ProptestCommands<A>
+pub fn alchemy_domain_test::verify::proptest::run_compaction<C, S>(S, &proptest::test_runner::config::Config) -> core::result::Result<(), alchemy_domain_test::verify::proptest::InductiveFailure> where C: alchemy_domain_test::rewrite::Compaction, S: proptest::strategy::traits::Strategy<Value = <<C as alchemy_domain_test::rewrite::Compaction>::Aggregate as alchemy_domain_test::Aggregate>::State>
+pub fn alchemy_domain_test::verify::proptest::run_decision<D, S>(S, &proptest::test_runner::config::Config) -> core::result::Result<(), alchemy_domain_test::verify::proptest::InductiveFailure> where D: alchemy_domain_test::decision::Decision, S: proptest::strategy::traits::Strategy<Value = (alchemy_domain_test::decision::DecisionStates<D>, <D as alchemy_domain_test::decision::Decision>::Command, <<D as alchemy_domain_test::decision::Decision>::Command as alchemy_domain_test::Command>::Context)>
+pub fn alchemy_domain_test::verify::proptest::run_rewrite<R, S>(S, &proptest::test_runner::config::Config) -> core::result::Result<(), alchemy_domain_test::verify::proptest::InductiveFailure> where R: alchemy_domain_test::rewrite::Rewrite, S: proptest::strategy::traits::Strategy<Value = (R, alloc::vec::Vec<<<R as alchemy_domain_test::rewrite::Rewrite>::Aggregate as alchemy_domain_test::Aggregate>::Event>)>
+pub fn alchemy_domain_test::verify::proptest::stateful_traces<M: alchemy_domain_test::verify::proptest::TraceModel>(M, usize) -> proptest::strategy::traits::BoxedStrategy<alloc::vec::Vec<alchemy_domain_test::verify::Action>>
+impl<T: proptest::arbitrary::traits::Arbitrary + 'static> proptest::arbitrary::traits::Arbitrary for alchemy_domain_test::Redacted<T>
+pub type alchemy_domain_test::Redacted<T>::Parameters = <T as proptest::arbitrary::traits::Arbitrary>::Parameters
+pub type alchemy_domain_test::Redacted<T>::Strategy = proptest::strategy::traits::BoxedStrategy<alchemy_domain_test::Redacted<T>>
+pub fn alchemy_domain_test::Redacted<T>::arbitrary_with(Self::Parameters) -> Self::Strategy
+impl proptest::arbitrary::traits::Arbitrary for alchemy_domain_test::Timestamp
+pub type alchemy_domain_test::Timestamp::Parameters = ()
+pub type alchemy_domain_test::Timestamp::Strategy = proptest::strategy::traits::BoxedStrategy<alchemy_domain_test::Timestamp>
+pub fn alchemy_domain_test::Timestamp::arbitrary_with(Self::Parameters) -> Self::Strategy
+impl<Of: alchemy_domain_test::verify::search::Verifiable> alchemy_domain_test::Verify<Of>
+pub fn alchemy_domain_test::Verify<Of>::proptest(&self) -> alchemy_domain_test::verify::proptest::ProptestRunner<'_, Of>

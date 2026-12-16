@@ -7,7 +7,7 @@ use alchemy_domain_test::block::Origin;
 use alchemy_domain_test::model::{BlockKind, BlockRef, Consumer, DefinitionProblem, MissingSource};
 use alchemy_domain_test::projection::{Projection, Projects};
 use alchemy_domain_test::stream::{Stream, StreamWrites};
-use alchemy_domain_test::{Aggregate, Defect, Fold, InMemory, Int, Model, Story, story};
+use alchemy_domain_test::{Aggregate, Defect, Fold, InMemory, Model, Story, story};
 use bank_domain::*;
 
 #[derive(Projection)]
@@ -26,7 +26,7 @@ impl Projects<Account> for Broken {
                     CardEvent::CardChanged {
                         customer_id: "ann".into(),
                         owner: "ann".into(),
-                        balance: Int::new(0),
+                        balance: 0,
                         frozen: false,
                     },
                 );
@@ -161,7 +161,7 @@ impl Projects<Account> for Forger {
             CardEvent::CardChanged {
                 customer_id: "ann".into(),
                 owner: "ann".into(),
-                balance: Int::new(0),
+                balance: 0,
                 frozen: false,
             },
         );

@@ -1,6 +1,6 @@
 use super::{ForAccount, LedgerStore};
 use alchemy_domain_test::query::{Answers, Ask, Query};
-use alchemy_domain_test::{Exit, Int, Message};
+use alchemy_domain_test::{Exit, Message};
 use std::convert::Infallible;
 use std::rc::Rc;
 
@@ -8,7 +8,7 @@ use std::rc::Rc;
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct Total {
     /// The sum of the amounts of the account's movements, in cents, whichever way each moved.
-    pub total: Int,
+    pub total: i64,
     /// How many movements the ledger holds for the account.
     pub movements: usize,
 }

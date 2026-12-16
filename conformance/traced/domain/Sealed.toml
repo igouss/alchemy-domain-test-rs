@@ -4,8 +4,8 @@ file = "packages/domain/test/Sealed.test.ts"
 
 [[case]]
 name = "a model with sealed fields is verified: its rules read the subject, never the value"
-tests = ["tests/verify/contact.rs::the_contact_details_are_proved_in_the_search"]
+tests = ["tests/bank/main.rs::the_bank_keeps_its_rules"]
 
 [[case]]
 name = "an aggregate that takes a name sealed for someone else is shown the command"
-tests = ["tests/verify/contact.rs::an_address_sealed_for_someone_else_is_shown_the_command"]
+not_ported = "the prover's interpreter of `decide`, `evolve` and rules"

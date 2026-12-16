@@ -5,7 +5,7 @@
 use super::*;
 use alchemy_domain_test::host::{Caller, Host, block_on};
 use alchemy_domain_test::telemetry::{SpanId, SpanKind, TraceId};
-use alchemy_domain_test::{Aggregate, Int, Story, Str, story};
+use alchemy_domain_test::{Aggregate, Story, story};
 
 /// Upstream: Api.test.ts "validate reads a service its Layer resolved, traced as Domain.validate"
 /// (its span), on the bank's `AccountSummary`
@@ -19,9 +19,9 @@ fn a_validator_judges_each_read_in_a_span_that_continues_the_read() {
         sampled: true,
     };
     let summary = Summary {
-        customer_id: Some(Str::new("sam")),
-        owner: Some(Str::new("sam")),
-        balance: Int::new(0),
+        customer_id: Some(String::from("sam")),
+        owner: Some(String::from("sam")),
+        balance: 0,
         movements: 0,
         frozen: false,
         closed: false,

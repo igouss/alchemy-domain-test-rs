@@ -1,5 +1,5 @@
 use alchemy_domain_test::aggregate::Transition;
-use alchemy_domain_test::{Aggregate, Block, Envelope, Message, Str, rule};
+use alchemy_domain_test::{Aggregate, Block, Envelope, Message, rule};
 
 /// Whether a username is free, or which customer holds it.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
@@ -10,7 +10,7 @@ pub enum ClaimState {
     /// A customer holds the username: it stays with them.
     Claimed {
         /// The customer who holds it.
-        customer_id: Str,
+        customer_id: String,
     },
 }
 
@@ -20,7 +20,7 @@ pub enum ClaimEvent {
     /// A customer claimed the username as they registered.
     UsernameClaimed {
         /// The customer who claimed it.
-        customer_id: Str,
+        customer_id: String,
     },
 }
 

@@ -8,9 +8,10 @@
 # binding needs. The same tests pass on the oldest toolchain the crates support (`test-msrv`,
 # `test-msrv-prove`): `default` and `prove` pin those runs too.
 [tests]
-default = 800
-prove = 878
-wasm = 132
+default = 798
+proptest = 810
+bolero = 805
+wasm = 137
 
 # Each listing's snapshot in xtask/public-api/: its lines, the prelude's left out (they repeat the
 # root's), and for the main crate its things to learn,
@@ -18,20 +19,24 @@ wasm = 132
 # a derive counted with its trait, and its root tier, those the crate's root holds (xtask/README.md).
 # A feature's listing holds what it adds to the default features' API.
 [public-api.alchemy-domain-test]
-learn = 203
-root = 33
-lines = 3089
+learn = 209
+root = 30
+lines = 2844
 
-[public-api."alchemy-domain-test+prove"]
+[public-api."alchemy-domain-test+proptest"]
+learn = 21
+lines = 83
+
+[public-api."alchemy-domain-test+bolero"]
 learn = 14
-lines = 190
+lines = 76
 
 [public-api."alchemy-domain-test+wasm"]
 learn = 9
 lines = 257
 
 [public-api.alchemy-domain-derive]
-lines = 13
+lines = 12
 
 # The things to learn no example shows, each a path from the crate's root, with why: the
 # `examples` check counts them apart, and fails one an example shows, or one that is no thing to
@@ -51,7 +56,6 @@ lines = 13
 "aggregate::Replied" = "stays: #[derive(Command)] writes it into the user's impl (reply = ..)"
 "context::Context" = "stays: its Ref is handed by Cx::context and Cx::with_context; a user writes the context, never the trait"
 "context::ContextKey" = "stays: handed as the error of Cx::declaring and Context::read"
-"prove::Site" = "stays: handed as the field Verdict::NotTranslated::at, the line of code a verdict names"
 "query::Paged" = "stays: #[derive(Query)] writes it into the user's impl (rows = ..)"
 "query::Unpaged" = "stays: #[derive(Query)] writes it into the user's impl"
 "query::Waits" = "stays: handed as the argument of Query::waits_for, which #[derive(Query)] writes (waits(..))"
@@ -91,21 +95,23 @@ skipped = 2
 # that grows a count raises its pin here, by hand, in the same commit; one that shrinks passes,
 # and the gate says to lower its pin.
 [comments.plain]
-src = 190
+src = 177
 derive = 3
 wasm = 1
+wasm-driver = 0
 examples = 21
 benches = 1
-tests = 360
+tests = 267
 xtask = 1
 
 [comments.private-docs]
-src = 3508
-derive = 44
+src = 3214
+derive = 39
 wasm = 1
+wasm-driver = 0
 examples = 4
 benches = 2
-tests = 1421
+tests = 1234
 xtask = 616
 
 # Each guide's size in bytes (xtask/README.md says which files are guides): a guide holds what the
@@ -113,34 +119,31 @@ xtask = 616
 # passes, and the gate says to lower its pin.
 [guides]
 "CONTRIBUTING.md" = 4737
-"README.md" = 7232
+"README.md" = 7322
 "conformance/README.md" = 3594
 "conformance/docs/how-it-is-wired.md" = 3030
 "conformance/docs/how-the-shim-works.md" = 4607
 "conformance/docs/what-runs.md" = 2467
 "derive/README.md" = 284
 "docs/beyond-upstream.md" = 2233
-"docs/conventions.md" = 3835
+"docs/conventions.md" = 3812
 "docs/decisions.md" = 5133
 "docs/not-ported-not-applicable.md" = 3094
-"docs/not-ported-planned.md" = 10518
-"docs/not-ported-rust-idioms.md" = 3780
-"docs/policies-sagas-external-systems.md" = 7286
+"docs/not-ported-planned.md" = 10393
+"docs/not-ported-rust-idioms.md" = 3700
+"docs/policies-sagas-external-systems.md" = 7240
 "docs/projections-and-streams.md" = 8197
-"docs/prover/design-of-the-explorer.md" = 4231
-"docs/prover/how-it-relates-to-verify.md" = 1406
-"docs/prover/lock-files.md" = 2058
-"docs/prover/measured-timings.md" = 970
-"docs/proving-rules.md" = 7154
-"docs/queries.md" = 4663
+"docs/proving-rules.md" = 3558
+"docs/queries.md" = 4653
 "docs/rewrites-and-compactions.md" = 5105
 "docs/rules.md" = 7217
-"docs/running-a-model-outside-a-story.md" = 3336
-"docs/sealed-values-and-the-vault.md" = 3976
-"docs/stories.md" = 7157
+"docs/running-a-model-outside-a-story.md" = 3316
+"docs/sealed-values-and-the-vault.md" = 3988
+"docs/stories.md" = 7058
 "docs/systems-that-are-not-event-sourced.md" = 11351
 "docs/telemetry.md" = 4250
-"docs/views.md" = 6285
+"docs/verifying-your-app.md" = 12954
+"docs/views.md" = 6248
 "docs/what-is-not-ported.md" = 2127
 "wasm/README.md" = 2557
 "wasm/docs/how-the-hard-problems-are-solved.md" = 5427

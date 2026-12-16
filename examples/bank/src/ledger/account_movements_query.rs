@@ -1,21 +1,21 @@
 use super::{LedgerRow, LedgerStore};
 use crate::{Account, AccountState, CurrentActor};
 use alchemy_domain_test::query::{AnswersPages, Ask, Page, PageRequest, Query};
-use alchemy_domain_test::{Aggregate, Exit, Message, Str};
+use alchemy_domain_test::{Aggregate, Exit, Message};
 use std::rc::Rc;
 
 /// Which account a ledger query is about.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct ForAccount {
     /// The account to read the ledger of, by id.
-    pub account: Str,
+    pub account: String,
 }
 
 /// The caller does not own the account it asks about.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct NotYourAccount {
     /// The account the caller asked about, by id.
-    pub account: Str,
+    pub account: String,
 }
 
 /// One account's movements, for its owner, a page at a time.

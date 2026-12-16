@@ -66,3 +66,56 @@ fn a_value_of_another_type_dies() {
     ));
     assert_eq!(asked, Exit::Die(Defect::new("Notes was asked with another input type")));
 }
+
+#[test]
+fn app_stop_runs_after_story_and_verify_traces() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct TrackedApp {
+        stops: Arc<AtomicUsize>,
+    }
+
+    impl App for TrackedApp {
+        type Config = Arc<AtomicUsize>;
+        type Commands = (Note,);
+        type Queries = ();
+
+        fn start(
+            stops: &Arc<AtomicUsize>,
+        ) -> impl std::future::Future<Output = Result<Self, Defect>> {
+            std::future::ready(Ok(Self { stops: Arc::clone(stops) }))
+        }
+
+        fn stop(self) -> impl std::future::Future<Output = ()> {
+            self.stops.fetch_add(1, Ordering::Relaxed);
+            std::future::ready(())
+        }
+    }
+
+    impl Sends<Note> for TrackedApp {
+        fn send(
+            &mut self,
+            _: Note,
+            _: &Services,
+        ) -> impl std::future::Future<Output = Exit<(), Infallible>> {
+            std::future::ready(Exit::Success(()))
+        }
+    }
+
+    let stops = Arc::new(AtomicUsize::new(0));
+    let driver = AppDriver::<TrackedApp>::new(Arc::clone(&stops));
+
+    crate::Story::new().when(Note).replied(()).check_on(&driver);
+    assert_eq!(stops.load(Ordering::Relaxed), 1, "passing story calls stop");
+
+    let err = crate::Story::new()
+        .clock("2026-01-01T00:00:00Z")
+        .outcome_on(&driver)
+        .expect_err("TrackedApp does not control its clock");
+    assert_ne!(err.reason(), "");
+    assert_eq!(stops.load(Ordering::Relaxed), 2, "failing story still calls stop");
+
+    crate::Verify::driver(&driver).check_trace([crate::act(Note)]);
+    assert_eq!(stops.load(Ordering::Relaxed), 3, "verify trace calls stop");
+}

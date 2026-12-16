@@ -40,7 +40,7 @@ pub(crate) fn decide_across(
     let reads = by_name(decision_def, command, |at| reads[at].clone());
     let context = js::object(&[
         ("now", js::int(cx.now().millis()).map_err(js::fault)?),
-        ("commandId", cx.command_id().as_str().into()),
+        ("commandId", cx.command_id().into()),
         ("services", services(def, |name| cx.named(name))),
         ("span", telemetry::context_js(cx.span())),
     ]);

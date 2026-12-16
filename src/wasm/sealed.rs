@@ -73,10 +73,7 @@ fn box_of(sealed: &Sealed<String>, json: &str) -> String {
 
 /// A sealed value as upstream keeps it: `{subject, box}`.
 pub(crate) fn write(sealed: &Sealed<String>, json: &str) -> JsValue {
-    js::object(&[
-        ("subject", sealed.subject().as_str().into()),
-        ("box", box_of(sealed, json).into()),
-    ])
+    js::object(&[("subject", sealed.subject().into()), ("box", box_of(sealed, json).into())])
 }
 
 pub(crate) enum Unopened {

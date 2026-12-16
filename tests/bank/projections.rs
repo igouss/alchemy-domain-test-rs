@@ -10,7 +10,7 @@ use alchemy_domain_test::stream::StreamWrites;
 use alchemy_domain_test::verify::RuleId;
 use alchemy_domain_test::view::{Emitted, To};
 use alchemy_domain_test::{
-    Aggregate, Defect, Fold, InMemory, Model, Story, Str, Verify, act, rule, story,
+    Aggregate, Defect, Fold, InMemory, Model, Story, Verify, act, rule, story,
 };
 use bank_domain::*;
 
@@ -70,7 +70,7 @@ fn history_reaches_projections() {
             [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }],
         )
         .resource::<LedgerStore>(|ledger| {
-            ledger.for_account(&Str::new("sam-1"))
+            ledger.for_account(&String::from("sam-1"))
                 == vec![LedgerRow {
                     id: "Account/sam-1:2",
                     account: "sam-1",

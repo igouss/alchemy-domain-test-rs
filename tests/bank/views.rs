@@ -9,7 +9,7 @@ use alchemy_domain_test::model::{BlockKind, BlockRef, Consumer, DefinitionProble
 use alchemy_domain_test::verify::{RuleId, Standing};
 use alchemy_domain_test::view::{Emitted, To};
 use alchemy_domain_test::{
-    Aggregate, Effects, Fold, Folds, InMemory, Int, Message, Model, Policy, Reacts, Story, Trigger,
+    Aggregate, Effects, Fold, Folds, InMemory, Message, Model, Policy, Reacts, Story, Trigger,
     Verify, View, act, rule, story,
 };
 use bank_domain::*;
@@ -241,8 +241,8 @@ fn views_must_fold_views_of_the_model_and_no_cycle() {
 /// it asked to transfer out.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 struct Activity {
-    deposited: Int,
-    sent: Int,
+    deposited: i64,
+    sent: i64,
 }
 
 /// A view over two sources, both listed on its type.

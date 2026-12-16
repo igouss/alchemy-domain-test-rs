@@ -56,7 +56,7 @@ fn a_model_rule_whose_text_changed_fails_against_its_lock() {
     assert_eq!(
         relocked.relocked(),
         [
-            "Counting.NoNegativeCount changed from the rule locked in changed.lock: only an invariant or a transition of an aggregate is compared with the one it was"
+            "Counting.NoNegativeCount changed from the rule locked in changed.lock: only its text is locked"
         ]
     );
     counting(changed, &file, LockMode::Check).unwrap_or_else(|not| panic!("{not}"));

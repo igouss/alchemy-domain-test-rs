@@ -4,10 +4,7 @@ use crate::runtime::{
 };
 use std::collections::VecDeque;
 
-use super::{
-    Config, FailedAt, Halt, MAX_ORDERS, START, Step, StepFailed, StoryFailure, report, run_steps,
-    story_reports,
-};
+use super::{Config, Halt, MAX_ORDERS, START, Step, StepFailed, StoryFailure, report, run_steps};
 
 pub(super) struct Choice {
     pub(super) ready: Vec<Ready>,
@@ -110,15 +107,10 @@ pub(super) async fn explore(config: &Config, steps: &[Step]) -> Result<(), Halt>
             return Ok(());
         };
         if order >= MAX_ORDERS {
-            let failed = StepFailed {
-                at: FailedAt::End,
-                message: format!(
-                    "the story has more than {MAX_ORDERS} orders of concurrent work that commit to the same streams; split it into smaller stories"
-                ),
-                ..StepFailed::default()
-            };
-            let reports = story_reports(&failed, steps, &*config.dialect);
-            return Err(Halt::Failed(StoryFailure::of_steps(failed, reports)));
+            let failed = StepFailed::at_end(format!(
+                "the story has more than {MAX_ORDERS} orders of concurrent work that commit to the same streams; split it into smaller stories"
+            ));
+            return Err(Halt::Failed(StoryFailure::of_steps(failed, steps, &*config.dialect)));
         }
         order += 1;
         path.truncate(last + 1);
@@ -145,7 +137,7 @@ pub(super) fn hand_over(rt: &Runtime, step: usize) -> Result<(), StepFailed> {
 }
 
 fn failed_at(step: usize, failure: &RuntimeFailure) -> StepFailed {
-    StepFailed { at: FailedAt::Step(step), message: failure.to_string(), ..Default::default() }
+    StepFailed::at_step(step, failure.to_string())
 }
 
 pub(super) async fn run_once(

@@ -1,0 +1,14 @@
+[package]
+name = "alchemy-domain-wasm-driver"
+description = "Wasmtime transport for alchemy-domain-test's WireApp: drive any language-agnostic .wasm module as a black-box Driver."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+alchemy-domain-test = { path = "..", features = ["wire"] }
+wasmtime = "29"
+
+[lints]
+workspace = true

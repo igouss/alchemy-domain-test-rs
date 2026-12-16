@@ -1,7 +1,7 @@
 use crate::story::{ScriptStep, story_lines};
 use std::fmt;
 
-use super::super::{Found, RuleId, Unproved};
+use super::super::{Found, RuleId};
 
 /// What kind of rule it is.
 /// See [the module's example](crate::verify#examples).
@@ -73,10 +73,6 @@ impl fmt::Display for RuleKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Standing {
-    /// A prover (`Verify::prove`, feature `prove`) proved it for every command, from every
-    /// state the invariants allow, and no sequence run breaks it. Every build has it, so a match
-    /// on a standing is the same with the feature or without.
-    Proved,
     /// No sequence run breaks it.
     Checked,
     /// A sequence breaks it.
@@ -92,7 +88,6 @@ pub enum Standing {
 impl Standing {
     pub(in crate::verify) fn shown(self) -> (&'static str, &'static str) {
         match self {
-            Standing::Proved => ("✓", "proved"),
             Standing::Checked => ("✓", "checked"),
             Standing::Reached => ("✓", "reached"),
             Standing::Broken => ("✗", "broken"),
@@ -110,7 +105,6 @@ pub struct Rule {
     pub(in crate::verify) standing: Standing,
     pub(in crate::verify) seen: usize,
     pub(in crate::verify) breach: Option<Breach>,
-    pub(in crate::verify) unproved: Option<Unproved>,
 }
 
 impl Rule {
@@ -143,13 +137,6 @@ impl Rule {
     #[must_use]
     pub fn breach(&self) -> Option<&Breach> {
         self.breach.as_ref()
-    }
-
-    /// For an aggregate's rule, or a model's, that is not proved: why. A proof starts from any
-    /// state the rules allow, so it can fail on states no sequence reaches.
-    #[must_use]
-    pub fn unproved(&self) -> Option<&Unproved> {
-        self.unproved.as_ref()
     }
 
     pub(in crate::verify) fn title(&self) -> String {

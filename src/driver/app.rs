@@ -80,6 +80,13 @@ pub trait App: Sized + 'static {
     fn advance(&mut self, _: Duration) -> impl Future<Output = Result<(), Defect>> {
         ready(Err(Defect::new(NO_ADVANCE)))
     }
+
+    /// Clean up the app after a story or verification trace finishes (for
+    /// example, closing a database pool or dropping a temporary schema).
+    /// Defaults to a no-op.
+    fn stop(self) -> impl Future<Output = ()> {
+        ready(())
+    }
 }
 
 /// The app takes the command `C`.
@@ -340,5 +347,9 @@ impl<A: App> Drives for AppDriver<A> {
 
     fn advance<'a>(&'a self, app: &'a mut A, by: Duration) -> DriverFuture<'a, Result<(), Defect>> {
         Box::pin(App::advance(app, by))
+    }
+
+    fn stop(&self, app: A) -> DriverFuture<'_, ()> {
+        Box::pin(App::stop(app))
     }
 }

@@ -18,7 +18,7 @@ use crate::transfer::{
     TransferParties, TransferState, TransferStatus,
 };
 use alchemy_domain_test::model::ModelBuilder;
-use alchemy_domain_test::{DefinitionError, Int, Model, rule};
+use alchemy_domain_test::{DefinitionError, Model, rule};
 
 /// The bank. Each run writes its ledger to a `LedgerStore` of its own,
 /// which its queries read and a story's `resource` step checks.
@@ -81,7 +81,7 @@ fn kept_by(blocks: ModelBuilder) -> ModelBuilder {
         .invariant(
             "TransfersLoseNoMoney",
             rule!(|bank| {
-                let (mut taken, mut given) = (Int::default(), Int::default());
+                let (mut taken, mut given) = (0i64, 0i64);
                 for (_, event) in bank.events(Account) {
                     match event {
                         AccountEvent::TransferDebited { amount, .. } => taken += *amount,

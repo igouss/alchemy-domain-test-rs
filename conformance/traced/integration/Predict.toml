@@ -16,7 +16,6 @@ not_ported = "`Aggregate.predict` and `View.evolve`"
 
 [[case]]
 name = "Domain Aggregate.predict decide sees the id and time the caller gives"
-tests = ["tests/upstream/time.rs::a_decision_reads_the_clock_as_the_time_it_is_made_at"]
 not_ported = "`Aggregate.predict` and `View.evolve`"
 
 [[case]]

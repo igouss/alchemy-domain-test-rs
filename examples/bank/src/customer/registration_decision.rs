@@ -17,7 +17,7 @@ impl Decision for Registration {
     type Reads = (Slot<Customer>, Slot<UsernameClaim>);
 
     fn reads(command: &RegisterCustomer) -> (String, String) {
-        (command.customer_id.to_string(), command.username.to_string())
+        (command.customer_id.clone(), command.username.clone())
     }
 
     fn decide(

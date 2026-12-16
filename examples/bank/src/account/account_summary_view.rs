@@ -1,17 +1,17 @@
 use super::{Account, AccountEvent, NotOwner, must_own};
 use crate::CurrentActor;
 use alchemy_domain_test::read::{ReadRequest, Validates};
-use alchemy_domain_test::{Fold, Folds, Int, Message, Str, View};
+use alchemy_domain_test::{Fold, Folds, Message, View};
 
 /// An account's owner, balance and status, and how many times its balance moved.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub struct Summary {
     /// The customer who owns the account now; `None` before it opens.
-    pub customer_id: Option<Str>,
+    pub customer_id: Option<String>,
     /// The holder's name given at opening; `None` before it opens.
-    pub owner: Option<Str>,
+    pub owner: Option<String>,
     /// The balance after its latest movement, in cents.
-    pub balance: Int,
+    pub balance: i64,
     /// How many events moved its balance.
     pub movements: u32,
     /// Whether it was frozen: money no longer leaves it.

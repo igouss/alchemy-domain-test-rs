@@ -9,11 +9,13 @@
 //! breaks it, as the steps of a story, which paste into a
 //! [`#[story]`](macro@crate::story) and run (see [`ScriptStep`](crate::story::ScriptStep)).
 //!
-//! An aggregate's invariants and transitions are `Proved` when a prover
-//! given with `Verify::prove` (feature `prove`) proves them for every command, from every
-//! state the invariants allow, and every command leaves a state its type
-//! allows; the others are `Checked` in the sequences run. Without a prover
-//! nothing is proved.
+//! For property-based shrinking over generated command traces and inductive
+//! single-step checks across all commands in `Aggregate::Commands`, enable the
+//! optional `proptest` or `bolero` features (see `proptest` and `bolero`).
+//! Pure single-step helpers ([`check_invariants`], [`check_aggregate_step`],
+//! [`check_aggregate_step_catching`]) are always available with zero extra
+//! dependencies and can be driven from unit tests, `proptest`, `bolero`, or
+//! formal verification with Kani (`#[cfg(kani)]`).
 //!
 //! The model's code panicking in a sequence (an overflow, say) breaks "the
 //! model's code never dies", with that sequence as the story. The search
@@ -73,20 +75,26 @@
 //! }
 //! ```
 
+#[cfg(feature = "bolero")]
+#[cfg_attr(docsrs, doc(cfg(feature = "bolero")))]
+#[path = "bolero_support.rs"]
+pub mod bolero;
 pub(crate) mod builder;
 mod contexts;
 mod driver;
+#[cfg(kani)]
+#[path = "kani_support.rs"]
+pub mod kani;
 mod lock;
-#[cfg(feature = "prove")]
-pub(crate) mod proving;
-#[cfg(not(feature = "prove"))]
-#[path = "without_prover.rs"]
-mod proving;
+#[cfg(feature = "proptest")]
+#[cfg_attr(docsrs, doc(cfg(feature = "proptest")))]
+pub mod proptest;
 mod report;
 mod rule_id;
 mod rules;
 mod run;
 pub(crate) mod search;
+mod step;
 #[cfg(test)]
 mod tests;
 mod trace;
@@ -94,11 +102,14 @@ mod trace;
 pub use builder::{Action, Injected, OfModel};
 pub use driver::OfDriver;
 pub use lock::LockMode;
-#[cfg(feature = "prove")]
-pub use proving::Deaths;
 pub use report::{
     Answered, Breach, NotVerified, RepeatedCall, Report, Rule, RuleKind, Sequence, Standing,
-    Unproved,
 };
 pub use rule_id::RuleId;
 pub use search::Found;
+pub use step::{
+    StepViolation, check_aggregate_step, check_aggregate_step_catching, check_compaction_step,
+    check_compaction_step_catching, check_decision_invariants, check_decision_step,
+    check_decision_step_catching, check_invariants, check_rewrite_step,
+    check_rewrite_step_catching,
+};

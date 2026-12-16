@@ -4,10 +4,10 @@
 use crate::opened::opened_by;
 use alchemy_domain_test::projection::{Projection, Projects, Rewrites, Rewritten};
 use alchemy_domain_test::stream::StreamWrites;
-use alchemy_domain_test::{Aggregate, Defect, Fold, InMemory, Int, Model, Story, story};
+use alchemy_domain_test::{Aggregate, Defect, Fold, InMemory, Model, Story, story};
 use bank_domain::*;
 
-fn balance_of(event: &AccountEvent) -> Option<Int> {
+fn balance_of(event: &AccountEvent) -> Option<i64> {
     match event {
         AccountEvent::MoneyDeposited { balance_after, .. } => Some(*balance_after),
         _ => None,

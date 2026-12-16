@@ -9,6 +9,6 @@ pub(crate) fn opened_by(owner: &str) -> AccountEvent {
     AccountEvent::AccountOpened {
         customer_id: owner.into(),
         owner: owner.into(),
-        tax_id: Redacted::new(format!("tax-{owner}").into()),
+        tax_id: Redacted::new(format!("tax-{owner}")),
     }
 }

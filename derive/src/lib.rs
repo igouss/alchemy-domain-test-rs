@@ -10,10 +10,6 @@
 //!   story writes it as: a derived `Debug`'s, with an enum's value named by
 //!   its path and each field written as code, or with
 //!   `#[message(transparent)]` on a struct with one field, that field's.
-//! - `#[derive(Symbolic)]`: a fresh value of a struct is each field fresh, of
-//!   an enum each variant explored with fresh fields; and `allowed`, whether
-//!   a value is one `fresh` makes: each field in its range, at its default,
-//!   and allowed by its own type.
 //! - `#[derive(Block)]`: a block's name, the type's unless
 //!   `#[block(name = "..")]` gives another, for a block whose trait is
 //!   implemented by hand (an aggregate, a rewrite, a compaction).
@@ -29,25 +25,14 @@
 //!
 //! What a derive cannot derive is a compile error at the token that says
 //! why; `#[story]` leaves an item it cannot read as written, for the
-//! compiler to say why. A field takes
-//! `#[symbolic(range = 0..=255)]` (an `Int` kept in a range: a narrow
-//! integer) or `#[symbolic(default)]` (always `Default::default()`, for a
-//! field a proof does not vary, and which a state a command leaves keeps
-//! at its default, so its type is `PartialEq`).
+//! compiler to say why.
 
 mod declare;
 mod item;
 mod message;
 mod story;
-mod symbolic;
 
 use proc_macro::TokenStream;
-
-/// Implements `Symbolic`: see the crate's documentation.
-#[proc_macro_derive(Symbolic, attributes(symbolic))]
-pub fn derive_symbolic(input: TokenStream) -> TokenStream {
-    symbolic::symbolic(input.into()).into()
-}
 
 /// Implements `Message`: see the crate's documentation.
 #[proc_macro_derive(Message, attributes(message))]

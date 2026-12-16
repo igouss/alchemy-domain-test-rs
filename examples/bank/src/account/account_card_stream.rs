@@ -1,8 +1,8 @@
 use super::{NotOwner, must_own};
 use crate::CurrentActor;
+use alchemy_domain_test::Message;
 use alchemy_domain_test::read::{ReadRequest, Validates};
 use alchemy_domain_test::stream::{Entry, Stream};
-use alchemy_domain_test::{Int, Message, Str};
 
 /// What an account's card shows, as of one change.
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -10,11 +10,11 @@ pub enum CardEvent {
     /// The card as the account's summary reads after one change.
     CardChanged {
         /// The customer who owns the account: the one customer who may read the card.
-        customer_id: Str,
+        customer_id: String,
         /// The holder's name: a summary with none writes no card.
-        owner: Str,
+        owner: String,
         /// What the account holds, in cents.
-        balance: Int,
+        balance: i64,
         /// Whether the account is frozen.
         frozen: bool,
     },

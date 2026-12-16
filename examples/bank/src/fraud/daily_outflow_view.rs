@@ -1,25 +1,25 @@
 use crate::account::{Account, AccountEvent};
-use alchemy_domain_test::{Fold, Folds, Int, Message, Str, View};
+use alchemy_domain_test::{Fold, Folds, Message, View};
 
 /// A day's money out of an account above which its activity is reviewed.
-pub const REVIEW_THRESHOLD: Int = Int::new(50_000);
+pub const REVIEW_THRESHOLD: i64 = 50_000;
 
 /// Money out of an account on one day.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub struct Outflow {
     /// The day, as `2026-01-01`.
-    pub day: Str,
+    pub day: String,
     /// What left the account that day by withdrawals and transfer debits, in cents.
-    pub total: Int,
+    pub total: i64,
 }
 
 /// An account's money out on a day crossed [`REVIEW_THRESHOLD`].
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct DailyOutflowExceeded {
     /// The day it crossed, as `2026-01-01`.
-    pub day: Str,
+    pub day: String,
     /// What had left the account that day once it crossed, in cents.
-    pub total: Int,
+    pub total: i64,
 }
 
 /// Money out of each account per day. It emits when the day's total
@@ -36,8 +36,8 @@ impl Folds<Account> for DailyOutflow {
             return outflow;
         };
         let at = fold.envelope.at().to_iso();
-        let day = Str::from(&at[..10]);
-        let before = if outflow.day == day { outflow.total } else { Int::default() };
+        let day = String::from(&at[..10]);
+        let before = if outflow.day == day { outflow.total } else { 0i64 };
         Outflow { day, total: before + *amount }
     }
 

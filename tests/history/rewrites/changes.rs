@@ -18,7 +18,7 @@ fn forget_owner_and_deposits(event: &AccountEvent) -> Option<AccountEvent> {
     match event {
         AccountEvent::AccountOpened { customer_id, tax_id, .. } => {
             let (customer_id, tax_id) = (customer_id.clone(), tax_id.clone());
-            Some(AccountEvent::AccountOpened { customer_id, owner: "".into(), tax_id })
+            Some(AccountEvent::AccountOpened { customer_id, owner: String::new(), tax_id })
         }
         AccountEvent::MoneyDeposited { .. } => None,
         other => Some(other.clone()),

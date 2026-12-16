@@ -95,8 +95,15 @@ mod app;
 pub(crate) mod in_memory;
 #[cfg(test)]
 mod tests;
+#[cfg(feature = "wire")]
+mod wire;
 
 pub use app::{App, AppDriver, Asks, Sends};
+#[cfg(feature = "wire")]
+pub use wire::{
+    ContextEncodeError, FromJson, NoRejection, WireContext, WireDriver, WireRejection,
+    WireTransport,
+};
 
 use std::future::Future;
 use std::pin::Pin;
@@ -195,6 +202,11 @@ pub(crate) mod sealed {
             session: &'a mut Self::Session,
             by: Duration,
         ) -> DriverFuture<'a, Result<(), Defect>>;
+
+        /// Tear down a session after a story or verification trace finishes.
+        fn stop(&self, _session: Self::Session) -> DriverFuture<'_, ()> {
+            Box::pin(std::future::ready(()))
+        }
 
         /// Run a story in a fresh session: each step through the operations
         /// above, as a client of the system takes them. A step that looks

@@ -7,7 +7,7 @@ use alchemy_domain_test::host::{Host, HostError};
 use alchemy_domain_test::message::Matches;
 use alchemy_domain_test::query::{AnswersPages, Ask, Page, PageOptions, PageRequest, Query};
 use alchemy_domain_test::story::{After, Violation, WhiteBox};
-use alchemy_domain_test::{Aggregate, Exit, InMemory, Model, Story, Str, story};
+use alchemy_domain_test::{Aggregate, Exit, InMemory, Model, Story, story};
 use bank_domain::*;
 use std::convert::Infallible;
 use std::rc::Rc;
@@ -160,7 +160,7 @@ impl<const DEFAULT: u32, const MAX: u32> AnswersPages<LargeMovementsOf>
 /// Each account's owner, one per page: a paged query that holds nothing,
 /// and answers itself.
 #[derive(Query)]
-#[query(input = ForAccount, rows = Str)]
+#[query(input = ForAccount, rows = String)]
 struct Owners;
 
 impl AnswersPages<Owners> for Owners {
@@ -169,7 +169,7 @@ impl AnswersPages<Owners> for Owners {
         input: &ForAccount,
         _: &PageRequest,
         ask: &Ask<'_>,
-    ) -> Exit<Page<Str>, Infallible> {
+    ) -> Exit<Page<String>, Infallible> {
         let account = ask.world().state(&Account::at(&input.account));
         let owner = account.as_open().map(|open| open.owner.clone());
         Exit::Success(Page { entries: owner.into_iter().collect(), cursor: None })
@@ -186,7 +186,7 @@ fn a_paged_query_that_holds_nothing_answers_itself() {
         .unwrap();
     Story::new()
         .given(&Account::at("sam-1"), [opened_by("sam")])
-        .query_rows(Owners, sam(), PageOptions::new(), [Str::from("sam")])
+        .query_rows(Owners, sam(), PageOptions::new(), [String::from("sam")])
         .check_on(&InMemory::new(model));
 }
 

@@ -3,15 +3,15 @@ use crate::Cents;
 use crate::CurrentActor;
 use crate::account::{CreditTransfer, DebitRejection, DebitTransfer, RefundTransfer};
 use alchemy_domain_test::saga::{Executes, Saga, Signal};
-use alchemy_domain_test::{Effects, Message, Str};
+use alchemy_domain_test::{Effects, Message};
 
 /// What an `ExecuteTransfer` run starts with: the transfer as `TransferRequested` recorded it.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct TransferInput {
     /// The source account, by id.
-    pub from: Str,
+    pub from: String,
     /// The destination account, by id.
-    pub to: Str,
+    pub to: String,
     /// How much to move, in cents.
     pub amount: Cents,
     /// Who requested the transfer: a customer may only debit an account they own.
@@ -32,12 +32,12 @@ pub enum TransferRefused {
 impl TransferRefused {
     /// Why the transfer failed, in the words the Transfer records.
     #[must_use]
-    pub fn reason(&self) -> Str {
+    pub fn reason(&self) -> String {
         match self {
             TransferRefused::Debit(DebitRejection::NotOpen) => "source account not open".into(),
             TransferRefused::Debit(DebitRejection::NotOwner) => "not your account".into(),
             TransferRefused::Debit(DebitRejection::Frozen { reason }) => {
-                format!("source frozen: {reason}").into()
+                format!("source frozen: {reason}")
             }
             TransferRefused::Debit(DebitRejection::InsufficientFunds { .. }) => {
                 "insufficient funds".into()
@@ -80,7 +80,7 @@ impl Executes<ExecuteTransfer> for ExecuteTransfer {
         if input.needs_approval && cx.wait(Approval).await == ApprovalOutcome::Expired {
             return Ok(());
         }
-        let transfer_id = Str::from(key.as_str());
+        let transfer_id = String::from(key.as_str());
         let moved = move_money(&cx, &transfer_id, input).await;
         let Ok(_) = match &moved {
             Ok(()) => cx.send(CompleteTransfer { transfer_id }).await,
@@ -93,11 +93,11 @@ impl Executes<ExecuteTransfer> for ExecuteTransfer {
 /// Debit first: when the credit fails, the debit is refunded, so money is never made.
 async fn move_money(
     cx: &Effects,
-    transfer_id: &Str,
+    transfer_id: &str,
     input: TransferInput,
 ) -> Result<(), TransferRefused> {
     let TransferInput { from, to, amount, requested_by, .. } = input;
-    let transfer_id = transfer_id.clone();
+    let transfer_id = transfer_id.to_owned();
     cx.send(DebitTransfer {
         account_id: from.clone(),
         transfer_id: transfer_id.clone(),

@@ -2,7 +2,6 @@ use crate::Timestamp;
 use crate::context::{Context, ContextKey};
 use crate::model::Services;
 use crate::telemetry::{self, ActiveSpan, AttributeValue, SpanContext};
-use crate::{Int, Str};
 use std::fmt;
 
 /// What a `decide` sees besides the state and the command (upstream's
@@ -12,9 +11,9 @@ use std::fmt;
 /// See [the context module's example](crate::context#examples).
 pub struct Cx<'a, X: Context = ()> {
     now: Timestamp,
-    command_id: Str,
-    version: Option<Int>,
-    pub(super) services: &'a Services,
+    command_id: String,
+    version: Option<u64>,
+    pub(crate) services: &'a Services,
     context: X::Ref<'a>,
     span: Option<&'a ActiveSpan>,
 }
@@ -36,7 +35,7 @@ impl<'a> Cx<'a> {
     /// [`declaring`](Self::declaring) them; an aggregate's `decide` sees its
     /// instance's version too: give it with [`at_version`](Self::at_version).
     #[must_use]
-    pub fn new(now: Timestamp, command_id: impl Into<Str>, services: &'a Services) -> Cx<'a> {
+    pub fn new(now: Timestamp, command_id: impl Into<String>, services: &'a Services) -> Cx<'a> {
         Cx { now, command_id: command_id.into(), version: None, services, context: (), span: None }
     }
 
@@ -55,8 +54,8 @@ impl<'a, X: Context> Cx<'a, X> {
     /// The same context, for the command at an aggregate's instance whose
     /// version before it is `version`.
     #[must_use]
-    pub fn at_version(self, version: impl Into<Int>) -> Cx<'a, X> {
-        Cx { version: Some(version.into()), ..self }
+    pub fn at_version(self, version: u64) -> Cx<'a, X> {
+        Cx { version: Some(version), ..self }
     }
 
     /// The same context, for a command that declares the request contexts
@@ -92,18 +91,18 @@ impl<'a, X: Context> Cx<'a, X> {
 
     /// The id the command was sent under; its events' envelopes carry it
     /// too. A command sent again under it is answered its first receipt,
-    /// and is not decided again. In a proof, any id.
+    /// and is not decided again.
     #[must_use]
-    pub fn command_id(&self) -> &Str {
+    pub fn command_id(&self) -> &str {
         &self.command_id
     }
 
     /// For an aggregate's `decide`: its instance's version before the
-    /// command, how many events it holds (`0` for a new instance). In a
-    /// proof, any version. A decision's `decide` has none (`None`): it
-    /// reads each instance's version from its slot.
+    /// command, how many events it holds (`0` for a new instance). A
+    /// decision's `decide` has none (`None`): it reads each instance's version
+    /// from its slot.
     #[must_use]
-    pub fn version(&self) -> Option<Int> {
+    pub fn version(&self) -> Option<u64> {
         self.version
     }
 

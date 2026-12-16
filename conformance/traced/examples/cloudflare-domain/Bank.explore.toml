@@ -4,7 +4,7 @@ file = "examples/cloudflare-domain/packages/domain/test/Bank.explore.test.ts"
 
 [[case]]
 name = "no three commands break an account"
-tests = ["tests/verify/account.rs::the_account_is_proved_in_the_search", "tests/bank/main.rs::the_bank_keeps_its_rules"]
+tests = ["tests/bank/main.rs::the_bank_keeps_its_rules"]
 not_ported = "Coverage in `Verify`'s report"
 
 [[case]]

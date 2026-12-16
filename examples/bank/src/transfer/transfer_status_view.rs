@@ -5,16 +5,16 @@ use crate::account::{Account, AccountEvent, NotOwner};
 use alchemy_domain_test::aggregate::Ref;
 use alchemy_domain_test::read::{ReadRequest, Validates};
 use alchemy_domain_test::view::To;
-use alchemy_domain_test::{Fold, Folds, Message, Str, Timestamp, View};
+use alchemy_domain_test::{Fold, Folds, Message, Timestamp, View};
 
 /// Where one transfer is, assembled from the Transfer and both accounts.
 /// Each event sets its own fact, so the order they arrive in does not matter.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub struct Progress {
     /// The source account, by id; `None` until the request is folded.
-    pub from: Option<Str>,
+    pub from: Option<String>,
     /// The destination account, by id; `None` until the request is folded.
-    pub to: Option<Str>,
+    pub to: Option<String>,
     /// How much the transfer moves, in cents; `None` until the request is folded.
     pub amount: Option<Cents>,
     /// Who requested the transfer: the one customer, besides agents, who may read its progress.
@@ -26,7 +26,7 @@ pub struct Progress {
     /// When it completed: the time `TransferCompleted` was recorded.
     pub completed_at: Option<Timestamp>,
     /// Why it failed, if it did.
-    pub failed_reason: Option<Str>,
+    pub failed_reason: Option<String>,
 }
 
 /// Which movements of a transfer's money the accounts have recorded.

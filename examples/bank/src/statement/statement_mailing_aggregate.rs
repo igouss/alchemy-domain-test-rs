@@ -1,5 +1,5 @@
 use super::{CancelStatement, RequestStatement, SendStatement};
-use alchemy_domain_test::{Aggregate, Block, Envelope, Message, Symbolic};
+use alchemy_domain_test::{Aggregate, Block, Envelope, Message};
 
 /// What happened to an account's statement.
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -16,7 +16,7 @@ pub enum StatementEvent {
 }
 
 /// Where an account's statement is.
-#[derive(Clone, Debug, Default, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, Default, PartialEq, Message)]
 pub enum StatementState {
     /// None is asked for: never, or the last request was cancelled.
     #[default]

@@ -1,38 +1,17 @@
-//! Each rule's standing in a model's report: what the provers proved, what the search checked or
-//! broke, and what is required to be proved; and how the model is not verified.
+//! Each rule's standing in a model's report: what the search checked or broke,
+//! and how the model is not verified.
 
-use crate::runtime::Moment;
-use crate::story::{START, ScriptStep};
+use crate::story::ScriptStep;
 
-use super::proving::{self, Proofs};
 use super::report::broken;
 use super::run::{Looked, ModelRuns};
 use super::search::{Found, Tally};
 use super::trace::{Stopped, steps};
-use super::{Breach, Report, Rule, RuleId, RuleKind, Standing, Unproved};
+use super::{Breach, Report, Rule, RuleId, RuleKind, Standing};
 use crate::Verify;
 
 impl Verify {
-    /// Run every prover. Each command a counterexample sends joins the
-    /// commands a sequence is made of: from a state a sequence reaches, the
-    /// rule it breaks is broken there, with a story.
-    pub(super) fn proofs(&mut self, undone: &mut Vec<String>) -> Proofs {
-        let (proofs, counterexamples, unproved) = proving::prove(&self.of.provers);
-        undone.extend(unproved);
-        for mut action in counterexamples {
-            // The search's clock starts at START and only moves forward:
-            // a time before it is one it never sends at.
-            if action.at.is_some_and(|at| Moment::of(at) < START) {
-                action.at = None;
-            }
-            if !self.actions.is_empty() && !self.actions.contains(&action) {
-                self.actions.push(action);
-            }
-        }
-        proofs
-    }
-
-    pub(super) fn rules(&self, tally: &Tally<ModelRuns<'_>>, proofs: &Proofs) -> Vec<Rule> {
+    pub(super) fn rules(&self, tally: &Tally<ModelRuns<'_>>) -> Vec<Rule> {
         let model = &self.of.config.model.0;
         let mut rules: Vec<Rule> = Vec::new();
         let looked = |at: Looked| tally.looked.get(&at).copied().unwrap_or(0);
@@ -48,46 +27,34 @@ impl Verify {
                     .out_of_order(broken.out_of_order)
             })
         };
-        let rule = |id: &RuleId, kind, seen, unproved| {
+        let rule = |id: &RuleId, kind, seen| {
             let breach = breach(id);
             let standing = match (&breach, seen) {
                 (Some(_), _) => Standing::Broken,
                 (None, 0) => Standing::Unseen,
                 (None, _) => Standing::Checked,
             };
-            Rule { id: Some(id.clone()), kind, standing, seen, breach, unproved }
+            Rule { id: Some(id.clone()), kind, standing, seen, breach }
         };
         for aggregate in &model.aggregates {
             let kinds = (aggregate.invariants.iter())
-                .map(|rule| (&rule.name, &rule.id, RuleKind::Invariant))
-                .chain(
-                    (aggregate.transitions.iter())
-                        .map(|rule| (rule.id.rule(), &rule.id, RuleKind::Transition)),
-                );
-            for (name, id, kind) in kinds {
+                .map(|rule| (&rule.id, RuleKind::Invariant))
+                .chain((aggregate.transitions.iter()).map(|rule| (&rule.id, RuleKind::Transition)));
+            for (id, kind) in kinds {
                 let seen = looked(Looked::Held(id.clone()));
-                let mut held = rule(id, kind, seen, None);
-                match proving::proved(proofs, model, aggregate, name) {
-                    _ if held.standing == Standing::Broken => {}
-                    Ok(()) => held.standing = Standing::Proved,
-                    Err(unproved) => held.unproved = Some(unproved),
-                }
-                rules.push(held);
+                rules.push(rule(id, kind, seen));
             }
         }
         for decision in &model.decisions {
             for transition in &decision.transitions {
                 let seen = looked(Looked::Held(transition.id.clone()));
-                let kind = RuleKind::DecisionTransition;
-                rules.push(rule(&transition.id, kind, seen, Some(Unproved::Decision)));
+                rules.push(rule(&transition.id, RuleKind::DecisionTransition, seen));
             }
         }
         for kind in [RuleKind::ModelInvariant, RuleKind::Relation, RuleKind::Eventually] {
             for held in model.rules(kind) {
                 let seen = looked(Looked::Held(held.id.clone()));
-                // A relation is about a few instances, so upstream proves it.
-                let unproved = (kind == RuleKind::Relation).then_some(Unproved::Relation);
-                rules.push(rule(&held.id, kind, seen, unproved));
+                rules.push(rule(&held.id, kind, seen));
             }
         }
         for sometimes in model.rules(RuleKind::Sometimes) {
@@ -98,7 +65,6 @@ impl Verify {
                 standing: if seen > 0 { Standing::Reached } else { Standing::Unreached },
                 seen,
                 breach: None,
-                unproved: None,
             });
         }
         rules
@@ -121,25 +87,16 @@ pub(super) fn stopped(
         standing: Standing::Broken,
         seen: sequences,
         breach: Some(Breach::model(detail, commands, found, steps).out_of_order(out_of_order)),
-        unproved: None,
     }
 }
 
-pub(super) fn required(rules: &[Rule], ids: &[RuleId]) -> Vec<String> {
-    ids.iter()
-        .filter_map(|name| match rules.iter().find(|rule| rule.id.as_ref() == Some(name)) {
-            None => Some(format!(
-                "{name} is required to be proved, and the model has no rule of that name"
-            )),
-            Some(rule) => match rule.standing {
-                Standing::Proved | Standing::Broken => None,
-                Standing::Checked => {
-                    Some(format!("{name} is required to be proved, and is only checked"))
-                }
-                _ => Some(format!("{name} is required to be proved, and is not looked at")),
-            },
-        })
-        .collect()
+pub(super) fn trace_failures(report: &Report, undone: Vec<String>) -> Vec<String> {
+    let mut message: Vec<String> = report.rules.iter().flat_map(broken).collect();
+    if let Some(stopped) = &report.stopped {
+        message.extend(broken(stopped));
+    }
+    message.extend(undone);
+    message
 }
 
 pub(super) fn failures(report: &Report, undone: Vec<String>) -> Vec<String> {

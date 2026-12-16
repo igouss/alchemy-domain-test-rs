@@ -1,18 +1,10 @@
-use crate::symbolic::assume;
-use crate::symbolic::backend::{self, Known};
-use crate::{Int, Symbolic};
 use std::cmp::Ordering;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::ops::{Add, Sub};
-use std::panic::Location;
 use std::time::Duration;
 
-/// A moment, in milliseconds since the Unix epoch: an [`Int`], so it is
-/// known in a story, a test or production, and a symbol in a proof, where a
-/// `decide` that compares `cx.now()` with a deadline is proved for every
-/// time. It compares like its milliseconds, and in a proof a comparison
-/// branches as an `Int`'s does.
+/// A moment, in milliseconds since the Unix epoch.
 ///
 /// # Examples
 ///
@@ -26,7 +18,7 @@ use std::time::Duration;
 /// assert!(noon < later);
 /// ```
 #[derive(Clone, Copy)]
-pub struct Timestamp(Int);
+pub struct Timestamp(i64);
 
 const DAY: i64 = 86_400_000;
 /// The first moment [`Timestamp::parse`] reads and [`Timestamp::to_iso`]
@@ -65,35 +57,22 @@ fn digits(s: &[u8], from: usize, len: usize) -> Option<i64> {
 }
 
 impl Timestamp {
+    /// The first moment [`Timestamp::parse`] reads: `0000-01-01T00:00:00.000Z`.
+    pub const MIN: Timestamp = Timestamp(FIRST);
+
+    /// The last moment [`Timestamp::parse`] reads: `9999-12-31T23:59:59.999Z`.
+    pub const MAX: Timestamp = Timestamp(LAST);
+
     /// The moment `millis` milliseconds after the Unix epoch.
     #[must_use]
     pub const fn from_millis(millis: i64) -> Timestamp {
-        Timestamp(Int::new(millis))
-    }
-
-    /// The moment `millis` milliseconds after the Unix epoch, known or a
-    /// symbol a proof reasons about.
-    #[must_use]
-    pub fn from_int(millis: Int) -> Timestamp {
         Timestamp(millis)
     }
 
-    /// Milliseconds since the Unix epoch. In a proof, reading a symbolic
-    /// time out is not followed: it is reported as not supported, as
-    /// [`Int::get`] is.
-    ///
-    /// # Panics
-    /// On a symbolic time.
+    /// Milliseconds since the Unix epoch.
     #[must_use]
-    #[track_caller]
-    pub fn millis(self) -> i64 {
-        match self.0.known() {
-            Known::Concrete(millis) => millis,
-            Known::Symbolic(_) => backend::unsupported(
-                "a symbolic Timestamp read as milliseconds",
-                Some(Location::caller()),
-            ),
-        }
+    pub const fn millis(self) -> i64 {
+        self.0
     }
 
     /// Parse an RFC 3339 time (`2026-01-02T09:00:00Z`, with optional seconds,
@@ -164,22 +143,17 @@ impl Timestamp {
         }
     }
 
-    /// Midnight UTC of its day: the first moment of the day it falls on. In
-    /// a proof, of a symbolic time, a symbol too.
+    /// Midnight UTC of its day: the first moment of the day it falls on.
     #[must_use]
-    pub fn start_of_day(self) -> Timestamp {
+    pub const fn start_of_day(self) -> Timestamp {
         let into_day = self.0 % DAY;
         Timestamp(if into_day < 0 { self.0 - into_day - DAY } else { self.0 - into_day })
     }
 
     /// The time in ISO 8601, UTC, to the millisecond.
-    ///
-    /// # Panics
-    /// On a symbolic time, as [`millis`](Self::millis) does.
     #[must_use]
-    #[track_caller]
     pub fn to_iso(self) -> String {
-        iso(self.millis())
+        iso(self.0)
     }
 }
 
@@ -203,36 +177,20 @@ fn iso(millis: i64) -> String {
 /// [`parse`](Timestamp::parse) reads is `Timestamp::from_millis(..)`.
 impl fmt::Debug for Timestamp {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let millis = self.formatted();
-        if (FIRST..=LAST).contains(&millis) {
-            write!(f, "{:?}", iso(millis))
+        if (FIRST..=LAST).contains(&self.0) {
+            write!(f, "{:?}", iso(self.0))
         } else {
-            write!(f, "Timestamp::from_millis({millis})")
+            write!(f, "Timestamp::from_millis({})", self.0)
         }
     }
 }
 
 impl fmt::Display for Timestamp {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&iso(self.formatted()))
+        f.write_str(&iso(self.0))
     }
 }
 
-impl Timestamp {
-    /// The milliseconds, for `{:?}` or `{}`. Formatting reaches a value
-    /// through `core::fmt`, which passes on no caller: what is not followed
-    /// has no line of the domain's code to name.
-    fn formatted(self) -> i64 {
-        match self.0.known() {
-            Known::Concrete(millis) => millis,
-            Known::Symbolic(_) => {
-                backend::unsupported("a symbolic Timestamp formatted ({:?} or {})", None)
-            }
-        }
-    }
-}
-
-/// While a proof runs every `Timestamp` hashes alike, as an `Int` does.
 impl Hash for Timestamp {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.0.hash(state);
@@ -240,7 +198,6 @@ impl Hash for Timestamp {
 }
 
 impl PartialEq for Timestamp {
-    #[track_caller]
     fn eq(&self, other: &Timestamp) -> bool {
         self.0 == other.0
     }
@@ -248,38 +205,30 @@ impl PartialEq for Timestamp {
 impl Eq for Timestamp {}
 
 impl PartialOrd for Timestamp {
-    #[track_caller]
     fn partial_cmp(&self, other: &Timestamp) -> Option<Ordering> {
         Some(self.cmp(other))
     }
-    #[track_caller]
     fn lt(&self, other: &Timestamp) -> bool {
         self.0 < other.0
     }
-    #[track_caller]
     fn le(&self, other: &Timestamp) -> bool {
         self.0 <= other.0
     }
-    #[track_caller]
     fn gt(&self, other: &Timestamp) -> bool {
         self.0 > other.0
     }
-    #[track_caller]
     fn ge(&self, other: &Timestamp) -> bool {
         self.0 >= other.0
     }
 }
 
 impl Ord for Timestamp {
-    #[track_caller]
     fn cmp(&self, other: &Timestamp) -> Ordering {
         self.0.cmp(&other.0)
     }
 }
 
-/// The time `by` later. It panics where the milliseconds overflow an `i64`,
-/// as an [`Int`] does, in release too: in a proof, the side of a symbolic
-/// time on which it overflows dies.
+/// The time `by` later. Panics if the milliseconds overflow an `i64`.
 impl Add<Duration> for Timestamp {
     type Output = Timestamp;
     #[track_caller]
@@ -287,13 +236,12 @@ impl Add<Duration> for Timestamp {
         let Ok(by) = i64::try_from(by.as_millis()) else {
             panic!("a Timestamp plus {by:?} overflows")
         };
-        Timestamp(self.0 + by)
+        let Some(sum) = self.0.checked_add(by) else { panic!("a Timestamp plus {by:?} overflows") };
+        Timestamp(sum)
     }
 }
 
-/// The time `by` earlier. It panics where the milliseconds overflow an
-/// `i64`, as an [`Int`] does, in release too: in a proof, the side of a
-/// symbolic time on which it overflows dies.
+/// The time `by` earlier. Panics if the milliseconds overflow an `i64`.
 impl Sub<Duration> for Timestamp {
     type Output = Timestamp;
     #[track_caller]
@@ -301,22 +249,10 @@ impl Sub<Duration> for Timestamp {
         let Ok(by) = i64::try_from(by.as_millis()) else {
             panic!("a Timestamp minus {by:?} overflows")
         };
-        Timestamp(self.0 - by)
-    }
-}
-
-/// Any time [`parse`](Timestamp::parse) reads, from year 0000 to 9999: a
-/// time a counterexample prints is one a story can be given back.
-impl Symbolic for Timestamp {
-    fn fresh(name: &str) -> Self {
-        let at = Timestamp(Int::fresh(name));
-        assume(at.allowed());
-        at
-    }
-    /// A state a command leaves with a time past year 9999 (or before year
-    /// 0000) is one no proof starts from.
-    fn allowed(&self) -> bool {
-        Timestamp::from_millis(FIRST) <= *self && *self <= Timestamp::from_millis(LAST)
+        let Some(diff) = self.0.checked_sub(by) else {
+            panic!("a Timestamp minus {by:?} overflows")
+        };
+        Timestamp(diff)
     }
 }
 
@@ -348,17 +284,18 @@ impl crate::Message for Timestamp {
     }
 }
 
+#[cfg(feature = "serde")]
+mod serde;
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::story::Literal;
 
     #[test]
-    fn a_time_is_allowed_from_year_0000_to_9999() {
-        assert!(Timestamp::from_millis(FIRST).allowed());
-        assert!(Timestamp::from_millis(LAST).allowed());
-        assert!(!Timestamp::from_millis(FIRST - 1).allowed());
-        assert!(!Timestamp::from_millis(LAST + 1).allowed());
+    fn min_and_max_match_parse_bounds() {
+        assert_eq!(Timestamp::MIN, Timestamp::from_millis(FIRST));
+        assert_eq!(Timestamp::MAX, Timestamp::from_millis(LAST));
     }
 
     #[test]
@@ -424,13 +361,13 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "Int subtraction overflowed")]
+    #[should_panic(expected = "a Timestamp minus 1 overflows")]
     fn a_time_before_the_first_millisecond_panics_in_release_too() {
         let _ = Timestamp::from_millis(i64::MIN) - Duration::from_millis(1);
     }
 
     #[test]
-    #[should_panic(expected = "Int addition overflowed")]
+    #[should_panic(expected = "a Timestamp plus 1 overflows")]
     fn a_time_past_the_last_millisecond_panics_in_release_too() {
         let _ = Timestamp::from_millis(i64::MAX) + Duration::from_millis(1);
     }

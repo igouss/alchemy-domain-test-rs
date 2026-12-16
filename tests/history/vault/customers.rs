@@ -4,19 +4,19 @@
 use alchemy_domain_test::query::{Answers, Ask, Query};
 use alchemy_domain_test::vault::Sealed;
 use alchemy_domain_test::{
-    Aggregate, Block, Command, Cx, Envelope, Exit, Fold, Folds, Handles, Message, Model, Str, View,
+    Aggregate, Block, Command, Cx, Envelope, Exit, Fold, Folds, Handles, Message, Model, View,
 };
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub(super) struct CustomerState {
-    pub name: Option<Sealed<Str>>,
+    pub name: Option<Sealed<String>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub(super) enum CustomerEvent {
-    Registered { name: Sealed<Str> },
-    Renamed { name: Sealed<Str> },
+    Registered { name: Sealed<String> },
+    Renamed { name: Sealed<String> },
 }
 
 #[derive(Debug, Block)]
@@ -37,13 +37,13 @@ impl Aggregate for Customer {
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 pub(super) struct Register {
-    pub id: Str,
-    pub name: Sealed<Str>,
+    pub id: String,
+    pub name: Sealed<String>,
 }
 
 impl Handles<Register> for Customer {
     fn target(command: &Register) -> String {
-        command.id.to_string()
+        command.id.clone()
     }
     fn decide(
         _: &CustomerState,
@@ -56,13 +56,13 @@ impl Handles<Register> for Customer {
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 pub(super) struct Rename {
-    pub id: Str,
-    pub name: Sealed<Str>,
+    pub id: String,
+    pub name: Sealed<String>,
 }
 
 impl Handles<Rename> for Customer {
     fn target(command: &Rename) -> String {
-        command.id.to_string()
+        command.id.clone()
     }
     fn decide(
         _: &CustomerState,
@@ -75,7 +75,7 @@ impl Handles<Rename> for Customer {
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub(super) struct CardState {
-    pub name: Option<Sealed<Str>>,
+    pub name: Option<Sealed<String>>,
     pub renames: u32,
 }
 
@@ -98,14 +98,14 @@ impl Folds<Customer> for Card {
 /// Whose name to read.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub(super) struct Whose {
-    pub id: Str,
+    pub id: String,
 }
 
 /// A customer's name: `None` when they have none, and once their key is
 /// shredded.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub(super) struct Named {
-    pub name: Option<Str>,
+    pub name: Option<String>,
 }
 
 /// A customer's name, opened where it is served.

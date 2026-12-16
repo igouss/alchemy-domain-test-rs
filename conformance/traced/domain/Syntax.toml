@@ -8,12 +8,11 @@ not_ported = "Upstream's reader of TypeScript source"
 
 [[case]]
 name = "an Option field is read, and a command that breaks a rule through one is found"
-tests = ["tests/rules/clock.rs::a_decide_that_compares_the_clock_with_a_deadline_is_proved_for_every_time", "tests/rules/clock.rs::an_evolve_that_stores_the_commit_time_is_proved"]
 not_ported = "Upstream's reader of TypeScript source"
 
 [[case]]
 name = "a loop over a list is read, and proved only as far as the lists that were tried"
-tests = ["tests/rules/verdicts.rs::a_rule_over_a_vec_is_bounded", "src/verify/tests/prover.rs::a_rule_the_prover_does_not_decide_is_checked_and_says_why"]
+not_ported = "the prover's interpreter of `decide`, `evolve` and rules"
 
 [[case]]
 name = "a bigint is counted exactly, past what a number holds"
@@ -21,7 +20,6 @@ not_ported = "Upstream's reader of TypeScript source"
 
 [[case]]
 name = "a schema check the prover reads is proved kept, or shown broken"
-tests = ["tests/upstream/guards.rs::a_command_that_takes_the_state_out_of_its_range_is_not_proved"]
 not_ported = "Upstream's reader of TypeScript source"
 
 [[case]]
@@ -30,7 +28,6 @@ not_ported = "Upstream's reader of TypeScript source"
 
 [[case]]
 name = "a state without an optional field is one of the states a proof starts from"
-tests = ["tests/rules/clock.rs::a_counterexample_whose_values_hold_a_time_pastes_into_a_story"]
 not_ported = "Upstream's reader of TypeScript source"
 
 [[case]]
@@ -43,5 +40,4 @@ not_ported = "Upstream's reader of TypeScript source"
 
 [[case]]
 name = "handlers and rules written with effect/Match are read as branches on what they match"
-tests = ["tests/rules/verdicts.rs::a_match_on_an_enum_state_is_proved"]
 not_ported = "Upstream's reader of TypeScript source"

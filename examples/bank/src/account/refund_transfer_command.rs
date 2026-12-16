@@ -1,23 +1,23 @@
 use super::{Account, AccountEvent, AccountState};
 use crate::Cents;
-use alchemy_domain_test::{Command, Cx, Handles, Message, Str, Symbolic};
+use alchemy_domain_test::{Command, Cx, Handles, Message};
 use std::convert::Infallible;
 
 /// Pay a debited transfer back. It reports a fact that already happened, so
 /// it never rejects: an account no longer open records the refund stranded.
-#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct RefundTransfer {
     /// The transfer's source account, which the transfer debited.
-    pub account_id: Str,
+    pub account_id: String,
     /// The transfer whose debit to pay back.
-    pub transfer_id: Str,
+    pub transfer_id: String,
     /// How much to pay back, in cents: what was debited.
     pub amount: Cents,
 }
 
 impl Handles<RefundTransfer> for Account {
     fn target(command: &RefundTransfer) -> String {
-        command.account_id.to_string()
+        command.account_id.clone()
     }
     fn decide(
         state: &AccountState,

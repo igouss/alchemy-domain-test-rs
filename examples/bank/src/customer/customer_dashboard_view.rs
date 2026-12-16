@@ -4,22 +4,22 @@ use crate::{CurrentActor, Forbidden};
 use alchemy_domain_test::aggregate::Ref;
 use alchemy_domain_test::read::{ReadRequest, Validates};
 use alchemy_domain_test::view::{Emitted, To};
-use alchemy_domain_test::{Fold, Folds, Int, Message, Str, View};
+use alchemy_domain_test::{Fold, Folds, Message, View};
 use std::collections::BTreeMap;
 
 /// A customer's name, and the balance of each account they own, by its id.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub struct Dashboard {
     /// The customer's name; `None` until they register.
-    pub name: Option<Str>,
+    pub name: Option<String>,
     /// The balance of each open account the customer owns, in cents, by account id.
-    pub balances: BTreeMap<String, Int>,
+    pub balances: BTreeMap<String, i64>,
 }
 
 impl Dashboard {
     /// What the customer's accounts hold together.
     #[must_use]
-    pub fn total_balance(&self) -> Int {
+    pub fn total_balance(&self) -> i64 {
         self.balances.values().copied().sum()
     }
 }

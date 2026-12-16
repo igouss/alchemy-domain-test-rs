@@ -1,13 +1,13 @@
 use super::{Account, AccountEvent, AccountState, Refusal};
 use crate::CurrentActor;
-use alchemy_domain_test::{Command, Cx, Handles, Int, Message, Str, Symbolic};
+use alchemy_domain_test::{Command, Cx, Handles, Message};
 
 /// Close an empty account.
-#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(context = CurrentActor, rejection = CloseRejection)]
 pub struct CloseAccount {
     /// The account to close.
-    pub account_id: Str,
+    pub account_id: String,
 }
 
 /// Why an account was not closed.
@@ -20,7 +20,7 @@ pub enum CloseRejection {
     /// Only an empty account can be closed.
     BalanceNotZero {
         /// What the account still holds, in cents.
-        balance: Int,
+        balance: i64,
     },
 }
 
@@ -35,7 +35,7 @@ impl From<Refusal> for CloseRejection {
 
 impl Handles<CloseAccount> for Account {
     fn target(command: &CloseAccount) -> String {
-        command.account_id.to_string()
+        command.account_id.clone()
     }
     fn decide(
         state: &AccountState,

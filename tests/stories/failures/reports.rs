@@ -1,7 +1,7 @@
 //! How a report writes what failed: never a redacted value.
 
 use super::{failure, in_memory};
-use alchemy_domain_test::{Aggregate, Redacted, Story, Str, story};
+use alchemy_domain_test::{Aggregate, Redacted, Story, story};
 use bank_domain::*;
 
 /// Upstream: Story.test.ts.
@@ -13,7 +13,7 @@ fn a_report_never_prints_a_redacted_value() {
     let opened = |tax_id| AccountEvent::AccountOpened {
         customer_id: "sam".into(),
         owner: "sam".into(),
-        tax_id: Redacted::new(Str::from(tax_id)),
+        tax_id: Redacted::new(String::from(tax_id)),
     };
     Story::new()
         .provide(CurrentActor::Customer("sam"))

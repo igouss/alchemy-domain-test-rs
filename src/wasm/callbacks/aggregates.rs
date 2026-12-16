@@ -53,10 +53,10 @@ pub(crate) fn decide(
     payload: &JsVal,
     cx: &Cx<'_>,
 ) -> Result<Exit<Vec<JsVal>, JsVal>, Fault> {
-    let version = (cx.version()).map_or(Ok(JsValue::UNDEFINED), |version| js::int(version.get()));
+    let version = (cx.version()).map_or(Ok(JsValue::UNDEFINED), js::int);
     let context = js::object(&[
         ("now", js::int(cx.now().millis()).map_err(js::fault)?),
-        ("commandId", cx.command_id().as_str().into()),
+        ("commandId", cx.command_id().into()),
         ("version", version.map_err(js::fault)?),
         ("services", services(def, |name| cx.named(name))),
         ("span", telemetry::context_js(cx.span())),
