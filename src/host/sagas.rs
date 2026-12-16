@@ -136,14 +136,14 @@ impl Host {
         let run = self.run_of(saga, key)?;
         let starting = Starting {
             saga: &run.saga,
-            key: run.key.clone(),
+            key: run.key.to_string(),
             input,
             // Its own flow, as a run a story starts.
             correlation: None,
             parent: self.parent_of(span),
         };
         start(&self.rt, starting);
-        Ok(SagaExecution { saga: run.saga, key: run.key })
+        Ok(SagaExecution { saga: run.saga, key: run.key.to_string() })
     }
 
     pub(super) fn signal_keyed(

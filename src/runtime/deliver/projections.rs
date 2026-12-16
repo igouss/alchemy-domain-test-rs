@@ -135,7 +135,7 @@ impl Inner {
                     self.replace_entries(&stream, key, &given.id, events, given.at.into());
                 }
             }
-            self.polling.access.write(Resource::Entries { stream, key: key.to_string() });
+            self.polling.access.write_with(|| Resource::Entries { stream, key: key.into() });
         }
         Ok(())
     }
@@ -149,12 +149,14 @@ impl Inner {
         event: Val,
         at: Timestamp,
     ) {
-        let slot = (stream.clone(), key.to_string());
-        let meta = self.entry_meta.entry(slot.clone()).or_default();
-        meta.top += 1;
-        meta.from.push(from.clone());
-        let seq = meta.top;
-        (self.entries.entry(slot).or_default()).push(EntryVal { event, seq, at });
+        let seq = self.entry_meta.with_default(stream, key, |meta| {
+            meta.top += 1;
+            meta.from.push(from.clone());
+            meta.top
+        });
+        self.entries.with_default(stream, key, |entries| {
+            entries.push(EntryVal { event, seq, at });
+        });
     }
 
     /// A key's entries once a replacement is taken: upstream's
@@ -169,27 +171,31 @@ impl Inner {
         events: Vec<Val>,
         at: Timestamp,
     ) {
-        let slot = (stream.clone(), key.to_string());
-        let entries = self.entries.entry(slot.clone()).or_default();
-        let keyed = self.entry_meta.entry(slot).or_default();
-        let mut events = events.into_iter();
-        let old: Vec<(EntryVal, Rc<DeliveryId>)> =
-            std::mem::take(entries).into_iter().zip(std::mem::take(&mut keyed.from)).collect();
-        for (entry, source) in old {
-            if source == *from {
-                let Some(event) = events.next() else {
-                    continue;
-                };
-                entries.push(EntryVal { event, ..entry });
-            } else {
-                entries.push(entry);
-            }
-            keyed.from.push(source);
-        }
-        for event in events {
-            keyed.top += 1;
-            entries.push(EntryVal { event, seq: keyed.top, at });
-            keyed.from.push(from.clone());
-        }
+        let Self { entries, entry_meta, .. } = self;
+        entries.with_default(stream, key, |entries| {
+            entry_meta.with_default(stream, key, |keyed| {
+                let mut events = events.into_iter();
+                let old: Vec<(EntryVal, Rc<DeliveryId>)> = std::mem::take(entries)
+                    .into_iter()
+                    .zip(std::mem::take(&mut keyed.from))
+                    .collect();
+                for (entry, source) in old {
+                    if source == *from {
+                        let Some(event) = events.next() else {
+                            continue;
+                        };
+                        entries.push(EntryVal { event, ..entry });
+                    } else {
+                        entries.push(entry);
+                    }
+                    keyed.from.push(source);
+                }
+                for event in events {
+                    keyed.top += 1;
+                    entries.push(EntryVal { event, seq: keyed.top, at });
+                    keyed.from.push(from.clone());
+                }
+            });
+        });
     }
 }

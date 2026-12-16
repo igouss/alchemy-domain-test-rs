@@ -74,7 +74,7 @@ impl Effects {
     pub(crate) async fn view_of(&self, view: &Name, key: &str) -> Option<Val> {
         self.held(self.model().view_of(&Key::named(view.clone()))).await;
         let inner = self.reading(Resource::Stream(StreamRef::view(view.clone(), key)));
-        inner.views.get(&(view.clone(), key.to_string())).cloned()
+        inner.views.get(view, key).cloned()
     }
 
     /// Start a run of a saga under a key, unless one runs there already: it is

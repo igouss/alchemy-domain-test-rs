@@ -144,7 +144,7 @@ impl Inner {
         let id = &meta.command_id;
         match at {
             At::Aggregate { aggregate, id: instance, .. } => {
-                let stream = StreamRef::aggregate(
+                let stream = StreamRef::aggregate_str(
                     model.aggregates[*aggregate].name.clone(),
                     instance.as_str(),
                 );
@@ -152,13 +152,13 @@ impl Inner {
                 let Some(found) = self.instance(*aggregate, instance) else {
                     return Ok(None);
                 };
-                let Some(stored) = found.receipts.get(id) else {
+                let Some(stored) = found.receipts.get(id.as_ref()) else {
                     return Ok(None);
                 };
                 if let (Some(first), Some(again)) = (&stored.fingerprint, &meta.fingerprint)
                     && first != again
                 {
-                    return Err(CommandIdReused { command_id: id.clone() });
+                    return Err(CommandIdReused { command_id: id.to_string() });
                 }
                 let from = stored.version - stored.count;
                 let events = (found.between(from, stored.version).iter())
@@ -176,13 +176,13 @@ impl Inner {
 
     /// How a decision answered when the command was sent before under `id`.
     fn decided_before(&mut self, decision: usize, id: &str) -> Option<Decided> {
-        let key = (decision, id.to_string());
-        let read: Vec<StreamRef> =
-            (self.decided.get(&key)?.commits.iter()).map(|commit| commit.stream.clone()).collect();
+        let read: Vec<StreamRef> = (self.decided[decision].get(id)?.commits.iter())
+            .map(|commit| commit.stream.clone())
+            .collect();
         for stream in read {
             self.polling.access.read(super::Resource::Stream(stream));
         }
-        let stored = self.decided.get(&key)?;
+        let stored = self.decided[decision].get(id)?;
         let events = (stored.at.iter())
             .filter_map(|&(place, seq)| Some(self.streams[place].recorded(seq)?.event.clone()))
             .collect();

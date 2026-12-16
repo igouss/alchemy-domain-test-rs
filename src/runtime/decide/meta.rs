@@ -1,10 +1,11 @@
 use crate::dynamic::Val;
 use crate::telemetry::SpanContext;
+use std::rc::Rc;
 
 /// How a command is sent (upstream's `CommandMeta`).
 pub(crate) struct SendMeta {
-    pub command_id: String,
-    pub correlation_id: String,
+    pub command_id: Rc<str>,
+    pub correlation_id: Rc<str>,
     pub parent: Parent,
     /// What tells the command apart from another sent under its id
     /// ([`Val::fingerprint`]), when its caller named the id: an accepted
@@ -21,9 +22,25 @@ impl SendMeta {
         correlation_id: Option<&str>,
         trace: Option<SpanContext>,
     ) -> SendMeta {
+        let command_id: Rc<str> = command_id.into();
+        let correlation_id = correlation_id.map_or_else(|| command_id.clone(), Rc::from);
         SendMeta {
-            command_id: command_id.to_string(),
-            correlation_id: correlation_id.unwrap_or(command_id).to_string(),
+            command_id,
+            correlation_id,
+            parent: trace.map_or(Parent::None, Parent::Continue),
+            fingerprint: None,
+        }
+    }
+
+    pub(crate) fn with_rc(
+        command_id: Rc<str>,
+        correlation_id: Option<Rc<str>>,
+        trace: Option<SpanContext>,
+    ) -> SendMeta {
+        let correlation_id = correlation_id.unwrap_or_else(|| command_id.clone());
+        SendMeta {
+            command_id,
+            correlation_id,
             parent: trace.map_or(Parent::None, Parent::Continue),
             fingerprint: None,
         }

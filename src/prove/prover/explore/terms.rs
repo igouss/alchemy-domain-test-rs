@@ -3,6 +3,7 @@
 
 use crate::symbolic::backend::{Handle, Known};
 use std::panic::Location;
+use std::rc::Rc;
 use z3::ast::BV;
 
 use super::{Mode, Run, WIDTH, unsupported, with_run};
@@ -73,12 +74,12 @@ impl Run {
 }
 
 impl Run {
-    fn name(&mut self, name: &str, sort: Sort) -> String {
-        let mut unique = name.to_string();
+    fn name(&mut self, name: &str, sort: Sort) -> Rc<str> {
+        let mut unique: Rc<str> = name.into();
         let mut n = 1;
         while !self.used.insert(unique.clone()) {
             n += 1;
-            unique = format!("{name}#{n}");
+            unique = format!("{name}#{n}").into();
         }
         self.names.push((unique.clone(), sort));
         unique
@@ -88,7 +89,7 @@ impl Run {
 pub(super) fn fresh_bv(name: &str) -> Known<i64> {
     with_run(|run| {
         let name = run.name(name, Sort::Bv);
-        let bv = BV::new_const(name, WIDTH);
+        let bv = BV::new_const(&*name, WIDTH);
         match &run.mode {
             Mode::Symbolic { .. } => {
                 run.ints.push(bv.clone());
@@ -107,7 +108,7 @@ pub(super) fn fresh_bv(name: &str) -> Known<i64> {
 pub(super) fn fresh_str(name: &str) -> Known<String> {
     with_run(|run| {
         let name = run.name(name, Sort::Str);
-        let s = z3::ast::String::new_const(name);
+        let s = z3::ast::String::new_const(&*name);
         match &run.mode {
             Mode::Symbolic { .. } => Known::Symbolic(run.push_str(s)),
             Mode::Model { model, .. } => match model.eval(&s, true).and_then(|v| v.as_string()) {

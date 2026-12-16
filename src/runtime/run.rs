@@ -5,7 +5,9 @@ use std::cell::{Ref, RefCell, RefMut};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
-use super::{Handlers, Inner, LocalFut, Moment, Polling, RunTelemetry, Shared, Unbuilt, Wiring};
+use super::{
+    Handlers, Inner, KeyedMap, LocalFut, Moment, Polling, RunTelemetry, Shared, Unbuilt, Wiring,
+};
 
 /// What a run is given: none of it changes while it runs.
 pub(crate) struct Setup {
@@ -69,23 +71,24 @@ pub(crate) fn new_runtime(
     let telemetry = RunTelemetry::new(wiring.instruments.clone());
     let handlers = Handlers::build(&model)?;
     let index = model.aggregates.iter().map(|_| HashMap::new()).collect();
+    let decided = model.decisions.iter().map(|_| HashMap::new()).collect();
     let positions = model.projections.iter().map(|_| HashMap::new()).collect();
     let state = RefCell::new(Inner {
         now,
         streams: Vec::new(),
         index,
         commits: Vec::new(),
-        decided: HashMap::new(),
+        decided,
         rewrites: HashMap::new(),
         journal: Vec::new(),
         inputs: Vec::new(),
-        views: BTreeMap::new(),
-        folds: BTreeMap::new(),
+        views: KeyedMap::new(),
+        folds: KeyedMap::new(),
         folded: HashMap::new(),
-        emitted: BTreeMap::new(),
+        emitted: KeyedMap::new(),
         vault: Vault::default(),
-        entries: BTreeMap::new(),
-        entry_meta: BTreeMap::new(),
+        entries: KeyedMap::new(),
+        entry_meta: KeyedMap::new(),
         positions,
         held: Vec::new(),
         tasks: BTreeMap::new(),

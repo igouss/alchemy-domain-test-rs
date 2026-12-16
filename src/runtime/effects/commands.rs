@@ -13,7 +13,7 @@ impl Effects {
     /// decides ends the task with a defect.
     pub(crate) async fn send_keyed(&self, key: &Key, command: Val) -> Decided {
         self.step(|| key.to_string()).await;
-        let meta = self.meta(&self.next_id());
+        let meta = self.meta(self.next_id());
         match send(&self.rt, key, command, meta, &self.services) {
             Ok(Ok(decided)) => self.decided(decided),
             Ok(Err(reused)) => die(&self.rt, reused.to_string()).await,
@@ -67,7 +67,7 @@ impl Effects {
             key,
             command,
             due,
-            correlation_id: self.correlation(&command_id).to_string(),
+            correlation_id: self.correlation(&command_id),
             command_id,
             parent: self.parent().cloned(),
             services: &self.services,

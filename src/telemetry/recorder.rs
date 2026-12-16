@@ -161,13 +161,14 @@ pub struct NotOne {
 
 impl fmt::Display for NotOne {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "expected one span named {}, found {}; recorded: [{}]",
-            self.name,
-            self.found,
-            self.recorded.join(", ")
-        )
+        write!(f, "expected one span named {}, found {}; recorded: [", self.name, self.found)?;
+        for (i, name) in self.recorded.iter().enumerate() {
+            if i > 0 {
+                f.write_str(", ")?;
+            }
+            f.write_str(name)?;
+        }
+        f.write_str("]")
     }
 }
 

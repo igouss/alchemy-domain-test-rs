@@ -82,7 +82,7 @@ impl Host {
             key,
             command,
             due,
-            correlation_id: command_id.clone(),
+            correlation_id: command_id.as_str().into(),
             command_id,
             parent: self.parent_of(caller.parent.as_ref()),
             services: &self.services_of(caller),

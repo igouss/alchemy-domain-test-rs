@@ -35,39 +35,43 @@ impl Inner {
             source: delivery.source.clone(),
             event: delivery.event.clone(),
             state: delivery.state.clone(),
-            envelope: (&delivery.envelope()).into(),
+            envelope: delivery.envelope_buf(),
         };
         let Some(targets) = self.answered((source.keys)(&trigger)) else {
             return;
         };
         // The source's id, unless the policy keys its triggers otherwise.
         let source_id = delivery.source.key();
+        let records = setup.telemetry.records();
         let mut spans: Vec<(String, Option<Rc<TaskSpan>>)> = Vec::new();
         for To { key, route } in targets {
-            let span = if let Some((_, span)) = spans.iter().find(|(spanned, _)| *spanned == key) {
+            let span = if !records {
+                None
+            } else if let Some((_, span)) = spans.iter().find(|(spanned, _)| *spanned == key) {
                 span.clone()
             } else {
                 let span = reaction_span(&setup.telemetry, &policy.name, &key, delivery);
                 spans.push((key.clone(), span.clone()));
                 span
             };
-            let base = format!(
+            let base: Rc<str> = format!(
                 "policy {}{} ← {} ({}#{})",
                 policy.name,
                 keyed(&key, route.as_deref(), source_id),
                 delivery.event.tag(),
                 delivery.stream,
                 delivery.seq
-            );
+            )
+            .into();
             let reacting = Reacting {
                 handler: setup.handlers.policies[p].clone(),
                 source: s,
                 policy: policy.name.clone(),
                 delivery: delivery.id.clone(),
                 trigger: TriggerVal { key, route, ..trigger.clone() },
-                base: base.into(),
+                base,
                 span,
-                correlation: delivery.cause.correlation_id.as_str().into(),
+                correlation: delivery.cause.correlation_id.clone(),
                 again: false,
             };
             reacting.spawn(self);
@@ -94,15 +98,16 @@ struct Reacting {
 
 impl Reacting {
     fn spawn(self, inner: &mut Inner) {
-        let label = if self.again {
-            format!("{}, handling its event again", self.base)
+        let label: Rc<str> = if self.again {
+            format!("{}, handling its event again", self.base).into()
         } else {
-            self.base.to_string()
+            self.base.clone()
         };
-        let serial = Serial { policy: self.policy.clone(), key: self.trigger.key.clone() };
+        let key: Rc<str> = self.trigger.key.as_str().into();
+        let serial = Serial { policy: self.policy.clone(), key: key.clone() };
         let task = TaskKey::Policy {
             policy: self.policy.clone(),
-            key: self.trigger.key.clone(),
+            key,
             route: self.trigger.route.clone(),
             delivery: self.delivery.clone(),
             again: self.again,
@@ -118,7 +123,7 @@ impl Reacting {
             cause: None,
             correlation: Some(self.correlation.clone()),
         };
-        let mut cx = Effects::new(rt.clone(), Services::default(), &self.base, None, within);
+        let mut cx = Effects::new(rt.clone(), Services::default(), self.base.clone(), None, within);
         if !rt.setup.wiring.redeliver {
             return (self.handler)(self.source, cx, self.trigger.clone());
         }

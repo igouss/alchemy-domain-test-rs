@@ -1,6 +1,6 @@
 use crate::Envelope;
 use crate::View;
-use crate::block::{Name, Origin, StreamRef};
+use crate::block::{Origin, StreamRef};
 use crate::dynamic::{AggregateSpec, StepVal, TransitionSpec, Unstorable, Val};
 use crate::model::{ModelDef, NotInModel, World};
 use crate::stream::{Entry, Stream, entries_of};
@@ -132,7 +132,7 @@ impl Inner {
             return *at;
         }
         let spec = &model.aggregates[aggregate];
-        let source = StreamRef::aggregate(spec.name.clone(), id);
+        let source = StreamRef::aggregate_str(spec.name.clone(), id);
         self.streams.push(Instance {
             aggregate,
             stream: source.to_string().into(),
@@ -209,7 +209,7 @@ impl Inner {
 
     pub(crate) fn spawn(
         &mut self,
-        base: String,
+        base: Rc<str>,
         serial: Option<Serial>,
         key: TaskKey,
         span: Option<Rc<TaskSpan>>,
@@ -342,7 +342,7 @@ impl Inner {
         due.sort_by_key(|s| (s.at, s.order));
         for s in due {
             let key = TaskKey::Scheduled { stream: s.armed.stream, command_id: s.command_id };
-            let label = format!("scheduled {} as {}", s.name, s.armed.id);
+            let label: Rc<str> = format!("scheduled {} as {}", s.name, s.armed.id).into();
             self.spawn(label, None, key, None, s.start);
         }
         let mut awake: Vec<(Moment, u64)> = (self.tasks.iter())
@@ -381,13 +381,11 @@ impl Inner {
     }
 
     pub(crate) fn view_state<V: View>(&self, key: &str) -> Option<&V::State> {
-        (self.views.get(&(Name::of_static(V::NAME), key.to_string())))
-            .and_then(|state| state.downcast_ref::<V::State>())
+        self.views.get(V::NAME, key).and_then(|state| state.downcast_ref::<V::State>())
     }
 
     pub(crate) fn entries_at<St: Stream>(&self, key: &str) -> Vec<Entry<St>> {
-        (self.entries.get(&(Name::of_static(St::NAME), key.to_string())))
-            .map_or_else(Vec::new, |log| entries_of::<St>(log))
+        self.entries.get(St::NAME, key).map_or_else(Vec::new, |log| entries_of::<St>(log))
     }
 
     /// The model as it stands, each read of a block it does not hold kept in `misread`.

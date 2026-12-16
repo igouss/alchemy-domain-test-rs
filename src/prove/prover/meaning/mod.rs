@@ -32,22 +32,29 @@ use crate::verify::proving::{Comparison, Meaning};
 use crate::{Aggregate, Invariant};
 use std::collections::BTreeMap;
 use std::fmt::{self, Write as _};
+use std::rc::Rc;
 use step::Fresh;
 use z3::ast::Bool;
 use z3::{SatResult, Solver};
 
 #[derive(Default)]
 struct Shape {
-    names: BTreeMap<String, Sort>,
+    names: BTreeMap<Rc<str>, Sort>,
     holds: Vec<Bool>,
 }
 
 fn key(choices: &[usize]) -> String {
     if choices.is_empty() {
-        "-".to_string()
-    } else {
-        choices.iter().map(ToString::to_string).collect::<Vec<_>>().join(".")
+        return "-".to_string();
     }
+    let mut out = String::new();
+    for (i, choice) in choices.iter().enumerate() {
+        if i > 0 {
+            out.push('.');
+        }
+        let _ = write!(out, "{choice}");
+    }
+    out
 }
 
 /// What a lock reads an aggregate's rules with: the commands it lists, each
@@ -102,13 +109,17 @@ fn meaning<A: Aggregate>(read: &Read<'_, A>, limits: Limits) -> Meaning
 where
     A::State: Symbolic,
 {
-    let mut shapes: BTreeMap<String, Shape> = BTreeMap::new();
+    let mut shapes: BTreeMap<Vec<usize>, Shape> = BTreeMap::new();
     let mut unread: Option<String> = None;
     let summary = explore::explore(
         limits,
         || read.run(),
         |end, finished| {
-            let shape = shapes.entry(key(&finished.choices)).or_default();
+            let shape = if let Some(shape) = shapes.get_mut(&finished.choices) {
+                shape
+            } else {
+                shapes.entry(finished.choices.clone()).or_default()
+            };
             for (name, sort) in &finished.names {
                 shape.names.insert(name.clone(), *sort);
             }
@@ -132,18 +143,31 @@ where
     if let Some(reason) = unread {
         return Meaning::Unread(reason);
     }
+    let mut keyed: Vec<(String, &Shape)> =
+        shapes.iter().map(|(choices, shape)| (key(choices), shape)).collect();
+    keyed.sort_by(|(a, _), (b, _)| a.cmp(b));
     let mut written: Vec<(Vec<&str>, String)> = Vec::new();
-    for (key, shape) in &shapes {
+    for (key, shape) in &keyed {
         let body = shape.body();
         match written.iter_mut().find(|(_, written)| *written == body) {
             Some((keys, _)) => keys.push(key),
             None => written.push((vec![key], body)),
         }
     }
-    let text = (written.iter().map(|(keys, body)| format!("shape {}\n{body}", keys.join(" "))))
-        .collect::<Vec<_>>()
-        .concat();
-    Meaning::Read(text.trim_end().to_string())
+    let mut text = String::new();
+    for (keys, body) in &written {
+        text.push_str("shape");
+        for key in keys {
+            text.push(' ');
+            text.push_str(key);
+        }
+        text.push('\n');
+        text.push_str(body);
+    }
+    while text.ends_with(['\n', ' ']) {
+        text.pop();
+    }
+    Meaning::Read(text)
 }
 
 impl Shape {
@@ -152,12 +176,13 @@ impl Shape {
         for (name, sort) in &self.names {
             let _ = writeln!(text, "var {} {name}", sort.word());
         }
-        let holds = match self.holds.as_slice() {
-            [] => "false".to_string(),
-            [one] => one_line(&one.to_string()),
-            many => one_line(&Bool::or(many).to_string()),
-        };
-        let _ = writeln!(text, "holds {holds}");
+        text.push_str("holds ");
+        match self.holds.as_slice() {
+            [] => text.push_str("false"),
+            [one] => write_one_line(&mut text, &one.to_string()),
+            many => write_one_line(&mut text, &Bool::or(many).to_string()),
+        }
+        text.push('\n');
         text
     }
 }
@@ -165,8 +190,13 @@ impl Shape {
 /// A formula on one line: each line break z3 wrote, with the indent after
 /// it, as one space. SMT-LIB2 reads a line break outside a string literal as
 /// a space, and z3 writes one inside a literal as `\u{a}`.
-fn one_line(text: &str) -> String {
-    text.lines().map(str::trim_start).collect::<Vec<_>>().join(" ")
+fn write_one_line(out: &mut String, text: &str) {
+    for (i, line) in text.lines().enumerate() {
+        if i > 0 {
+            out.push(' ');
+        }
+        out.push_str(line.trim_start());
+    }
 }
 
 #[derive(Clone)]
@@ -315,11 +345,9 @@ fn weaker(
             ));
             return true;
         };
-        if let Some((name, _)) = old
-            .names
-            .iter()
-            .find(|(name, sort)| !finished.names.iter().any(|(n, s)| n == *name && s == *sort))
-        {
+        if let Some((name, _)) = old.names.iter().find(|(name, sort)| {
+            !finished.names.iter().any(|(n, s)| &**n == name.as_str() && s == *sort)
+        }) {
             unknown.get_or_insert(format!(
                 "the locked rule reads {name}, which the state does not have now"
             ));
@@ -372,7 +400,7 @@ fn weaker(
 
 #[cfg(test)]
 mod tests {
-    use super::one_line;
+    use super::write_one_line;
     use z3::ast::String as Text;
     use z3::{SatResult, Solver};
 
@@ -380,7 +408,8 @@ mod tests {
     fn a_line_break_in_a_string_literal_survives_one_line() {
         let text = Text::new_const("text");
         let literal: Text = "a\nb".parse().expect("a string literal");
-        let formula = one_line(&text.eq(&literal).to_string());
+        let mut formula = String::new();
+        write_one_line(&mut formula, &text.eq(&literal).to_string());
         assert!(!formula.contains('\n'), "{formula}");
         let solver = Solver::new();
         solver

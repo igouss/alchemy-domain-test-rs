@@ -188,8 +188,13 @@ impl fmt::Display for Report {
                 }
                 write!(f, "  {} sequences run", self.sequences)?;
                 if !faults.is_empty() {
-                    let phrases: Vec<&str> = faults.iter().map(|fault| fault.phrase()).collect();
-                    write!(f, ", with {}", phrases.join(", "))?;
+                    f.write_str(", with ")?;
+                    for (i, fault) in faults.iter().enumerate() {
+                        if i > 0 {
+                            f.write_str(", ")?;
+                        }
+                        f.write_str(fault.phrase())?;
+                    }
                 }
                 Ok(())
             }

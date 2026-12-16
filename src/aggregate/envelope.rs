@@ -1,4 +1,6 @@
 use crate::Timestamp;
+use std::rc::Rc;
+use std::sync::Arc;
 
 /// What a committed event carries besides itself: upstream's `Envelope`
 /// (Aggregate.ts). An aggregate's `evolve` is given one, as in [the crate's
@@ -48,15 +50,27 @@ impl<'a> Envelope<'a> {
 /// delivery, as a policy's trigger does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct EnvelopeBuf {
-    id: String,
-    stream: String,
+    id: Arc<str>,
+    stream: Rc<str>,
     seq: u64,
     at: Timestamp,
-    command_id: String,
-    correlation_id: String,
+    command_id: Rc<str>,
+    correlation_id: Rc<str>,
 }
 
 impl EnvelopeBuf {
+    #[must_use]
+    pub(crate) fn new(
+        id: Arc<str>,
+        stream: Rc<str>,
+        seq: u64,
+        at: Timestamp,
+        command_id: Rc<str>,
+        correlation_id: Rc<str>,
+    ) -> Self {
+        EnvelopeBuf { id, stream, seq, at, command_id, correlation_id }
+    }
+
     #[must_use]
     pub(crate) fn envelope(&self) -> Envelope<'_> {
         Envelope::new(
@@ -73,12 +87,12 @@ impl EnvelopeBuf {
 impl From<&Envelope<'_>> for EnvelopeBuf {
     fn from(envelope: &Envelope<'_>) -> EnvelopeBuf {
         EnvelopeBuf {
-            id: envelope.id.to_string(),
-            stream: envelope.stream.to_string(),
+            id: envelope.id.into(),
+            stream: envelope.stream.into(),
             seq: envelope.seq,
             at: envelope.at,
-            command_id: envelope.command_id.to_string(),
-            correlation_id: envelope.correlation_id.to_string(),
+            command_id: envelope.command_id.into(),
+            correlation_id: envelope.correlation_id.into(),
         }
     }
 }

@@ -1,6 +1,6 @@
 use crate::Envelope;
 use crate::aggregate::Commit;
-use crate::block::{Name, StreamRef};
+use crate::block::StreamRef;
 use crate::dynamic::{Fault, Val};
 use crate::stream::{EntryLog, EntryMeta};
 use crate::telemetry::SpanContext;
@@ -10,9 +10,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
 use super::{
-    Access, Armed, Batch, Call, Death, Delivery, EmittedLog, Failure, Logged, Moment, Note, Ran,
-    RanRewrite, RewriteRecord, RunKey, RunStatus, ScheduleKey, Scheduled, SignalKey, Task, Views,
-    Waiting,
+    Access, Armed, Batch, Call, Death, Delivery, EmittedLog, Failure, KeyedMap, Logged, Moment,
+    Note, Ran, RanRewrite, RewriteRecord, RunKey, RunStatus, ScheduleKey, Scheduled, SignalKey,
+    Task, Views, Waiting,
 };
 
 pub(crate) struct Instance {
@@ -31,7 +31,7 @@ pub(crate) struct Instance {
     /// Its version when it last compacted.
     pub compacted: u64,
     /// Each command it accepted, by the id it was sent under.
-    pub receipts: HashMap<String, StoredReceipt>,
+    pub receipts: HashMap<Rc<str>, StoredReceipt>,
 }
 
 /// A command an instance accepted, as it keeps it by the id it was sent
@@ -104,8 +104,8 @@ impl Recorded {
 /// to, and the span it was decided in, which what they cause continues or
 /// links to.
 pub(crate) struct Cause {
-    pub command_id: String,
-    pub correlation_id: String,
+    pub command_id: Rc<str>,
+    pub correlation_id: Rc<str>,
     /// The decide span, when a tracer recorded it: history and roll-ups have none.
     pub trace: Option<SpanContext>,
 }
@@ -113,11 +113,8 @@ pub(crate) struct Cause {
 impl Cause {
     /// What recorded history or a roll-up: its own flow, and no span.
     pub(crate) fn untraced(command_id: &str) -> Rc<Cause> {
-        Rc::new(Cause {
-            command_id: command_id.to_string(),
-            correlation_id: command_id.to_string(),
-            trace: None,
-        })
+        let id: Rc<str> = command_id.into();
+        Rc::new(Cause { command_id: id.clone(), correlation_id: id, trace: None })
     }
 }
 
@@ -156,7 +153,7 @@ pub(crate) struct Inner {
     pub commits: Vec<(usize, u64)>,
     /// Each command a decision accepted, by the decision's place in the
     /// model and the id the command was sent under.
-    pub decided: HashMap<(usize, String), StoredDecision>,
+    pub decided: Vec<HashMap<Rc<str>, StoredDecision>>,
     /// Each rewrite run, by its instance and its id.
     pub rewrites: HashMap<RanRewrite, RewriteRecord>,
     /// Every event committed to the views and projections, in order (a
@@ -169,12 +166,12 @@ pub(crate) struct Inner {
     pub views: Views,
     /// How many events each view key folded: the last one's position, by
     /// the view's name and the key.
-    pub folds: BTreeMap<(Name, String), u64>,
+    pub folds: KeyedMap<u64>,
     /// The first `seq` of an aggregate's stream each view key folded, by the
-    /// view (its place in the model), the key and the stream: a roll-up of
+    /// view (its place in the model), the stream and the key: a roll-up of
     /// events it holds is skipped. Kept only when the model lists a
     /// compaction ([`ModelDef::keeps_folds`]).
-    pub folded: HashMap<(usize, String, StreamRef), u64>,
+    pub folded: HashMap<usize, HashMap<StreamRef, HashMap<String, u64>>>,
     pub emitted: EmittedLog,
     /// The story's vault: which subjects' keys are shredded.
     pub vault: Vault,

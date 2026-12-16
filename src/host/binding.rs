@@ -101,7 +101,7 @@ impl Host {
     pub(crate) fn view_on(&self, view: &Name, key: &str) -> Result<Option<Val>, NotInModel> {
         self.model().view_of(&Key::named(view.clone()))?;
         let inner = self.rt.state();
-        Ok(inner.views.get(&(view.clone(), key.to_string())).cloned())
+        Ok(inner.views.get(view, key).cloned())
     }
 
     /// Ask a query its input, as a caller, for a page of a paged one.
@@ -201,7 +201,7 @@ impl Host {
     pub(crate) fn entries_on(&self, stream: &Name, key: &str) -> Result<Vec<EntryVal>, NotInModel> {
         self.model().stream_of(&Key::named(stream.clone()))?;
         let inner = self.rt.state();
-        Ok((inner.entries.get(&(stream.clone(), key.to_string()))).cloned().unwrap_or_default())
+        Ok(inner.entries.get(stream, key).cloned().unwrap_or_default())
     }
 
     /// Compact an instance now with the model's compaction `compaction`, by

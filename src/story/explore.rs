@@ -18,7 +18,7 @@ pub(super) struct Choice {
 
 impl Choice {
     fn label(&self, unit: &Unit) -> &str {
-        self.ready.iter().find(|ready| ready.unit == *unit).map_or("", |ready| ready.label.as_str())
+        self.ready.iter().find(|ready| ready.unit == *unit).map_or("", |ready| &ready.label)
     }
 }
 
@@ -54,6 +54,10 @@ impl Scheduler for Explorer {
 
     fn ran(&mut self, ran: &Unit, access: Access) {
         self.accessed.ran(ran, access);
+    }
+
+    fn tracks_access(&self) -> bool {
+        true
     }
 }
 

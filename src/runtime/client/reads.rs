@@ -67,15 +67,14 @@ pub(crate) fn judge(rt: &Shared, judging: Judging<'_>) -> Result<Exit<(), Val>, 
         judged
     };
     let request = ReadRequest::new(mode, key);
-    let place = (name.clone(), key.to_string());
     let judged = {
         let inner = rt.state();
         match read {
-            ReadOf::View(at) => handlers.view_validators[at]
-                .as_ref()
-                .map(|validate| traced(&|| validate(&request, inner.views.get(&place), services))),
+            ReadOf::View(at) => handlers.view_validators[at].as_ref().map(|validate| {
+                traced(&|| validate(&request, inner.views.get(name, key), services))
+            }),
             ReadOf::Stream(at) => handlers.stream_validators[at].as_ref().map(|validate| {
-                let latest = inner.entries.get(&place).and_then(|log| log.last());
+                let latest = inner.entries.get(name, key).and_then(|log| log.last());
                 traced(&|| validate(&request, latest, services))
             }),
         }

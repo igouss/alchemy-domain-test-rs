@@ -1,5 +1,6 @@
 use super::Name;
 use std::fmt;
+use std::sync::Arc;
 
 /// Where a source's events come from: an aggregate's instances, or a view's
 /// keys (the events it emits). See [the module's example](crate::block#examples).
@@ -36,13 +37,13 @@ impl fmt::Display for Origin {
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct StreamRef {
     origin: Origin,
-    key: String,
+    key: Arc<str>,
 }
 
 impl StreamRef {
     /// The stream of one key of a source.
     pub fn new(origin: Origin, key: impl Into<String>) -> StreamRef {
-        StreamRef { origin, key: key.into() }
+        StreamRef { origin, key: key.into().into() }
     }
 
     /// An aggregate instance's stream.
@@ -53,6 +54,14 @@ impl StreamRef {
     /// One view key's emitted events.
     pub fn view(view: impl Into<Name>, key: impl Into<String>) -> StreamRef {
         StreamRef::new(Origin::View(view.into()), key)
+    }
+
+    pub(crate) fn aggregate_str(aggregate: impl Into<Name>, id: &str) -> StreamRef {
+        StreamRef { origin: Origin::Aggregate(aggregate.into()), key: id.into() }
+    }
+
+    pub(crate) fn view_str(view: impl Into<Name>, key: &str) -> StreamRef {
+        StreamRef { origin: Origin::View(view.into()), key: key.into() }
     }
 
     /// Where its events come from.
@@ -71,6 +80,10 @@ impl StreamRef {
     #[must_use]
     pub fn key(&self) -> &str {
         &self.key
+    }
+
+    pub(crate) fn key_arc(&self) -> Arc<str> {
+        self.key.clone()
     }
 }
 

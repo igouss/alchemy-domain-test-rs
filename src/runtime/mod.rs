@@ -46,7 +46,7 @@ pub(crate) use handlers::{Handlers, refusal};
 pub(crate) use host::{
     Cause, Inner, Instance, Polling, Recorded, Rules, StoredDecision, StoredReceipt, Violation,
 };
-pub(crate) use keys::{RunKey, ScheduleKey, SignalKey};
+pub(crate) use keys::{KeyedMap, RunKey, ScheduleKey, SignalKey};
 pub(crate) use rewrite::{RanRewrite, RewriteFailure, RewriteRecord, RewriteRun, Untaken};
 pub(crate) use run::{Run, Runtime, Setup, new_runtime};
 pub(crate) use telemetry::{Consumer, Ended, RunTelemetry, TaskSpan, millis_between};
@@ -113,7 +113,7 @@ pub(crate) enum TaskState {
 pub(crate) enum TaskKey {
     Policy {
         policy: Name,
-        key: String,
+        key: Rc<str>,
         route: Option<Name>,
         delivery: Rc<DeliveryId>,
         /// It handles the event a second time.
@@ -124,7 +124,7 @@ pub(crate) enum TaskKey {
     /// sent with (derived from its scheduler's, so stable across replays).
     Scheduled {
         stream: StreamRef,
-        command_id: String,
+        command_id: Rc<str>,
     },
 }
 
@@ -149,19 +149,19 @@ pub(crate) struct Unit {
 #[derive(Clone, Debug)]
 pub(crate) struct Ready {
     pub unit: Unit,
-    pub label: String,
+    pub label: Rc<str>,
 }
 
 /// A policy's key: its triggers for one key run one at a time, in order.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct Serial {
     pub policy: Name,
-    pub key: String,
+    pub key: Rc<str>,
 }
 
 pub(crate) struct Task {
-    pub base: String,
-    pub label: String,
+    pub base: Rc<str>,
+    pub label: Rc<str>,
     pub serial: Option<Serial>,
     pub ticket: u64,
     pub state: TaskState,
@@ -226,7 +226,7 @@ pub(crate) struct Scheduled {
     pub name: String,
     pub armed: ScheduleKey,
     /// The id the command is sent with when it fires.
-    pub command_id: String,
+    pub command_id: Rc<str>,
     pub order: u64,
     start: Start,
 }
@@ -236,7 +236,7 @@ pub(crate) struct Scheduled {
 /// reads. It ran when its instance keeps a receipt under its command id.
 pub(crate) struct Armed {
     /// The id the command is sent with when it fires: derived, as a send's is.
-    pub command_id: String,
+    pub command_id: Rc<str>,
     pub at: Moment,
     pub cancelled: bool,
 }

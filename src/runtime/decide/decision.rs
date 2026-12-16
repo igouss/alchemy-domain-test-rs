@@ -244,8 +244,8 @@ impl Deciding<'_> {
             .into_iter()
             .filter_map(|(instance, nth)| Some((stream_at[instance]?, before[instance] + nth)))
             .collect();
-        inner.decided.insert(
-            (at, self.cause.command_id.clone()),
+        inner.decided[at].insert(
+            self.cause.command_id.clone(),
             StoredDecision { commits: commits.clone(), at: at_events, reply: reply.clone() },
         );
         Ok(Ok(Receipt { reply, commits, events }))

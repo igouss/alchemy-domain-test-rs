@@ -112,7 +112,7 @@ impl Host {
         (inner.deaths.iter())
             .map(|death| SagaDeath {
                 saga: death.run.saga.clone(),
-                key: death.run.key.clone(),
+                key: death.run.key.to_string(),
                 defect: death.defect.clone(),
             })
             .collect()

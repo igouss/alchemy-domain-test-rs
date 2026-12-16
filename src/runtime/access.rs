@@ -29,6 +29,7 @@
 use super::{RunKey, ScheduleKey, SignalKey, Unit};
 use crate::block::{Name, StreamRef};
 use std::collections::HashMap;
+use std::rc::Rc;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Resource {
@@ -38,37 +39,57 @@ pub(crate) enum Resource {
     /// A key of a stream the projections write (`AccountCard/a-1`).
     Entries {
         stream: Name,
-        key: String,
+        key: Rc<str>,
     },
     /// A saga run: whether it runs, and how it ended.
     Run(RunKey),
     Schedule(ScheduleKey),
     Signal(SignalKey),
     /// A subject's key in the story's vault: shredded, or opened with.
-    Subject(String),
+    Subject(Rc<str>),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Access {
+    tracking: bool,
     reads: Vec<Resource>,
     writes: Vec<Resource>,
 }
 
 impl Access {
+    pub(crate) fn tracking(enabled: bool) -> Access {
+        Access { tracking: enabled, reads: Vec::new(), writes: Vec::new() }
+    }
+
     pub(crate) fn read(&mut self, resource: Resource) {
-        if !self.reads.contains(&resource) {
+        if self.tracking && !self.reads.contains(&resource) {
             self.reads.push(resource);
         }
     }
 
+    pub(crate) fn read_with(&mut self, make: impl FnOnce() -> Resource) {
+        if self.tracking {
+            self.read(make());
+        }
+    }
+
     pub(crate) fn write(&mut self, resource: Resource) {
-        if !self.writes.contains(&resource) {
+        if self.tracking && !self.writes.contains(&resource) {
             self.writes.push(resource);
+        }
+    }
+
+    pub(crate) fn write_with(&mut self, make: impl FnOnce() -> Resource) {
+        if self.tracking {
+            self.write(make());
         }
     }
 
     /// Add what `more` read and wrote: a unit polled again goes on.
     pub(crate) fn join(&mut self, more: Access) {
+        if !more.reads.is_empty() || !more.writes.is_empty() {
+            self.tracking = true;
+        }
         for resource in more.reads {
             self.read(resource);
         }
@@ -117,7 +138,7 @@ mod tests {
     }
 
     fn access(reads: &[&'static str], writes: &[&'static str]) -> Access {
-        let mut access = Access::default();
+        let mut access = Access::tracking(true);
         for name in reads {
             access.read(stream(name));
         }
@@ -143,7 +164,7 @@ mod tests {
         let view_key = Resource::Stream(StreamRef::view("Account", "1"));
         let entries = Resource::Entries { stream: "Account".into(), key: "1".into() };
         let writes = |resource: &Resource| {
-            let mut access = Access::default();
+            let mut access = Access::tracking(true);
             access.write(resource.clone());
             access
         };

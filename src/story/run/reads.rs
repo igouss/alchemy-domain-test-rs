@@ -44,7 +44,7 @@ impl StoryRun<'_, '_> {
         let label = format!("{view}({key})");
         self.known(|model| model.view_of(view), fail)?;
         let inner = self.rt.state();
-        match (check, inner.views.get(&(view.name.clone(), key.to_string()))) {
+        match (check, inner.views.get(&view.name, key)) {
             (None, None) => Ok(()),
             (None, Some(state)) => {
                 Err(fail(format!("expected {label} to not exist, got {}", dialect.show(state)))
@@ -69,8 +69,7 @@ impl StoryRun<'_, '_> {
         let label = format!("{view}({key})");
         self.known(|model| model.view_of(view), fail)?;
         let inner = self.rt.state();
-        let log =
-            inner.emitted.get(&(view.name.clone(), key.to_string())).map_or(&[][..], Vec::as_slice);
+        let log = inner.emitted.get(&view.name, key).map_or(&[][..], Vec::as_slice);
         if let Err(Compared { expected, actual }) = check(self.dialect(), log) {
             return Err(fail(format!("{label}\n  expected {expected}\n  actual   {actual}"))
                 .compared_about(label, clip(&expected, 80), clip(&actual, 80)));
@@ -109,13 +108,12 @@ impl StoryRun<'_, '_> {
         let judged = judge(self.rt, judging).map_err(|fault| fail(fault.halting().to_string()))?;
         let answer = match judged {
             Exit::Success(()) => {
-                let place = (of.name.clone(), key.clone());
                 let inner = self.rt.state();
                 Exit::Success(match read {
-                    ClientRead::View(_) => inner.views.get(&place).cloned(),
+                    ClientRead::View(_) => inner.views.get(&of.name, key).cloned(),
                     ClientRead::Latest(_) => inner
                         .entries
-                        .get(&place)
+                        .get(&of.name, key)
                         .and_then(|log| log.last())
                         .map(|entry| entry.event.clone()),
                 })
@@ -159,7 +157,7 @@ impl StoryRun<'_, '_> {
         let from = self.stream_cursors.get(&place).copied().unwrap_or(0);
         let next = {
             let inner = self.rt.state();
-            let log = inner.entries.get(&place).map_or(&[][..], Vec::as_slice);
+            let log = inner.entries.get(&place.0, &place.1).map_or(&[][..], Vec::as_slice);
             let shown = format!("{}/{key}", place.0);
             check(self.dialect(), log, from, &shown)
                 .map_err(|unstreamed| fail(unstreamed.to_string()))?

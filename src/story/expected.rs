@@ -219,19 +219,32 @@ fn show_items(dialect: &dyn Dialect, items: &[Expected<Val>]) -> Vec<String> {
 
 /// Expected events and groups on one line of the step list: `Opened, any_order(Recorded, Admitted)`.
 pub(super) fn brief_expected(dialect: &dyn Dialect, items: &[Expected<Val>]) -> String {
-    items
-        .iter()
-        .map(|item| match item {
-            Expected::Event(event) => dialect.brief(event),
+    let mut out = String::new();
+    write_brief_expected(&mut out, dialect, items);
+    out
+}
+
+fn write_brief_expected(out: &mut String, dialect: &dyn Dialect, items: &[Expected<Val>]) {
+    for (i, item) in items.iter().enumerate() {
+        if i > 0 {
+            out.push_str(", ");
+        }
+        match item {
+            Expected::Event(event) => out.push_str(&dialect.brief(event)),
             Expected::AnyOrder(items) => {
-                format!("{}({})", dialect.term(Term::AnyOrderBrief), brief_expected(dialect, items))
+                out.push_str(dialect.term(Term::AnyOrderBrief));
+                out.push('(');
+                write_brief_expected(out, dialect, items);
+                out.push(')');
             }
             Expected::InOrder(items) => {
-                format!("{}({})", dialect.term(Term::InOrderBrief), brief_expected(dialect, items))
+                out.push_str(dialect.term(Term::InOrderBrief));
+                out.push('(');
+                write_brief_expected(out, dialect, items);
+                out.push(')');
             }
-        })
-        .collect::<Vec<_>>()
-        .join(", ")
+        }
+    }
 }
 
 /// What a `then` expects of a stream: events as the model keeps them,

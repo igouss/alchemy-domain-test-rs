@@ -227,7 +227,7 @@ impl Effects {
         let rt = self.runtime();
         rt.state_mut().hand_over(&rt.setup);
         let stream = Name::of_static(St::NAME);
-        self.reading(Resource::Entries { stream, key: key.to_string() }).entries_at::<St>(key)
+        self.reading(Resource::Entries { stream, key: key.into() }).entries_at::<St>(key)
     }
 
     /// Call an external system. A story answers the call when the operation

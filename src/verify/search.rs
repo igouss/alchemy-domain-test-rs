@@ -411,6 +411,10 @@ impl Scheduler for Exhaustive {
             self.run.accessed.ran(unit, access);
         }
     }
+
+    fn tracks_access(&self) -> bool {
+        self.reorder
+    }
 }
 
 /// Every pick and order at random, from a seed: the same seed picks the same.

@@ -4,18 +4,17 @@
 use crate::Defect;
 use crate::block::{Name, Origin, StreamRef};
 use crate::dynamic::{FoldVal, Val, ViewSourceSpec, ViewSpec};
-use crate::runtime::{Failure, Inner, Moment, Resource, Setup};
+use crate::runtime::{Failure, Inner, KeyedMap, Moment, Resource, Setup};
 use crate::telemetry::{
     Attributes, Counter, DomainAttribute, SpanExit, SpanKind, SpanName, SpanStart,
 };
 use crate::vault::Unsealed;
-use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use super::{Delivery, Provenance, by_key};
 
 /// Every key of every view, by the view's name.
-pub(crate) type Views = BTreeMap<(Name, String), Val>;
+pub(crate) type Views = KeyedMap<Val>;
 
 /// One event a view key emitted, with the key's state after the fold that emitted it.
 #[derive(Clone, Debug)]
@@ -25,7 +24,7 @@ pub(crate) struct EmissionVal {
 }
 
 /// Every event each view key emitted, in order.
-pub(crate) type EmittedLog = BTreeMap<(Name, String), Vec<EmissionVal>>;
+pub(crate) type EmittedLog = KeyedMap<Vec<EmissionVal>>;
 
 /// Whether a fold is the event's first, or a rewrite's replay of it: a
 /// replay meets again what failed the story the first time, and says nothing.
@@ -69,18 +68,31 @@ impl Inner {
             setup.model.keeps_folds() && matches!(delivery.source.origin(), Origin::Aggregate(_));
         for (key, routes) in by_key(targets) {
             if keeps_folds {
-                let folded = (at, key.clone(), delivery.source.clone());
                 if let Provenance::Rollup { replaces } = delivery.provenance
-                    && (self.folded.get(&folded)).is_some_and(|first| *first <= replaces)
+                    && self
+                        .folded
+                        .get(&at)
+                        .and_then(|by_source| by_source.get(&delivery.source))
+                        .and_then(|by_key| by_key.get(key.as_str()))
+                        .is_some_and(|first| *first <= replaces)
                 {
                     continue;
                 }
-                let first = self.folded.entry(folded).or_insert(delivery.seq);
-                *first = (*first).min(delivery.seq);
+                let by_source = self.folded.entry(at).or_default();
+                let by_key = if let Some(by_key) = by_source.get_mut(&delivery.source) {
+                    by_key
+                } else {
+                    by_source.entry(delivery.source.clone()).or_default()
+                };
+                if let Some(first) = by_key.get_mut(key.as_str()) {
+                    *first = (*first).min(delivery.seq);
+                } else {
+                    by_key.insert(key.clone(), delivery.seq);
+                }
             }
             self.polling
                 .access
-                .write(Resource::Stream(StreamRef::view(view.name.clone(), key.clone())));
+                .write_with(|| Resource::Stream(StreamRef::view_str(view.name.clone(), &key)));
             // A live fold of what happens now is traced (upstream's `observe`):
             // neither history nor a rewrite's replay is.
             let traced = mode == FoldMode::Live
@@ -127,9 +139,10 @@ impl Inner {
         out: &mut Vec<Delivery>,
     ) -> Result<(), Defect> {
         let KeyFold { view, source, delivery, key, routes, mode } = fold;
-        let folds = self.folds.entry((view.name.clone(), key.to_string())).or_default();
-        *folds += 1;
-        let position = *folds;
+        let position = self.folds.with_default(&view.name, key, |folds| {
+            *folds += 1;
+            *folds
+        });
         let mut emitted = 0;
         let mut died = Ok(());
         for route in routes {
@@ -142,13 +155,17 @@ impl Inner {
                 envelope: delivery.envelope(),
                 position,
             };
-            let slot = self
-                .views
-                .entry((view.name.clone(), key.to_string()))
-                .or_insert_with(|| view.initial.clone().unwrap_or_else(|| unit.clone()));
-            let before = slot.clone();
-            let changed = (source.fold)(slot, &folding);
-            let after = slot.clone();
+            let (before, changed, after) = self.views.with_mut(
+                &view.name,
+                key,
+                || view.initial.clone().unwrap_or_else(|| unit.clone()),
+                |slot| {
+                    let before = slot.clone();
+                    let changed = (source.fold)(slot, &folding);
+                    let after = slot.clone();
+                    (before, changed, after)
+                },
+            );
             if let Err(fault) = changed {
                 let defect = fault.defect();
                 self.fault(fault);
@@ -183,11 +200,12 @@ impl Inner {
                     }
                     continue;
                 }
-                let log = self.emitted.entry((view.name.clone(), key.to_string())).or_default();
-                log.push(EmissionVal { event: event.clone(), state: after.clone() });
-                let seq = log.len() as u64;
+                let seq = self.emitted.with_default(&view.name, key, |log| {
+                    log.push(EmissionVal { event: event.clone(), state: after.clone() });
+                    log.len() as u64
+                });
                 emitted += 1;
-                let source = StreamRef::view(view.name.clone(), key);
+                let source = StreamRef::view_str(view.name.clone(), key);
                 out.push(Delivery {
                     id: Rc::new(delivery.id.emitted(&view.name, key, emitted)),
                     provenance: delivery.provenance.emitted(),

@@ -3,15 +3,13 @@
 use crate::Block;
 use crate::Message;
 use crate::Timestamp;
-use crate::block::Name;
 use crate::context::Context;
 use crate::dynamic::{EntryVal, StreamSpec, Val};
 use crate::read::sealed::StreamRegistration;
 use crate::read::{Validated, Validates, stream_guard};
 use crate::resources::Resources;
-use crate::runtime::DeliveryId;
+use crate::runtime::{DeliveryId, KeyedMap};
 use std::any::TypeId;
-use std::collections::BTreeMap;
 use std::fmt;
 use std::rc::Rc;
 
@@ -160,7 +158,7 @@ pub(crate) fn stream_spec<St: Stream>() -> StreamSpec {
     StreamSpec { ty: Some(TypeId::of::<St>()), ..StreamSpec::new(St::NAME) }
 }
 
-pub(crate) type EntryLog = BTreeMap<(Name, String), Vec<EntryVal>>;
+pub(crate) type EntryLog = KeyedMap<Vec<EntryVal>>;
 
 /// What the runtime keeps of each stream key besides its entries: the last
 /// `seq` given out, and the input each entry was appended for.
@@ -170,7 +168,7 @@ pub(crate) struct KeyMeta {
     pub from: Vec<Rc<DeliveryId>>,
 }
 
-pub(crate) type EntryMeta = BTreeMap<(Name, String), KeyMeta>;
+pub(crate) type EntryMeta = KeyedMap<KeyMeta>;
 
 /// One write to a stream, until the runtime applies it to the input's key.
 pub(crate) enum Write {

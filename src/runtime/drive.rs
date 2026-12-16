@@ -14,6 +14,9 @@ pub(crate) trait Scheduler {
     fn choose(&mut self, ready: &[Ready]) -> usize;
     /// A unit ran, or ran on after it waited: what it read and wrote this time.
     fn ran(&mut self, unit: &Unit, access: Access);
+    fn tracks_access(&self) -> bool {
+        false
+    }
 }
 
 /// Runs the first ready unit, in the order they were queued.
@@ -37,7 +40,9 @@ fn run_unit(
     let mut task = {
         let mut inner = rt.state_mut();
         let task = inner.tasks.remove(&id)?;
-        inner.polling = Polling { task: Some(id), ..Polling::default() };
+        let tracks = scheduler.tracks_access() || task.key.redelivered().is_some();
+        inner.polling =
+            Polling { task: Some(id), access: Access::tracking(tracks), ..Polling::default() };
         task
     };
     // Its span starts as it first runs, before its future is made in it.
@@ -61,9 +66,9 @@ fn run_unit(
                 task.ticket = inner.next();
                 task.turn += 1;
                 task.label = if task.turn > 1 {
-                    format!("{} → {what} (step {})", task.base, task.turn)
+                    format!("{} → {what} (step {})", task.base, task.turn).into()
                 } else {
-                    format!("{} → {what}", task.base)
+                    format!("{} → {what}", task.base).into()
                 };
                 true
             }

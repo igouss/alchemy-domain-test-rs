@@ -27,12 +27,7 @@ impl<'a> World<'a> {
     /// with its state: for a model defined at run time.
     pub(crate) fn view_states(&self, view: &str) -> impl Iterator<Item = (&'a str, &'a Val)> + 'a {
         let held = self.held(self.model.view_of(&Key::named(view.to_string()))).is_some();
-        let view = view.to_string();
-        self.inner
-            .views
-            .iter()
-            .filter(move |((name, _), _)| held && **name == *view)
-            .map(|((_, key), state)| (key.as_str(), state))
+        held.then(|| self.inner.views.iter_of(view)).into_iter().flatten()
     }
 }
 

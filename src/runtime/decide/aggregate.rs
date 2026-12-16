@@ -19,7 +19,7 @@ impl Deciding<'_> {
         let setup = &rt.setup;
         let spec = &self.model.aggregates[aggregate];
         let decider = &spec.commands[at];
-        let stream = StreamRef::aggregate(spec.name.clone(), id);
+        let stream = StreamRef::aggregate_str(spec.name.clone(), id);
         let (state, before) = {
             let mut inner = rt.state_mut();
             // Decided on, accepted or not: a read. What it commits is a write.

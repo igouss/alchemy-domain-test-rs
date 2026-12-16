@@ -135,6 +135,10 @@ impl Scheduler for Marking<'_> {
         self.picks.choose(ready)
     }
 
+    fn tracks_access(&self) -> bool {
+        self.picks.tracks_access()
+    }
+
     fn ran(&mut self, unit: &Unit, access: Access) {
         if let Some(policy) = unit.task.redelivered() {
             let wrote = access.writes_events();

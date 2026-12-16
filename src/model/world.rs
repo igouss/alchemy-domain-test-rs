@@ -106,18 +106,17 @@ impl<'a> World<'a> {
         }
         self.inner
             .emitted
-            .get(&(Name::of_static(V::NAME), key.to_string()))
+            .get(V::NAME, key)
             .map_or_else(Vec::new, |log| log.iter().filter_map(emission::<V>).collect())
     }
 
     /// Every key of a view, in key order.
     pub fn views<V: View>(&self, _: V) -> impl Iterator<Item = (&'a str, &'a V::State)> + 'a {
         let held = self.held(self.model.view_of(&Key::of::<V>())).is_some();
-        self.inner
-            .views
-            .iter()
-            .filter(move |((name, _), _)| held && *name == V::NAME)
-            .filter_map(|((_, key), state)| Some((key.as_str(), state.downcast_ref::<V::State>()?)))
+        held.then(|| self.inner.views.iter_of(V::NAME))
+            .into_iter()
+            .flatten()
+            .filter_map(|(key, state)| Some((key, state.downcast_ref::<V::State>()?)))
     }
 
     /// Every entry appended to a stream key, in order.

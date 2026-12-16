@@ -83,8 +83,10 @@ impl Inner {
         self.held[at].rows.push(row);
         if self.held[at].rows.len() < size {
             for stream in &setup.model.projections[p].writes {
-                let key = key.to_string();
-                self.polling.access.write(Resource::Entries { stream: stream.name.clone(), key });
+                self.polling.access.write_with(|| Resource::Entries {
+                    stream: stream.name.clone(),
+                    key: key.into(),
+                });
             }
             return true;
         }
@@ -194,7 +196,7 @@ impl Inner {
             let mut links = Vec::new();
             let mut flows: Vec<&str> = Vec::new();
             for given in rows.iter().map(Row::given) {
-                let correlation = given.cause.correlation_id.as_str();
+                let correlation: &str = &given.cause.correlation_id;
                 if !flows.contains(&correlation) {
                     flows.push(correlation);
                 }

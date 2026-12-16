@@ -119,8 +119,8 @@ struct Run {
     /// The integer variables, to look for small values for a counterexample.
     ints: Vec<BV>,
     /// The variables made, by name and sort: a name is the value's path (`state.balance`).
-    names: Vec<(String, Sort)>,
-    used: HashSet<String>,
+    names: Vec<(Rc<str>, Sort)>,
+    used: HashSet<Rc<str>>,
     path: Vec<Bool>,
     prefix: Vec<Step>,
     taken: Vec<Step>,
@@ -235,7 +235,7 @@ pub(crate) struct Finished {
     pub choices: Vec<usize>,
     ints: Vec<BV>,
     pub path: Vec<Bool>,
-    pub names: Vec<(String, Sort)>,
+    pub names: Vec<(Rc<str>, Sort)>,
 }
 
 impl Finished {

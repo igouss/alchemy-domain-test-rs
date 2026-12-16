@@ -54,8 +54,8 @@ pub(super) fn send_started(model: &ModelDef, at: &At, meta: &SendMeta, now: Mome
 
 fn meta_attributes(meta: &SendMeta) -> Attributes {
     vec![
-        (DomainAttribute::CommandId.into(), meta.command_id.as_str().into()),
-        (DomainAttribute::CorrelationId.into(), meta.correlation_id.as_str().into()),
+        (DomainAttribute::CommandId.into(), (*meta.command_id).into()),
+        (DomainAttribute::CorrelationId.into(), (*meta.correlation_id).into()),
     ]
 }
 

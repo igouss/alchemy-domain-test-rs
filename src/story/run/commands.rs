@@ -123,7 +123,7 @@ impl StoryRun<'_, '_> {
     ) -> String {
         let data = inner.stream(self.model(), name);
         let writers: HashSet<&str> =
-            (from..to).filter_map(|at| Some(data?.events[at].cause.command_id.as_str())).collect();
+            (from..to).filter_map(|at| Some(&*data?.events[at].cause.command_id)).collect();
         let at = inner.stream_at(self.model(), name);
         let written_in: HashSet<usize> = (from..to)
             .map(|event| {

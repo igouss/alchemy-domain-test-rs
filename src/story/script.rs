@@ -203,7 +203,14 @@ impl fmt::Display for ScriptStep {
                 write!(f, ".then_nothing(&{aggregate}::at({target:?}))")
             }
             ScriptStep::Then { aggregate, target, events } => {
-                write!(f, ".then(&{aggregate}::at({target:?}), [{}])", events.join(", "))
+                write!(f, ".then(&{aggregate}::at({target:?}), [")?;
+                for (i, event) in events.iter().enumerate() {
+                    if i > 0 {
+                        f.write_str(", ")?;
+                    }
+                    f.write_str(event)?;
+                }
+                f.write_str("])")
             }
         }
     }
@@ -236,26 +243,28 @@ fn query(
     expects: &Expects,
 ) -> fmt::Result {
     let paged = page.is_some();
-    let expected =
-        |value: &Option<String>| value.clone().unwrap_or_else(|| "/* a check */".to_string());
-    let (method, last) = match expects {
-        Expects::Answer(value) => {
-            (if paged { "query_page" } else { "query" }.to_string(), Some(expected(value)))
-        }
-        Expects::Rows { row, rows } => {
-            let rows: Vec<String> = rows.iter().map(expected).collect();
-            let rows = if rows.is_empty() {
-                format!("[] as [{row}; 0]")
+    let method = match expects {
+        Expects::Answer(_) => {
+            if paged {
+                "query_page"
             } else {
-                format!("[{}]", rows.join(", "))
-            };
-            ("query_rows".to_string(), Some(rows))
+                "query"
+            }
         }
+        Expects::Rows { .. } => "query_rows",
         Expects::Holds => {
-            (if paged { "query_page_is" } else { "query_is" }.to_string(), Some(expected(&None)))
+            if paged {
+                "query_page_is"
+            } else {
+                "query_is"
+            }
         }
         Expects::Rejection => {
-            (if paged { "query_page_rejected" } else { "query_rejected" }.to_string(), None)
+            if paged {
+                "query_page_rejected"
+            } else {
+                "query_rejected"
+            }
         }
     };
     write!(f, ".{method}({name}, {input}")?;
@@ -268,19 +277,37 @@ fn query(
             write!(f, ".take({take})")?;
         }
     }
-    match last {
-        Some(last) => write!(f, ", {last})"),
-        None => write!(f, ")"),
+    match expects {
+        Expects::Answer(value) => {
+            write!(f, ", {})", value.as_deref().unwrap_or("/* a check */"))
+        }
+        Expects::Rows { row, rows } if rows.is_empty() => {
+            write!(f, ", [] as [{row}; 0])")
+        }
+        Expects::Rows { rows, .. } => {
+            f.write_str(", [")?;
+            for (i, value) in rows.iter().enumerate() {
+                if i > 0 {
+                    f.write_str(", ")?;
+                }
+                f.write_str(value.as_deref().unwrap_or("/* a check */"))?;
+            }
+            f.write_str("])")
+        }
+        Expects::Holds => f.write_str(", /* a check */)"),
+        Expects::Rejection => f.write_str(")"),
     }
 }
 
-fn duration(by: Duration) -> String {
-    let millis = by.as_millis();
-    if millis % 1000 == 0 {
-        format!("Duration::from_secs({})", millis / 1000)
-    } else {
-        format!("Duration::from_millis({millis})")
-    }
+fn duration(by: Duration) -> impl fmt::Display {
+    fmt::from_fn(move |f| {
+        let millis = by.as_millis();
+        if millis.is_multiple_of(1000) {
+            write!(f, "Duration::from_secs({})", millis / 1000)
+        } else {
+            write!(f, "Duration::from_millis({millis})")
+        }
+    })
 }
 
 pub(crate) fn together(values: &[String]) -> String {

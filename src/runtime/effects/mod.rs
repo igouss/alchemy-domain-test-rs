@@ -110,12 +110,12 @@ impl Effects {
     pub(crate) fn new(
         rt: Shared,
         services: Services,
-        id_base: &str,
+        id_base: Rc<str>,
         run: Option<Rc<ActiveRun>>,
         within: Within,
     ) -> Self {
         let sent = Rc::new(Cell::new(0));
-        Effects { rt, services, id_base: id_base.into(), sent, run, handling: None, within }
+        Effects { rt, services, id_base, sent, run, handling: None, within }
     }
 
     /// Annotate the span the policy's reaction or the saga run runs in
@@ -157,8 +157,12 @@ impl Effects {
         self.within.correlation.clone().unwrap_or_else(|| command_id.into())
     }
 
-    fn meta(&self, command_id: &str) -> SendMeta {
-        SendMeta::new(command_id, self.within.correlation.as_deref(), self.parent().cloned())
+    fn meta(&self, command_id: impl Into<Rc<str>>) -> SendMeta {
+        SendMeta::with_rc(
+            command_id.into(),
+            self.within.correlation.clone(),
+            self.parent().cloned(),
+        )
     }
 
     pub(crate) fn runtime(&self) -> &Shared {
@@ -203,7 +207,7 @@ impl Effects {
     pub async fn shred(&self, subject: &str) {
         self.step(|| format!("shred {subject}")).await;
         let mut inner = self.rt.state_mut();
-        inner.polling.access.write(Resource::Subject(subject.to_string()));
+        inner.polling.access.write_with(|| Resource::Subject(subject.into()));
         inner.vault.shred(subject);
     }
 
@@ -212,7 +216,7 @@ impl Effects {
     #[must_use]
     pub fn open<T: Clone>(&self, sealed: &Sealed<T>) -> Option<T> {
         let mut inner = self.rt.state_mut();
-        inner.polling.access.read(Resource::Subject(sealed.subject().to_string()));
+        inner.polling.access.read_with(|| Resource::Subject(sealed.subject().as_str().into()));
         inner.vault.open(sealed)
     }
 

@@ -9,11 +9,13 @@ mod views;
 
 use super::{Cause, Holding, Inner, Moment, Setup};
 use crate::Envelope;
+use crate::aggregate::EnvelopeBuf;
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{DeliveryVal, Fault, ProjectionSourceSpec, Val};
 use crate::model::ModelDef;
 use crate::telemetry::{Attributes, DomainAttribute};
 use crate::view::To;
+use std::fmt;
 use std::rc::Rc;
 
 pub(crate) use batches::{Batch, Row};
@@ -58,8 +60,8 @@ impl Delivery {
             (DomainAttribute::Source.into(), (*self.stream).into()),
             (DomainAttribute::Seq.into(), self.seq.into()),
             (DomainAttribute::Event.into(), self.event.tag().into()),
-            (DomainAttribute::CommandId.into(), self.cause.command_id.as_str().into()),
-            (DomainAttribute::CorrelationId.into(), self.cause.correlation_id.as_str().into()),
+            (DomainAttribute::CommandId.into(), (*self.cause.command_id).into()),
+            (DomainAttribute::CorrelationId.into(), (*self.cause.correlation_id).into()),
         ]
     }
 
@@ -71,6 +73,17 @@ impl Delivery {
             self.at.into(),
             &self.cause.command_id,
             &self.cause.correlation_id,
+        )
+    }
+
+    pub(super) fn envelope_buf(&self) -> EnvelopeBuf {
+        EnvelopeBuf::new(
+            self.source.key_arc(),
+            self.stream.clone(),
+            self.seq,
+            self.at.into(),
+            self.cause.command_id.clone(),
+            self.cause.correlation_id.clone(),
         )
     }
 }
@@ -144,12 +157,16 @@ fn by_key(targets: Vec<To>) -> Vec<(String, Vec<Option<Name>>)> {
 
 /// How a target is labelled after its name: ` [key via route]`, ` [key]` when
 /// the key is not the source's id, or nothing.
-pub(crate) fn keyed(key: &str, route: Option<&str>, source_id: &str) -> String {
-    match route {
-        Some(route) => format!(" [{key} via {route}]"),
-        None if key != source_id => format!(" [{key}]"),
-        None => String::new(),
-    }
+pub(crate) fn keyed<'a>(
+    key: &'a str,
+    route: Option<&'a str>,
+    source_id: &'a str,
+) -> impl fmt::Display + 'a {
+    fmt::from_fn(move |f| match route {
+        Some(route) => write!(f, " [{key} via {route}]"),
+        None if key != source_id => write!(f, " [{key}]"),
+        None => Ok(()),
+    })
 }
 
 /// Each source of the model's projections that consumes a delivery's

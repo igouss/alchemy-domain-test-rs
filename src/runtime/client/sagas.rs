@@ -37,10 +37,10 @@ pub(crate) fn start(rt: &Shared, starting: Starting<'_>) {
         return;
     }
     inner.sagas.insert(run.clone(), RunStatus::Running);
-    let base = format!("saga {run}");
+    let base: Rc<str> = format!("saga {run}").into();
     // The run's flow: its starter's, or one named after the run's key
     // (upstream's `cause?.correlationId ?? executionId`).
-    let correlation = correlation.unwrap_or_else(|| run.key.as_str().into());
+    let correlation = correlation.unwrap_or_else(|| run.key.clone());
     let within =
         Within { span: None, host: None, cause: parent, correlation: Some(correlation.clone()) };
     // A handler that observes its runs records their spans itself.
@@ -58,10 +58,10 @@ pub(crate) fn start(rt: &Shared, starting: Starting<'_>) {
         span.clone(),
         Box::new(move |rt: &Shared| {
             let within = Within { span: span.and_then(|span| span.active()), ..within };
-            let key = run.key.clone();
+            let key = run.key.to_string();
             let run = Rc::new(ActiveRun::new(run));
             let cx =
-                Effects::new(rt.clone(), Services::default(), &id_base, Some(run.clone()), within);
+                Effects::new(rt.clone(), Services::default(), id_base, Some(run.clone()), within);
             let body = handler(cx.clone(), key, input);
             Box::pin(async move { run.conclude(&cx, body).await })
         }),
@@ -89,7 +89,7 @@ fn run_span(
         links: cause.into_iter().map(|context| Link { context, attributes: Vec::new() }).collect(),
         attributes: vec![
             (DomainAttribute::Saga.into(), saga.as_str().into()),
-            (DomainAttribute::Key.into(), key.into()),
+            (DomainAttribute::Key.into(), (*key).into()),
             (DomainAttribute::CorrelationId.into(), (*correlation).into()),
         ],
         at,

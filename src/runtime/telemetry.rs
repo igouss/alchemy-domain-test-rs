@@ -232,16 +232,16 @@ impl TaskSpan {
                     Ended::Ok => "ok",
                     Ended::Rejected(_) | Ended::Interrupted | Ended::Died(_) => "failed",
                 };
-                ("policy", policy, outcome.to_string())
+                ("policy", policy, outcome)
             }
             Consumer::Saga { saga } => {
                 // Upstream reads a failure's tag only, so its died run would
                 // count `ok`; a defect is counted as one, as a query's is.
-                let outcome = match worst {
+                let outcome = match &worst {
                     // Upstream's `outcomeOf` finds no failure in an interruption.
-                    Ended::Ok | Ended::Interrupted => "ok".to_string(),
-                    Ended::Rejected(rejection) => rejection.tag().to_string(),
-                    Ended::Died(_) => "defect".to_string(),
+                    Ended::Ok | Ended::Interrupted => "ok",
+                    Ended::Rejected(rejection) => rejection.tag(),
+                    Ended::Died(_) => "defect",
                 };
                 ("saga", saga, outcome)
             }
@@ -250,7 +250,7 @@ impl TaskSpan {
             vec![
                 (DomainAttribute::Kind, kind.to_string()),
                 (DomainAttribute::Consumer, consumer.to_string()),
-                (DomainAttribute::Outcome, outcome),
+                (DomainAttribute::Outcome, outcome.to_string()),
             ]
         });
     }
