@@ -20,7 +20,7 @@ wasm = 132
 [public-api.alchemy-domain-test]
 learn = 203
 root = 33
-lines = 3085
+lines = 3089
 
 [public-api."alchemy-domain-test+prove"]
 learn = 14
@@ -95,6 +95,7 @@ src = 190
 derive = 3
 wasm = 1
 examples = 21
+benches = 1
 tests = 360
 xtask = 1
 
@@ -103,6 +104,7 @@ src = 3508
 derive = 44
 wasm = 1
 examples = 4
+benches = 2
 tests = 1421
 xtask = 616
 

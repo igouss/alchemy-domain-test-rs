@@ -126,7 +126,8 @@ fn a_policy_run_left_on_an_unanswered_call_when_the_story_ends_is_not_counted() 
     assert_eq!(exit(&review), &SpanExit::Interrupted);
     let reviews = recorder.counters().into_iter().filter(|(counter, attributes, _)| {
         *counter == Counter::Runs
-            && attributes.contains(&(DomainAttribute::Consumer, "FraudReview".to_string()))
+            && attributes
+                .contains(&(DomainAttribute::Consumer, std::borrow::Cow::Borrowed("FraudReview")))
     });
     assert_eq!(reviews.count(), 0);
 }

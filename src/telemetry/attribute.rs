@@ -2,6 +2,7 @@
 //! `domain.*` ones, or a handler's) and values.
 
 use crate::{Int, Str};
+use std::borrow::Cow;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 
@@ -124,7 +125,7 @@ pub enum AttributeKey {
     /// One of the runtime's `domain.*` keys.
     Domain(DomainAttribute),
     /// A key a handler annotates its span with: `wallet.amount`.
-    Annotation(String),
+    Annotation(Cow<'static, str>),
 }
 
 impl AttributeKey {
@@ -166,12 +167,18 @@ impl From<DomainAttribute> for AttributeKey {
 
 impl From<&str> for AttributeKey {
     fn from(key: &str) -> AttributeKey {
-        AttributeKey::Annotation(key.to_string())
+        AttributeKey::Annotation(Cow::Owned(key.to_string()))
     }
 }
 
 impl From<String> for AttributeKey {
     fn from(key: String) -> AttributeKey {
+        AttributeKey::Annotation(Cow::Owned(key))
+    }
+}
+
+impl From<Cow<'static, str>> for AttributeKey {
+    fn from(key: Cow<'static, str>) -> AttributeKey {
         AttributeKey::Annotation(key)
     }
 }
@@ -182,7 +189,7 @@ impl From<String> for AttributeKey {
 #[non_exhaustive]
 pub enum AttributeValue {
     /// Text: a name, an id, a tag.
-    String(String),
+    String(Cow<'static, str>),
     /// A whole number: a count, a number on a stream.
     Int(i64),
     /// A floating-point number a handler annotates its span with.
@@ -207,19 +214,25 @@ impl fmt::Display for AttributeValue {
 
 impl From<&str> for AttributeValue {
     fn from(text: &str) -> AttributeValue {
-        AttributeValue::String(text.to_string())
+        AttributeValue::String(Cow::Owned(text.to_string()))
     }
 }
 
 impl From<String> for AttributeValue {
     fn from(text: String) -> AttributeValue {
-        AttributeValue::String(text)
+        AttributeValue::String(Cow::Owned(text))
     }
 }
 
 impl From<&String> for AttributeValue {
     fn from(text: &String) -> AttributeValue {
-        AttributeValue::String(text.clone())
+        AttributeValue::String(Cow::Owned(text.clone()))
+    }
+}
+
+impl From<Cow<'static, str>> for AttributeValue {
+    fn from(text: Cow<'static, str>) -> AttributeValue {
+        AttributeValue::String(text)
     }
 }
 
@@ -285,13 +298,13 @@ impl From<Int> for AttributeValue {
 /// A known `Str`'s text; see `From<Int>`.
 impl From<Str> for AttributeValue {
     fn from(text: Str) -> AttributeValue {
-        AttributeValue::String(text.to_string())
+        AttributeValue::String(Cow::Owned(text.to_string()))
     }
 }
 
 impl From<&Str> for AttributeValue {
     fn from(text: &Str) -> AttributeValue {
-        AttributeValue::String(text.to_string())
+        AttributeValue::String(Cow::Owned(text.to_string()))
     }
 }
 
@@ -302,4 +315,4 @@ pub type Attributes = Vec<(AttributeKey, AttributeValue)>;
 /// A metric update's attributes: upstream's `Telemetry.record` takes
 /// `domain.*` keys with string values.
 /// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
-pub type MetricAttributes = Vec<(DomainAttribute, String)>;
+pub type MetricAttributes = Vec<(DomainAttribute, Cow<'static, str>)>;

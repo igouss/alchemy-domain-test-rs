@@ -52,8 +52,15 @@ pub(crate) fn judge(rt: &Shared, judging: Judging<'_>) -> Result<Exit<(), Val>, 
             parent: parent.clone(),
             links: Vec::new(),
             attributes: vec![
-                (DomainAttribute::Read.into(), name.as_str().into()),
-                (DomainAttribute::Mode.into(), mode.to_string().into()),
+                (DomainAttribute::Read.into(), name.to_cow().into()),
+                (
+                    DomainAttribute::Mode.into(),
+                    std::borrow::Cow::Borrowed(match mode {
+                        ReadMode::Get => "get",
+                        ReadMode::List => "list",
+                    })
+                    .into(),
+                ),
             ],
             at: rt.now().into(),
         });

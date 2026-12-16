@@ -55,8 +55,8 @@ impl<'a> CallSpan<'a> {
             parent: effects.parent().cloned(),
             links: Vec::new(),
             attributes: vec![
-                (DomainAttribute::System.into(), operation.key.system.as_str().into()),
-                (DomainAttribute::Operation.into(), operation.key.name.as_str().into()),
+                (DomainAttribute::System.into(), operation.key.system.to_cow().into()),
+                (DomainAttribute::Operation.into(), operation.key.name.to_cow().into()),
             ],
             at: effects.now(),
         });
@@ -92,9 +92,9 @@ impl<'a> CallSpan<'a> {
         let outcome = if ok { "ok" } else { "failed" };
         telemetry.count(Counter::ExternalCalls, || {
             vec![
-                (DomainAttribute::System, self.system.to_string()),
-                (DomainAttribute::Operation, self.operation.to_string()),
-                (DomainAttribute::Outcome, outcome.to_string()),
+                (DomainAttribute::System, self.system.to_cow()),
+                (DomainAttribute::Operation, self.operation.to_cow()),
+                (DomainAttribute::Outcome, std::borrow::Cow::Borrowed(outcome)),
             ]
         });
     }

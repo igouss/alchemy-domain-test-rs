@@ -25,11 +25,12 @@ mod scan;
 use scan::{Comment, Line, scan};
 
 /// The crates, by the directory their files are under, and whether a user reaches into them.
-const CRATES: [(&str, bool); 6] = [
+const CRATES: [(&str, bool); 7] = [
     ("src", true),
     ("derive", true),
     ("wasm", true),
     ("examples", true),
+    ("benches", false),
     ("tests", false),
     ("xtask", false),
 ];

@@ -1,4 +1,4 @@
-use std::borrow::Borrow;
+use std::borrow::{Borrow, Cow};
 use std::cmp::Ordering;
 use std::fmt;
 use std::hash::{Hash, Hasher};
@@ -87,6 +87,14 @@ impl Name {
         match &self.0 {
             Repr::Static(name) => name,
             Repr::Shared(name) => name,
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn to_cow(&self) -> Cow<'static, str> {
+        match &self.0 {
+            Repr::Static(name) => Cow::Borrowed(name),
+            Repr::Shared(name) => Cow::Owned(name.to_string()),
         }
     }
 }

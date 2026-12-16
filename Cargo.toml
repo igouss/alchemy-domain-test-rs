@@ -76,6 +76,10 @@ name = "verify"
 path = "tests/verify/main.rs"
 required-features = ["prove"]
 
+[[bench]]
+name = "verify_and_explore"
+harness = false
+
 [features]
 default = ["derive"]
 derive = ["dep:alchemy-domain-derive"]

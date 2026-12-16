@@ -88,7 +88,7 @@ fn run_span(
         parent: None,
         links: cause.into_iter().map(|context| Link { context, attributes: Vec::new() }).collect(),
         attributes: vec![
-            (DomainAttribute::Saga.into(), saga.as_str().into()),
+            (DomainAttribute::Saga.into(), saga.to_cow().into()),
             (DomainAttribute::Key.into(), (*key).into()),
             (DomainAttribute::CorrelationId.into(), (*correlation).into()),
         ],

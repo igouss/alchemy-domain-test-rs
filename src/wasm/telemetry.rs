@@ -180,7 +180,7 @@ fn kind(kind: SpanKind) -> &'static str {
 /// number, a list of strings an array.
 fn value(value: &AttributeValue) -> Result<JsValue, JsValue> {
     Ok(match value {
-        AttributeValue::String(text) => text.as_str().into(),
+        AttributeValue::String(text) => text.as_ref().into(),
         AttributeValue::Int(n) => js::int(*n)?,
         AttributeValue::Float(n) => JsValue::from_f64(*n),
         AttributeValue::Bool(b) => JsValue::from_bool(*b),
@@ -202,7 +202,7 @@ fn attributes(attributes: &Attributes) -> Result<JsValue, JsValue> {
 fn metric_attributes(attributes: &MetricAttributes) -> JsValue {
     let object = Object::new();
     for (key, text) in attributes {
-        let _ = Reflect::set(&object, &key.as_str().into(), &text.as_str().into());
+        let _ = Reflect::set(&object, &key.as_str().into(), &text.as_ref().into());
     }
     object.into()
 }

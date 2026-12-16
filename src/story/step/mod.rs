@@ -46,8 +46,43 @@ pub(in crate::story) fn summarize_all<'v>(
     one_line(&briefs, none)
 }
 
+pub(in crate::story) fn joined<'a>(items: &'a [String], sep: &'a str) -> impl fmt::Display + 'a {
+    fmt::from_fn(move |f| {
+        for (i, item) in items.iter().enumerate() {
+            if i > 0 {
+                f.write_str(sep)?;
+            }
+            f.write_str(item)?;
+        }
+        Ok(())
+    })
+}
+
+pub(in crate::story) fn clipped_joined<'a>(
+    items: &'a [String],
+    sep: &'a str,
+    max: usize,
+) -> impl fmt::Display + 'a {
+    fmt::from_fn(move |f| {
+        let total = items.iter().map(|s| s.chars().count()).sum::<usize>()
+            + sep.chars().count() * items.len().saturating_sub(1);
+        if total <= max {
+            return write!(f, "{}", joined(items, sep));
+        }
+        let chars = items
+            .iter()
+            .enumerate()
+            .flat_map(|(i, s)| (i > 0).then_some(sep).into_iter().chain([s.as_str()]))
+            .flat_map(str::chars);
+        for ch in chars.take(max.saturating_sub(1)) {
+            write!(f, "{ch}")?;
+        }
+        f.write_str("…")
+    })
+}
+
 pub(in crate::story) fn one_line(items: &[String], none: &str) -> String {
-    if items.is_empty() { none.to_string() } else { clip(&items.join(", "), 80) }
+    if items.is_empty() { none.to_string() } else { format!("{}", clipped_joined(items, ", ", 80)) }
 }
 
 pub(in crate::story) fn clip(text: &str, max: usize) -> String {
@@ -328,9 +363,10 @@ impl Step {
             Step::Rejected { rejection } => brief(rejection),
             Step::Replied { reply } => brief(reply),
             Step::State { stream, check } => format!("{}{}", stream.stream, checked(check)),
-            Step::View { view, key, check } => {
-                format!("{view}({key}){}", check.as_ref().map_or(": none".to_string(), checked))
-            }
+            Step::View { view, key, check } => match check {
+                Some(check) => format!("{view}({key}){}", checked(check)),
+                None => format!("{view}({key}): none"),
+            },
             Step::Emitted { view, key, shown, .. } => match shown {
                 Some(shown) => format!("{view}({key}): {}", shown(dialect)),
                 None => format!("{view}({key})"),
@@ -338,43 +374,28 @@ impl Step {
             Step::Streamed { stream, key, shown, .. } => {
                 format!("{}/{key}: {}", stream.name, shown(dialect))
             }
-            Step::Read(step) => format!(
-                "{}({}){}",
-                step.read.of(),
-                step.key,
-                match &step.expect {
-                    ReadExpect::Reads(check) => checked(check),
-                    ReadExpect::Nothing => ": none".to_string(),
-                    ReadExpect::Rejection => String::new(),
+            Step::Read(step) => match &step.expect {
+                ReadExpect::Reads(check) => {
+                    format!("{}({}){}", step.read.of(), step.key, checked(check))
                 }
-            ),
-            Step::Query(step) => format!(
-                "{} {}{}",
-                step.query,
-                brief(&step.input),
-                step.shown
-                    .as_ref()
-                    .map_or_else(String::new, |shown| format!(": {}", shown(dialect)))
-            ),
+                ReadExpect::Nothing => format!("{}({}): none", step.read.of(), step.key),
+                ReadExpect::Rejection => format!("{}({})", step.read.of(), step.key),
+            },
+            Step::Query(step) => match &step.shown {
+                Some(shown) => format!("{} {}: {}", step.query, brief(&step.input), shown(dialect)),
+                None => format!("{} {}", step.query, brief(&step.input)),
+            },
             Step::Call { op, .. } => op.call_name(),
-            Step::Answer { op, answer } => format!(
-                "{} → {}",
-                op.call_name(),
-                match answer {
-                    Exit::Success(value) => brief(value),
-                    Exit::Failure(error) => format!("fail {}", brief(error)),
-                    Exit::Die(_) => "die".to_string(),
-                }
-            ),
-            Step::Returned { op, expected } => format!(
-                "{} → {}",
-                op.call_name(),
-                match expected {
-                    Ending::Returned(value) => brief(value),
-                    Ending::Failed(error) => format!("failed {}", brief(error)),
-                    Ending::Died => "died".to_string(),
-                }
-            ),
+            Step::Answer { op, answer } => match answer {
+                Exit::Success(value) => format!("{} → {}", op.call_name(), brief(value)),
+                Exit::Failure(error) => format!("{} → fail {}", op.call_name(), brief(error)),
+                Exit::Die(_) => format!("{} → die", op.call_name()),
+            },
+            Step::Returned { op, expected } => match expected {
+                Ending::Returned(value) => format!("{} → {}", op.call_name(), brief(value)),
+                Ending::Failed(error) => format!("{} → failed {}", op.call_name(), brief(error)),
+                Ending::Died => format!("{} → died", op.call_name()),
+            },
             Step::Clock { at } => at.describe(),
             Step::Advance { by } => by.describe(),
             Step::Shred { subject } => subject.clone(),

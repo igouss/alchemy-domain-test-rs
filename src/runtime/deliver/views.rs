@@ -110,9 +110,9 @@ impl Inner {
                 if died.is_none() {
                     setup.telemetry.count(Counter::Runs, || {
                         vec![
-                            (DomainAttribute::Kind, "view".to_string()),
-                            (DomainAttribute::Consumer, view.name.to_string()),
-                            (DomainAttribute::Outcome, "ok".to_string()),
+                            (DomainAttribute::Kind, std::borrow::Cow::Borrowed("view")),
+                            (DomainAttribute::Consumer, view.name.to_cow()),
+                            (DomainAttribute::Outcome, std::borrow::Cow::Borrowed("ok")),
                         ]
                     });
                 }
@@ -226,7 +226,7 @@ impl Inner {
 /// `observe`, Kernel.ts): the commit's child, with the delivery's attributes.
 fn view_span(view: &ViewSpec, key: &str, delivery: &Delivery, now: Moment) -> SpanStart {
     let mut attributes: Attributes = vec![
-        (DomainAttribute::View.into(), view.name.as_str().into()),
+        (DomainAttribute::View.into(), view.name.to_cow().into()),
         (DomainAttribute::Key.into(), key.into()),
         (DomainAttribute::Batch.into(), 1_i64.into()),
     ];

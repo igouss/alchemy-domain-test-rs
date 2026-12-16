@@ -189,7 +189,7 @@ fn schedule_span(
         parent,
         links: Vec::new(),
         attributes: vec![
-            (DomainAttribute::Aggregate.into(), aggregate.name.as_str().into()),
+            (DomainAttribute::Aggregate.into(), aggregate.name.to_cow().into()),
             (DomainAttribute::CommandId.into(), command_id.into()),
             (DomainAttribute::CorrelationId.into(), correlation.into()),
         ],

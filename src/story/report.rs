@@ -1,4 +1,4 @@
-use super::step::clip;
+use super::step::{clipped_joined, joined};
 use crate::block::StreamRef;
 use crate::definition::DefinitionError;
 use crate::dynamic::Fault;
@@ -175,11 +175,18 @@ impl StoryFailure {
     /// only another one fails it, without the step list.
     #[must_use]
     pub fn reason(&self) -> String {
-        let why = &self.0.failed.message;
         match self.0.order.as_slice() {
-            [] => why.clone(),
-            order => format!("{why}\n  in another order of concurrent work: {}", order.join("; ")),
+            [] => self.0.failed.message.clone(),
+            _ => format!("{}", fmt::from_fn(|f| self.write_reason(f))),
         }
+    }
+
+    fn write_reason(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0.failed.message)?;
+        if !self.0.order.is_empty() {
+            write!(f, "\n  in another order of concurrent work: {}", joined(&self.0.order, "; "))?;
+        }
+        Ok(())
     }
 
     /// How far the story got with each step.
@@ -220,12 +227,17 @@ impl fmt::Debug for StoryFailure {
 impl fmt::Display for StoryFailure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let Failure { failed, steps, shown, .. } = &*self.0;
-        f.write_str(&self.reason())?;
+        self.write_reason(f)?;
         match shown {
             Shown::Reason => Ok(()),
-            Shown::Steps => write!(f, "\n\n{}", render_steps(failed, steps).join("\n")),
+            Shown::Steps => {
+                f.write_str("\n\n")?;
+                write_steps(f, failed, steps)?;
+                Ok(())
+            }
             Shown::StepsAndEvents(events) => {
-                write!(f, "\n\n{}", render_report(failed, steps, events))
+                f.write_str("\n\n")?;
+                write_report(f, failed, steps, events)
             }
         }
     }
@@ -434,62 +446,91 @@ impl StoryFailure {
     }
 }
 
-fn render_report(
+fn digits(mut n: usize) -> usize {
+    let mut width = 1;
+    while n >= 10 {
+        n /= 10;
+        width += 1;
+    }
+    width
+}
+
+fn write_report(
+    f: &mut fmt::Formatter<'_>,
     failure: &StepFailed,
     steps: &[StepReport],
     events: &[(StreamRef, Vec<String>)],
-) -> String {
-    let mut lines = render_steps(failure, steps);
-    lines.push("  events so far".to_string());
+) -> fmt::Result {
+    if write_steps(f, failure, steps)? {
+        f.write_str("\n")?;
+    }
+    f.write_str("  events so far")?;
     if events.is_empty() {
-        lines.push("    nothing".to_string());
+        f.write_str("\n    nothing")?;
     }
     for (stream, tags) in events {
-        lines.push(format!(
-            "    {stream}: {}",
-            if tags.is_empty() { "nothing".to_string() } else { clip(&tags.join(" → "), 120) }
-        ));
+        if tags.is_empty() {
+            write!(f, "\n    {stream}: nothing")?;
+        } else {
+            write!(f, "\n    {stream}: {}", clipped_joined(tags, " → ", 120))?;
+        }
     }
-    lines.join("\n")
+    Ok(())
 }
 
-fn render_steps(failure: &StepFailed, steps: &[StepReport]) -> Vec<String> {
-    let width = steps.len().to_string().len();
-    let mut lines: Vec<String> = Vec::new();
+fn write_steps(
+    f: &mut fmt::Formatter<'_>,
+    failure: &StepFailed,
+    steps: &[StepReport],
+) -> Result<bool, fmt::Error> {
+    let width = digits(steps.len());
+    let mut wrote = false;
     for s in steps {
         let mark = match s.status {
             StepStatus::Passed => "✓",
             StepStatus::Failed => "✗",
             StepStatus::NotRun => " ",
         };
-        let head = format!("  {mark} {:>width$} {:<10} ", s.step, s.kind);
-        let indent = " ".repeat(head.chars().count());
-        if s.status != StepStatus::Failed {
-            lines.push(format!("{head}{}", s.summary).trim_end().to_string());
-            continue;
+        let head_w = 6 + width + s.kind.as_str().len().max(10);
+        if wrote {
+            f.write_str("\n")?;
         }
-        if let Some(Mismatch { about, expected, actual }) = failure.compared.as_deref() {
+        wrote = true;
+        if s.status == StepStatus::Failed
+            && let Some(Mismatch { about, expected, actual }) = failure.compared.as_deref()
+        {
             // `Ref: expected X` / `     got      Y`, with the ref (if any) kept in front.
-            let label = about.as_ref().map_or(String::new(), |about| format!("{about}: "));
-            lines.push(format!("{head}{label}expected {expected}"));
-            lines.push(format!("{indent}{}got      {actual}", " ".repeat(label.chars().count())));
+            let label_w = about.as_ref().map_or(0, |a| a.chars().count() + 2);
+            write!(f, "  {mark} {:>width$} {:<10} ", s.step, s.kind)?;
+            if let Some(about) = about {
+                write!(f, "{about}: ")?;
+            }
+            write!(f, "expected {expected}\n{:head_w$}{:label_w$}got      {actual}", "", "")?;
+        } else if s.summary.trim_end().is_empty() {
+            write!(f, "  {mark} {:>width$} {}", s.step, s.kind)?;
         } else {
-            lines.push(format!("{head}{}", s.summary).trim_end().to_string());
+            write!(f, "  {mark} {:>width$} {:<10} {}", s.step, s.kind, s.summary.trim_end())?;
         }
-        if let Some(detail) = &failure.detail {
-            lines.push(format!("{indent}{detail}"));
+        if s.status == StepStatus::Failed
+            && let Some(detail) = &failure.detail
+        {
+            write!(f, "\n{:head_w$}{detail}", "")?;
         }
     }
     if failure.at == FailedAt::End {
-        let head = format!("  ✗ {} {:<10} ", " ".repeat(width), "end");
+        let head_w = 16 + width;
         let mut detail = failure.detail.as_deref().unwrap_or("").lines();
+        if wrote {
+            f.write_str("\n")?;
+        }
+        wrote = true;
         match detail.next() {
-            Some(first) => lines.push(format!("{head}{first}")),
-            None => lines.push(head.trim_end().to_string()),
+            Some(first) => write!(f, "  ✗ {:width$} {:<10} {first}", "", "end")?,
+            None => write!(f, "  ✗ {:width$} end", "")?,
         }
         for line in detail {
-            lines.push(format!("{}{line}", " ".repeat(head.chars().count())));
+            write!(f, "\n{:head_w$}{line}", "")?;
         }
     }
-    lines
+    Ok(wrote)
 }

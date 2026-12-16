@@ -202,7 +202,15 @@ impl<'a> StoryRun<'a, '_> {
             detail: Some(loose.join("\n")),
             ..at_end(format!(
                 "committed events no step asserts (assert them with then): {}",
-                loose.join("; ")
+                std::fmt::from_fn(|f| {
+                    for (i, item) in loose.iter().enumerate() {
+                        if i > 0 {
+                            f.write_str("; ")?;
+                        }
+                        f.write_str(item)?;
+                    }
+                    Ok(())
+                })
             ))
         })
     }
@@ -225,11 +233,11 @@ impl<'a> StoryRun<'a, '_> {
                 .iter()
                 .position(|commit| *commit == (at, stream.events[from].seq))
                 .and_then(|c| self.committed_at.get(c));
-            loose.push(format!(
-                "{name}: {}{}",
-                summarize_all(dialect, rest, "nothing new"),
-                first.map_or(String::new(), |step| format!(" (from step {step})"))
-            ));
+            let summary = summarize_all(dialect, rest, "nothing new");
+            loose.push(match first {
+                Some(step) => format!("{name}: {summary} (from step {step})"),
+                None => format!("{name}: {summary}"),
+            });
         }
         loose
     }

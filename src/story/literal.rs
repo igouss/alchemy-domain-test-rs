@@ -210,7 +210,7 @@ impl Literal<&'static str> for Defect {
 
 impl Literal<&'static str> for AttributeValue {
     fn from_literal(value: &'static str) -> AttributeValue {
-        AttributeValue::String(value.to_owned())
+        AttributeValue::String(std::borrow::Cow::Borrowed(value))
     }
 }
 

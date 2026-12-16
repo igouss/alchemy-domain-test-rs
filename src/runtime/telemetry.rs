@@ -6,6 +6,7 @@ use crate::telemetry::{
     ActiveSpan, Counter, DomainAttribute, Histogram, Instruments, MetricAttributes, SpanContext,
     SpanExit, SpanStart,
 };
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 
 use super::{Inner, Moment, RunStatus, TaskKey};
@@ -224,13 +225,15 @@ impl TaskSpan {
             Consumer::Policy { policy, committed } => {
                 self.telemetry.observe(Histogram::Lag, millis_between(*committed, now), || {
                     vec![
-                        (DomainAttribute::Kind, "policy".to_string()),
-                        (DomainAttribute::Consumer, policy.to_string()),
+                        (DomainAttribute::Kind, Cow::Borrowed("policy")),
+                        (DomainAttribute::Consumer, policy.to_cow()),
                     ]
                 });
                 let outcome = match worst {
-                    Ended::Ok => "ok",
-                    Ended::Rejected(_) | Ended::Interrupted | Ended::Died(_) => "failed",
+                    Ended::Ok => Cow::Borrowed("ok"),
+                    Ended::Rejected(_) | Ended::Interrupted | Ended::Died(_) => {
+                        Cow::Borrowed("failed")
+                    }
                 };
                 ("policy", policy, outcome)
             }
@@ -239,18 +242,18 @@ impl TaskSpan {
                 // count `ok`; a defect is counted as one, as a query's is.
                 let outcome = match &worst {
                     // Upstream's `outcomeOf` finds no failure in an interruption.
-                    Ended::Ok | Ended::Interrupted => "ok",
-                    Ended::Rejected(rejection) => rejection.tag(),
-                    Ended::Died(_) => "defect",
+                    Ended::Ok | Ended::Interrupted => Cow::Borrowed("ok"),
+                    Ended::Rejected(rejection) => Cow::Owned(rejection.tag().to_string()),
+                    Ended::Died(_) => Cow::Borrowed("defect"),
                 };
                 ("saga", saga, outcome)
             }
         };
         self.telemetry.count(Counter::Runs, || {
             vec![
-                (DomainAttribute::Kind, kind.to_string()),
-                (DomainAttribute::Consumer, consumer.to_string()),
-                (DomainAttribute::Outcome, outcome.to_string()),
+                (DomainAttribute::Kind, Cow::Borrowed(kind)),
+                (DomainAttribute::Consumer, consumer.to_cow()),
+                (DomainAttribute::Outcome, outcome),
             ]
         });
     }

@@ -45,7 +45,7 @@ fn linked(span: &RecordedSpan) -> Vec<&SpanContext> {
 /// A string attribute.
 fn text(span: &RecordedSpan, key: DomainAttribute) -> Option<String> {
     match span.attribute(key) {
-        Some(AttributeValue::String(text)) => Some(text.clone()),
+        Some(AttributeValue::String(text)) => Some(text.clone().into_owned()),
         _ => None,
     }
 }

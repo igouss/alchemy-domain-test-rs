@@ -214,11 +214,14 @@ impl Runs for ModelRuns<'_> {
 }
 
 impl Done<ModelRuns<'_>> {
-    fn broke(&mut self, rule: &RuleId, detail: impl Into<String>) {
+    fn broke(&mut self, rule: &RuleId, detail: impl FnOnce() -> String) {
+        if self.findings.iter().any(|finding| finding.property == *rule) {
+            return;
+        }
         self.findings.push(Finding {
             property: rule.clone(),
             length: length(&self.trace),
-            detail: detail.into(),
+            detail: detail(),
             shown: self.trace.clone(),
             out_of_order: false,
         });
@@ -277,7 +280,7 @@ impl ModelRuns<'_> {
     fn inspect(&self, rt: &Shared, done: &mut Done<Self>, at_rest: bool) -> Result<(), Stopped> {
         let violations = std::mem::take(&mut rt.state_mut().violations);
         for violation in violations {
-            done.broke(&violation.rule, violation.detail);
+            done.broke(&violation.rule, || violation.detail);
         }
         let inner = rt.state();
         if let Some(death) = inner.deaths.first() {
@@ -297,7 +300,7 @@ impl ModelRuns<'_> {
             done.look(Looked::Held(rule.id.clone()));
             match rule.holds_in(model, &inner) {
                 Ok(true) => {}
-                Ok(false) => done.broke(&rule.id, rule.unheld()),
+                Ok(false) => done.broke(&rule.id, || rule.unheld().to_string()),
                 Err(misread) => return self.died(done, misread.to_string()),
             }
         }
@@ -331,17 +334,17 @@ impl ModelRuns<'_> {
             let sent = (sending.send(rt, &format!("verify:{}", n + 1), &services))
                 .map_err(|undecided| undecided.to_string())
                 .and_then(|sent| sent.map_err(|reused| reused.to_string()));
-            done.doing = None;
+            let sent_cmd = done.doing.take().unwrap_or_else(|| sending.clone());
             match sent {
-                Ok(Outcome::Accepted(_)) => done.trace.push(Did::Sent(sending.clone(), None)),
+                Ok(Outcome::Accepted(_)) => done.trace.push(Did::Sent(sent_cmd, None)),
                 Ok(Outcome::Rejected(rejection)) => {
-                    done.trace.push(Did::Sent(sending.clone(), Some(rejection)));
+                    done.trace.push(Did::Sent(sent_cmd, Some(rejection)));
                 }
                 Err(detail) => {
                     // The story ends with the command that broke the rule: sent
                     // again, it fails the same way. A host callback's fault halts
                     // the run: the model did not settle, whatever the command was.
-                    done.trace.push(Did::Sent(sending.clone(), None));
+                    done.trace.push(Did::Sent(sent_cmd, None));
                     let rule = if rt.state().fault.is_some() {
                         RuleKind::Settles
                     } else {

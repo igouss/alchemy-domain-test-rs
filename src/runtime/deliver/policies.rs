@@ -189,7 +189,7 @@ fn reaction_span(
     let delivery = delivery.clone();
     TaskSpan::new(telemetry, consumer, move |at| {
         let mut attributes = vec![
-            (DomainAttribute::Policy.into(), name.as_str().into()),
+            (DomainAttribute::Policy.into(), name.to_cow().into()),
             (DomainAttribute::Key.into(), key.into()),
         ];
         attributes.extend(delivery.attributes());

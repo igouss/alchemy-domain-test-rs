@@ -42,7 +42,7 @@ pub(crate) fn ask(rt: &Shared, asking: Asking<'_>) -> Result<Exit<Val, Val>, Fau
         kind: SpanKind::Internal,
         parent,
         links: Vec::new(),
-        attributes: vec![(DomainAttribute::Query.into(), name.as_str().into())],
+        attributes: vec![(DomainAttribute::Query.into(), name.to_cow().into())],
         at: rt.now().into(),
     });
     let sent = unprovided(&model.queries[query].context, services);
@@ -86,11 +86,11 @@ fn answered(
     now: Moment,
 ) {
     let outcome = match answer {
-        Ok(Exit::Success(_)) => "ok",
-        Ok(Exit::Failure(rejection)) => rejection.tag(),
-        Ok(Exit::Die(_)) | Err(_) => "defect",
+        Ok(Exit::Success(_)) => std::borrow::Cow::Borrowed("ok"),
+        Ok(Exit::Failure(rejection)) => std::borrow::Cow::Owned(rejection.tag().to_string()),
+        Ok(Exit::Die(_)) | Err(_) => std::borrow::Cow::Borrowed("defect"),
     };
-    telemetry::annotate(span, DomainAttribute::Outcome, outcome);
+    telemetry::annotate(span, DomainAttribute::Outcome, outcome.clone());
     telemetry.end(span, now, || match answer {
         Ok(Exit::Success(_)) => SpanExit::Success,
         Ok(Exit::Failure(rejection)) => SpanExit::Failure(format!("{rejection:?}")),
@@ -98,9 +98,6 @@ fn answered(
         Err(fault) => SpanExit::Defect(fault.halting().to_string()),
     });
     telemetry.count(Counter::Queries, || {
-        vec![
-            (DomainAttribute::Query, query.to_string()),
-            (DomainAttribute::Outcome, outcome.to_string()),
-        ]
+        vec![(DomainAttribute::Query, query.to_cow()), (DomainAttribute::Outcome, outcome)]
     });
 }

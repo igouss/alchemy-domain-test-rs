@@ -10,6 +10,7 @@ use crate::telemetry::{
     ActiveSpan, Attributes, Counter, Decider, DomainAttribute, Histogram, Link, SpanExit, SpanKind,
     SpanName, SpanStart,
 };
+use std::borrow::Cow;
 
 use super::{At, Decided, Parent, SendMeta, Sent, Undecided};
 
@@ -36,10 +37,10 @@ pub(super) fn send_started(model: &ModelDef, at: &At, meta: &SendMeta, now: Mome
     let (decider, name, _) = decider(model, at);
     let mut attributes: Attributes = match at {
         At::Aggregate { id, .. } => vec![
-            (DomainAttribute::Aggregate.into(), name.as_str().into()),
+            (DomainAttribute::Aggregate.into(), name.to_cow().into()),
             (DomainAttribute::Id.into(), id.as_str().into()),
         ],
-        At::Decision { .. } => vec![(DomainAttribute::Decision.into(), name.as_str().into())],
+        At::Decision { .. } => vec![(DomainAttribute::Decision.into(), name.to_cow().into())],
     };
     attributes.extend(meta_attributes(meta));
     SpanStart {
@@ -70,7 +71,7 @@ pub(super) fn send_ended(
     match (span, sent) {
         (Some(span), Ok(Ok(decided))) => span.set(DomainAttribute::Outcome, outcome(decided)),
         // Not applied, and answered so: an outcome, as upstream's span records it.
-        (Some(span), Ok(Err(_))) => span.set(DomainAttribute::Outcome, "reused"),
+        (Some(span), Ok(Err(_))) => span.set(DomainAttribute::Outcome, Cow::Borrowed("reused")),
         _ => {}
     }
     telemetry.end(span, now, || match sent {
@@ -79,10 +80,10 @@ pub(super) fn send_ended(
     });
 }
 
-fn outcome(decided: &Decided) -> &str {
+fn outcome(decided: &Decided) -> Cow<'static, str> {
     match decided {
-        Ok(_) => "accepted",
-        Err(rejection) => rejection.tag(),
+        Ok(_) => Cow::Borrowed("accepted"),
+        Err(rejection) => Cow::Owned(rejection.tag().to_string()),
     }
 }
 
@@ -99,8 +100,8 @@ pub(super) fn decide_started(model: &ModelDef, at: &At, meta: &SendMeta, now: Mo
     let (decider, name, command) = decider(model, at);
     let mut attributes: Attributes = match at {
         At::Aggregate { id, .. } => vec![
-            (DomainAttribute::Aggregate.into(), name.as_str().into()),
-            (DomainAttribute::Command.into(), command.as_str().into()),
+            (DomainAttribute::Aggregate.into(), name.to_cow().into()),
+            (DomainAttribute::Command.into(), command.to_cow().into()),
             (DomainAttribute::Id.into(), id.as_str().into()),
             (
                 DomainAttribute::Stream.into(),
@@ -108,8 +109,8 @@ pub(super) fn decide_started(model: &ModelDef, at: &At, meta: &SendMeta, now: Mo
             ),
         ],
         At::Decision { .. } => vec![
-            (DomainAttribute::Decision.into(), name.as_str().into()),
-            (DomainAttribute::Command.into(), command.as_str().into()),
+            (DomainAttribute::Decision.into(), name.to_cow().into()),
+            (DomainAttribute::Command.into(), command.to_cow().into()),
         ],
     };
     attributes.extend(meta_attributes(meta));
@@ -154,7 +155,7 @@ pub(super) fn committed(
     now: Timestamp,
 ) {
     if let Some(span) = span {
-        span.set(DomainAttribute::Outcome, "accepted");
+        span.set(DomainAttribute::Outcome, Cow::Borrowed("accepted"));
         span.set(DomainAttribute::Events, tags.len());
         if let Some(version) = version {
             span.set(DomainAttribute::Version, version);
@@ -167,8 +168,8 @@ pub(super) fn committed(
     for tag in tags {
         telemetry.count(Counter::Events, || {
             vec![
-                (DomainAttribute::Aggregate, aggregate.to_string()),
-                (DomainAttribute::Event, tag.clone()),
+                (DomainAttribute::Aggregate, aggregate.to_cow()),
+                (DomainAttribute::Event, Cow::Owned(tag.clone())),
             ]
         });
     }
@@ -196,13 +197,13 @@ pub(super) fn decided(
     let (_, aggregate, command) = self::decider(model, at);
     let of = || {
         vec![
-            (DomainAttribute::Aggregate, aggregate.to_string()),
-            (DomainAttribute::Command, command.to_string()),
+            (DomainAttribute::Aggregate, aggregate.to_cow()),
+            (DomainAttribute::Command, command.to_cow()),
         ]
     };
     telemetry.count(Counter::Commands, || {
         let mut attributes = of();
-        attributes.push((DomainAttribute::Outcome, outcome(decided).to_string()));
+        attributes.push((DomainAttribute::Outcome, outcome(decided)));
         attributes
     });
     let duration = millis_between(started, now);

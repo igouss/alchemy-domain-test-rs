@@ -210,7 +210,7 @@ impl Inner {
                 }));
             }
             let mut attributes = vec![
-                (DomainAttribute::Projection.into(), projection.as_str().into()),
+                (DomainAttribute::Projection.into(), projection.to_cow().into()),
                 (DomainAttribute::Key.into(), key.into()),
                 (DomainAttribute::Batch.into(), rows.len().into()),
             ];
@@ -243,20 +243,20 @@ impl Inner {
         let now = self.now;
         let consumer = || {
             vec![
-                (DomainAttribute::Kind, "projection".to_string()),
-                (DomainAttribute::Consumer, projection.to_string()),
+                (DomainAttribute::Kind, std::borrow::Cow::Borrowed("projection")),
+                (DomainAttribute::Consumer, projection.to_cow()),
             ]
         };
         for given in rows.iter().map(Row::given) {
             telemetry.observe(Histogram::Lag, millis_between(given.at, now), consumer);
         }
         telemetry.observe(Histogram::ProjectionBatchSize, rows.len() as u64, || {
-            vec![(DomainAttribute::Consumer, projection.to_string())]
+            vec![(DomainAttribute::Consumer, projection.to_cow())]
         });
         let outcome = if handled.is_ok() { "ok" } else { "failed" };
         telemetry.count(Counter::Runs, || {
             let mut attributes = consumer();
-            attributes.push((DomainAttribute::Outcome, outcome.to_string()));
+            attributes.push((DomainAttribute::Outcome, std::borrow::Cow::Borrowed(outcome)));
             attributes
         });
         telemetry.end(span, now, || match handled {

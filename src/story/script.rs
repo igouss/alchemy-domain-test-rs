@@ -313,7 +313,18 @@ fn duration(by: Duration) -> impl fmt::Display {
 pub(crate) fn together(values: &[String]) -> String {
     match values {
         [one] => one.clone(),
-        several => format!("({})", several.join(", ")),
+        several => format!(
+            "({})",
+            fmt::from_fn(|f| {
+                for (i, value) in several.iter().enumerate() {
+                    if i > 0 {
+                        f.write_str(", ")?;
+                    }
+                    f.write_str(value)?;
+                }
+                Ok(())
+            })
+        ),
     }
 }
 

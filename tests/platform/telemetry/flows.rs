@@ -251,13 +251,17 @@ fn a_given_step_sends_and_decides_nothing() {
         assert_eq!((parent(&span), linked(&span).len()), (None, 0));
         assert_eq!(text(&span, DomainAttribute::CorrelationId).as_deref(), Some("given"));
     }
-    let ran = |consumer: &str| {
+    let ran = |consumer: &'static str| {
         let attributes = [
             (DomainAttribute::Kind, "projection"),
             (DomainAttribute::Consumer, consumer),
             (DomainAttribute::Outcome, "ok"),
         ];
-        (Counter::Runs, attributes.map(|(key, value)| (key, value.to_string())).to_vec(), 1)
+        (
+            Counter::Runs,
+            attributes.map(|(key, value)| (key, std::borrow::Cow::Borrowed(value))).to_vec(),
+            1,
+        )
     };
     assert_eq!(recorder.counters(), ["Ledger", "BalanceCards", "AccountCards"].map(ran));
     all_ended_well(&recorder);

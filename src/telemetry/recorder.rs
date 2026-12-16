@@ -50,7 +50,7 @@ use std::rc::Rc;
 ///     // A rejection is an outcome: its span ends as any other, and says which.
 ///     assert!(matches!(refused.status, SpanStatus::Ended { exit: SpanExit::Success, .. }));
 ///     let outcome = refused.attribute(DomainAttribute::Outcome);
-///     assert_eq!(outcome, Some(&AttributeValue::String("TooLarge".to_string())));
+///     assert_eq!(outcome, Some(&AttributeValue::from("TooLarge")));
 ///     // A projection is not part of the trace whose events it takes: it links to it.
 ///     let ledger = recorder.one("Domain.projection Ledger")?;
 ///     assert!(matches!(&ledger.links[..], [Link { context, .. }] if *context == accepted.context));
@@ -274,7 +274,9 @@ impl Recorder {
 
 fn same(set: &MetricAttributes, attributes: &[(DomainAttribute, &str)]) -> bool {
     set.len() == attributes.len()
-        && attributes.iter().all(|(key, value)| set.iter().any(|(k, v)| k == key && v == value))
+        && attributes
+            .iter()
+            .all(|(key, value)| set.iter().any(|(k, v)| k == key && v.as_ref() == *value))
 }
 
 impl Tracer for Recorder {

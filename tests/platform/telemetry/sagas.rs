@@ -185,7 +185,7 @@ fn a_run_still_waiting_when_the_story_ends_ends_interrupted() {
     // The run did not end, so it is not counted.
     let saga_runs = recorder.counters().into_iter().filter(|(counter, attributes, _)| {
         *counter == Counter::Runs
-            && attributes.contains(&(DomainAttribute::Kind, "saga".to_string()))
+            && attributes.contains(&(DomainAttribute::Kind, std::borrow::Cow::Borrowed("saga")))
     });
     assert_eq!(saga_runs.count(), 0);
 }

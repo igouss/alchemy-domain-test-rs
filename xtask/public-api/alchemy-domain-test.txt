@@ -2343,7 +2343,7 @@ pub fn alchemy_domain_test::symbolic::assume(bool)
 pub fn alchemy_domain_test::symbolic::choose(usize) -> usize
 pub mod alchemy_domain_test::telemetry
 pub enum alchemy_domain_test::telemetry::AttributeKey
-pub alchemy_domain_test::telemetry::AttributeKey::Annotation(alloc::string::String)
+pub alchemy_domain_test::telemetry::AttributeKey::Annotation(alloc::borrow::Cow<'static, str>)
 pub alchemy_domain_test::telemetry::AttributeKey::Domain(alchemy_domain_test::telemetry::DomainAttribute)
 impl alchemy_domain_test::telemetry::AttributeKey
 pub fn alchemy_domain_test::telemetry::AttributeKey::as_str(&self) -> &str
@@ -2356,6 +2356,8 @@ impl core::convert::From<&str> for alchemy_domain_test::telemetry::AttributeKey
 pub fn alchemy_domain_test::telemetry::AttributeKey::from(&str) -> alchemy_domain_test::telemetry::AttributeKey
 impl core::convert::From<alchemy_domain_test::telemetry::DomainAttribute> for alchemy_domain_test::telemetry::AttributeKey
 pub fn alchemy_domain_test::telemetry::AttributeKey::from(alchemy_domain_test::telemetry::DomainAttribute) -> alchemy_domain_test::telemetry::AttributeKey
+impl core::convert::From<alloc::borrow::Cow<'static, str>> for alchemy_domain_test::telemetry::AttributeKey
+pub fn alchemy_domain_test::telemetry::AttributeKey::from(alloc::borrow::Cow<'static, str>) -> alchemy_domain_test::telemetry::AttributeKey
 impl core::convert::From<alloc::string::String> for alchemy_domain_test::telemetry::AttributeKey
 pub fn alchemy_domain_test::telemetry::AttributeKey::from(alloc::string::String) -> alchemy_domain_test::telemetry::AttributeKey
 impl core::fmt::Debug for alchemy_domain_test::telemetry::AttributeKey
@@ -2368,7 +2370,7 @@ pub fn alchemy_domain_test::telemetry::AttributeKey::hash<H: core::hash::Hasher>
 pub alchemy_domain_test::telemetry::AttributeValue::Bool(bool)
 pub alchemy_domain_test::telemetry::AttributeValue::Float(f64)
 pub alchemy_domain_test::telemetry::AttributeValue::Int(i64)
-pub alchemy_domain_test::telemetry::AttributeValue::String(alloc::string::String)
+pub alchemy_domain_test::telemetry::AttributeValue::String(alloc::borrow::Cow<'static, str>)
 pub alchemy_domain_test::telemetry::AttributeValue::Strings(alloc::vec::Vec<alloc::string::String>)
 impl alchemy_domain_test::story::Literal<&'static str> for alchemy_domain_test::telemetry::AttributeValue
 pub fn alchemy_domain_test::telemetry::AttributeValue::from_literal(&'static str) -> alchemy_domain_test::telemetry::AttributeValue
@@ -2390,6 +2392,8 @@ impl core::convert::From<alchemy_domain_test::Int> for alchemy_domain_test::tele
 pub fn alchemy_domain_test::telemetry::AttributeValue::from(alchemy_domain_test::Int) -> alchemy_domain_test::telemetry::AttributeValue
 impl core::convert::From<alchemy_domain_test::Str> for alchemy_domain_test::telemetry::AttributeValue
 pub fn alchemy_domain_test::telemetry::AttributeValue::from(alchemy_domain_test::Str) -> alchemy_domain_test::telemetry::AttributeValue
+impl core::convert::From<alloc::borrow::Cow<'static, str>> for alchemy_domain_test::telemetry::AttributeValue
+pub fn alchemy_domain_test::telemetry::AttributeValue::from(alloc::borrow::Cow<'static, str>) -> alchemy_domain_test::telemetry::AttributeValue
 impl core::convert::From<alloc::string::String> for alchemy_domain_test::telemetry::AttributeValue
 pub fn alchemy_domain_test::telemetry::AttributeValue::from(alloc::string::String) -> alchemy_domain_test::telemetry::AttributeValue
 impl core::convert::From<alloc::vec::Vec<alloc::string::String>> for alchemy_domain_test::telemetry::AttributeValue
@@ -2775,7 +2779,7 @@ pub fn alchemy_domain_test::telemetry::Recorder::end(&self, &alchemy_domain_test
 pub fn alchemy_domain_test::telemetry::Recorder::event(&self, &alchemy_domain_test::telemetry::SpanContext, &str, alchemy_domain_test::Timestamp, alchemy_domain_test::telemetry::Attributes)
 pub fn alchemy_domain_test::telemetry::Recorder::start(&self, alchemy_domain_test::telemetry::SpanStart) -> core::option::Option<alchemy_domain_test::telemetry::SpanContext>
 pub type alchemy_domain_test::telemetry::Attributes = alloc::vec::Vec<(alchemy_domain_test::telemetry::AttributeKey, alchemy_domain_test::telemetry::AttributeValue)>
-pub type alchemy_domain_test::telemetry::MetricAttributes = alloc::vec::Vec<(alchemy_domain_test::telemetry::DomainAttribute, alloc::string::String)>
+pub type alchemy_domain_test::telemetry::MetricAttributes = alloc::vec::Vec<(alchemy_domain_test::telemetry::DomainAttribute, alloc::borrow::Cow<'static, str>)>
 pub mod alchemy_domain_test::time
 pub enum alchemy_domain_test::time::ClockAt
 pub alchemy_domain_test::time::ClockAt::At(alchemy_domain_test::Timestamp)
