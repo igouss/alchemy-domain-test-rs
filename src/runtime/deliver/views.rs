@@ -51,18 +51,18 @@ impl Inner {
     pub(super) fn fold(
         &mut self,
         setup: &Setup,
-        at: usize,
-        view: &ViewSpec,
-        source: &ViewSourceSpec,
+        (at, s): (usize, usize),
         delivery: &Delivery,
         mode: FoldMode,
-    ) -> Vec<Delivery> {
-        let mut out = Vec::new();
+        out: &mut Vec<Delivery>,
+    ) {
+        let view = &setup.model.views[at];
+        let source = &view.sources[s];
         if !source.on.holds(delivery.event.tag()) {
-            return out;
+            return;
         }
         let Some(targets) = self.answered((source.keys)(&delivery.delivered())) else {
-            return out;
+            return;
         };
         let keeps_folds =
             setup.model.keeps_folds() && matches!(delivery.source.origin(), Origin::Aggregate(_));
@@ -104,7 +104,7 @@ impl Inner {
                 None
             };
             let fold = KeyFold { view, source, delivery, key: &key, routes, mode };
-            let result = self.fold_key(&setup.unit, fold, &mut out);
+            let result = self.fold_key(&setup.unit, fold, out);
             if traced {
                 let died = result.err();
                 if died.is_none() {
@@ -122,10 +122,9 @@ impl Inner {
                 });
             }
             if self.fault.is_some() {
-                return out;
+                return;
             }
         }
-        out
     }
 
     /// Fold one delivery into one key, route by route, and queue what it

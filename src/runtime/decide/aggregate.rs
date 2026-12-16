@@ -57,7 +57,7 @@ impl Deciding<'_> {
         let count = events.len() as u64;
         let (after, version) = {
             let mut inner = rt.state_mut();
-            inner.record(setup, aggregate, id, events.clone(), self.cause, Provenance::Decided);
+            inner.record(setup, aggregate, id, &events, self.cause, Provenance::Decided);
             let after = inner.state(self.model, aggregate, id);
             if let Some(before) = &before {
                 let step = StepVal {

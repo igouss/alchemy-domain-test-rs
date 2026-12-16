@@ -150,7 +150,7 @@ impl Inner {
             .map_err(|defect| RewriteFailure::Archive(spec.name.clone(), defect))?;
         // The roll-up is history, its own flow, in no span (upstream's `commitRollup`).
         let rollup = Provenance::Rollup { replaces: before };
-        self.record(setup, a, id, events, &Cause::untraced(&command_id), rollup);
+        self.record(setup, a, id, &events, &Cause::untraced(&command_id), rollup);
         let instance = &mut self.streams[at];
         instance.events.retain(|recorded| recorded.seq > before);
         instance.compacted = instance.version;

@@ -2,6 +2,7 @@ use crate::block::StreamRef;
 use crate::runtime::{
     self, Access, Accesses, Ready, Runtime, RuntimeFailure, Scheduler, Unbuilt, Unit, new_runtime,
 };
+use std::collections::VecDeque;
 
 use super::{
     Config, FailedAt, Halt, MAX_ORDERS, START, Step, StepFailed, StoryFailure, report, run_steps,
@@ -13,7 +14,7 @@ pub(super) struct Choice {
     pub(super) chosen: Unit,
     /// Units already tried first here, and those still to try.
     pub(super) done: Vec<Unit>,
-    pub(super) todo: Vec<Unit>,
+    pub(super) todo: VecDeque<Unit>,
 }
 
 impl Choice {
@@ -45,7 +46,7 @@ impl Scheduler for Explorer {
                 ready: ready.to_vec(),
                 chosen: ready[index].unit.clone(),
                 done: vec![ready[index].unit.clone()],
-                todo: Vec::new(),
+                todo: VecDeque::new(),
             });
         }
         self.depth += 1;
@@ -98,7 +99,7 @@ pub(super) async fn explore(config: &Config, steps: &[Step]) -> Result<(), Halt>
                     && !choice.todo.contains(other)
                     && accessed.conflict(&choice.chosen, other)
                 {
-                    choice.todo.push(other.clone());
+                    choice.todo.push_back(other.clone());
                 }
             }
         }
@@ -119,7 +120,9 @@ pub(super) async fn explore(config: &Config, steps: &[Step]) -> Result<(), Halt>
         order += 1;
         path.truncate(last + 1);
         let choice = &mut path[last];
-        let next = choice.todo.remove(0);
+        let Some(next) = choice.todo.pop_front() else {
+            return Ok(());
+        };
         choice.done.push(next.clone());
         choice.chosen = next;
     }

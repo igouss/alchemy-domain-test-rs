@@ -206,7 +206,7 @@ impl Deciding<'_> {
                         let before = (held && !spec.transitions.is_empty())
                             .then(|| inner.state(model, *aggregate, id));
                         let decided = Provenance::Decided;
-                        inner.record(setup, *aggregate, id, events.clone(), self.cause, decided);
+                        inner.record(setup, *aggregate, id, &events, self.cause, decided);
                         if let Some(before) = &before {
                             let step = StepVal {
                                 before,

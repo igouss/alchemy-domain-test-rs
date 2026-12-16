@@ -118,10 +118,10 @@ impl Inner {
         setup: &Setup,
         aggregate: usize,
         id: &str,
-        events: Vec<Val>,
+        events: &[Val],
         cause: &Rc<Cause>,
     ) -> Result<(), Unstorable> {
-        setup.model.aggregates[aggregate].stores(&events)?;
+        setup.model.aggregates[aggregate].stores(events)?;
         self.record(setup, aggregate, id, events, cause, Provenance::Given);
         Ok(())
     }
@@ -156,14 +156,14 @@ impl Inner {
         setup: &Setup,
         aggregate: usize,
         id: &str,
-        events: Vec<Val>,
+        events: &[Val],
         cause: &Rc<Cause>,
         provenance: Provenance,
     ) {
         let spec = &setup.model.aggregates[aggregate];
         let at = self.instance_at(&setup.model, aggregate, id);
         let now = self.now;
-        let mut deliveries = Vec::new();
+        let mut deliveries = Vec::with_capacity(events.len());
         for event in events {
             let instance = &mut self.streams[at];
             let seq = instance.version + 1;
@@ -175,7 +175,7 @@ impl Inner {
                 &cause.command_id,
                 &cause.correlation_id,
             );
-            if let Err(fault) = (spec.evolve)(&mut instance.state, &event, &envelope) {
+            if let Err(fault) = (spec.evolve)(&mut instance.state, event, &envelope) {
                 self.fault(fault);
                 break;
             }
@@ -195,7 +195,7 @@ impl Inner {
                 seq,
                 at: now,
                 cause: cause.clone(),
-                event,
+                event: event.clone(),
                 state: setup.unit.clone(),
             });
         }
@@ -249,17 +249,17 @@ impl Inner {
     /// Complete a signal a saga run waits for (or will).
     pub(crate) fn signal(&mut self, signal: SignalKey, value: Val) {
         self.polling.access.write(Resource::Signal(signal.clone()));
-        let waiting: Vec<u64> = (self.tasks.iter())
-            .filter(|(_, task)| {
-                matches!(&task.state, TaskState::Parked { signal: Some(waited), .. } if *waited == signal.signal)
-                    && matches!(&task.key, TaskKey::Saga(run) if *run == signal.run)
-            })
-            .map(|(id, _)| *id)
-            .collect();
-        self.signals.insert(signal, value);
-        for id in waiting {
-            self.wake(id);
+        let Self { tasks, counter, signals, .. } = self;
+        for task in tasks.values_mut() {
+            if matches!(&task.state, TaskState::Parked { signal: Some(waited), .. } if *waited == signal.signal)
+                && matches!(&task.key, TaskKey::Saga(run) if *run == signal.run)
+            {
+                *counter += 1;
+                task.state = TaskState::Ready;
+                task.ticket = *counter;
+            }
         }
+        signals.insert(signal, value);
     }
 
     /// Interrupt a saga run (upstream's engine `interrupt`): one running is
@@ -272,15 +272,15 @@ impl Inner {
         {
             return;
         }
-        let waiting: Vec<u64> = (self.tasks.iter())
-            .filter(|(_, task)| matches!(&task.key, TaskKey::Saga(of) if of == run))
-            .filter(|(_, task)| {
-                matches!(task.state, TaskState::Parked { .. } | TaskState::External)
-            })
-            .map(|(id, _)| *id)
-            .collect();
-        for id in waiting {
-            self.wake(id);
+        let Self { tasks, counter, .. } = self;
+        for task in tasks.values_mut() {
+            if matches!(&task.key, TaskKey::Saga(of) if of == run)
+                && matches!(task.state, TaskState::Parked { .. } | TaskState::External)
+            {
+                *counter += 1;
+                task.state = TaskState::Ready;
+                task.ticket = *counter;
+            }
         }
     }
 
@@ -296,15 +296,14 @@ impl Inner {
             status => status,
         };
         self.sagas.insert(run.clone(), status);
-        let waiting: Vec<u64> = (self.run_waiters)
-            .extract_if(.., |(waited, _)| waited == run)
-            .map(|(_, task)| task)
-            .collect();
-        for id in waiting {
-            if (self.tasks.get(&id))
-                .is_some_and(|task| matches!(task.state, TaskState::Parked { .. }))
+        let Self { run_waiters, tasks, counter, .. } = self;
+        for (_, id) in run_waiters.extract_if(.., |(waited, _)| waited == run) {
+            if let Some(task) = tasks.get_mut(&id)
+                && matches!(task.state, TaskState::Parked { .. })
             {
-                self.wake(id);
+                *counter += 1;
+                task.state = TaskState::Ready;
+                task.ticket = *counter;
             }
         }
     }

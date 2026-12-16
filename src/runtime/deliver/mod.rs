@@ -231,16 +231,15 @@ impl Inner {
         mode: FoldMode,
         mut then: impl FnMut(&mut Self, &Delivery),
     ) {
+        let mut emitted = Vec::new();
         let mut next = 0;
         while next < queue.len() {
             let delivery = &queue[next];
-            let mut emitted = Vec::new();
             for &(v, s) in &setup.model.consumers(delivery.source.origin()).views {
-                let view = &setup.model.views[v];
-                emitted.extend(self.fold(setup, v, view, &view.sources[s], delivery, mode));
+                self.fold(setup, (v, s), delivery, mode, &mut emitted);
             }
             then(self, delivery);
-            queue.extend(emitted);
+            queue.append(&mut emitted);
             next += 1;
         }
     }
