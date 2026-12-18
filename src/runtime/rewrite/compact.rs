@@ -42,7 +42,7 @@ impl Inner {
                 (DomainAttribute::Aggregate.into(), aggregate.into()),
                 (DomainAttribute::Id.into(), id.into()),
             ],
-            at: self.now.into(),
+            at: self.now,
         });
         let compacted = self.compact_on(setup, aggregate, key, id, span.as_ref());
         telemetry.end(span.as_ref(), self.now, || failed(compacted.as_ref().err()));
@@ -126,7 +126,7 @@ impl Inner {
         let shown = self.streams[at].stream.clone();
         let fold = |mut state: Val| -> Result<Val, Fault> {
             for (event, seq) in events.iter().zip(before + 1..) {
-                let envelope = Envelope::new(id, &shown, seq, now.into(), &command_id, &command_id);
+                let envelope = Envelope::new(id, &shown, seq, now, &command_id, &command_id);
                 (aggregate_spec.evolve)(&mut state, event, &envelope)?;
             }
             Ok(state)
@@ -182,7 +182,7 @@ impl Inner {
                 (DomainAttribute::Id.into(), id.into()),
                 (DomainAttribute::Events.into(), instance.events.len().into()),
             ],
-            at: self.now.into(),
+            at: self.now,
         });
         let batch = BatchVal {
             id,

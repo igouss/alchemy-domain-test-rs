@@ -126,12 +126,6 @@ impl ModelSpec {
         self.declare(Block::Rule(ModelRule { id, kind, holds: Rc::new(holds), source, over }))
     }
 
-    /// A rule that holds whenever nothing is left to react, written with
-    /// [`rule!`](crate::rule).
-    pub(crate) fn invariant(self, name: &str, holds: Written<fn(&World<'_>) -> bool>) -> Self {
-        self.rule(RuleKind::ModelInvariant, name, holds)
-    }
-
     /// A relation over aggregates named and, for typed ones, typed.
     pub(crate) fn relation_over<F: Fn(&[Related<'_>]) -> bool + 'static>(
         self,
@@ -149,16 +143,6 @@ impl ModelSpec {
             source,
             over,
         }))
-    }
-
-    /// A rule that holds once every reaction and scheduled command has run.
-    pub(crate) fn eventually(self, name: &str, holds: Written<fn(&World<'_>) -> bool>) -> Self {
-        self.rule(RuleKind::Eventually, name, holds)
-    }
-
-    /// What some sequence of commands must reach.
-    pub(crate) fn sometimes(self, name: &str, holds: Written<fn(&World<'_>) -> bool>) -> Self {
-        self.rule(RuleKind::Sometimes, name, holds)
     }
 
     /// A problem the declaration that lowers into this spec found itself,

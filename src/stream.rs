@@ -229,18 +229,6 @@ impl StreamWrites {
         self.pending.push(Write::Replace { stream: stream.clone(), events });
         self
     }
-
-    /// How many writes are waiting to be applied.
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.pending.len()
-    }
-
-    /// Nothing is waiting to be applied.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.pending.is_empty()
-    }
 }
 
 /// A stream key's entries, as `St`'s: only the model's stream of `St`'s

@@ -56,12 +56,6 @@ impl fmt::Debug for DynStory {
     }
 }
 
-impl Default for DynStory {
-    fn default() -> DynStory {
-        DynStory::new()
-    }
-}
-
 impl DynStory {
     /// A story with no steps yet, written in Rust, that asserts what it sets
     /// off as upstream's story does: on the model in memory, every committed

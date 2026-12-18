@@ -1,6 +1,4 @@
-use std::cmp::Ordering;
 use std::fmt;
-use std::hash::{Hash, Hasher};
 use std::ops::{Add, Sub};
 use std::time::Duration;
 
@@ -17,7 +15,7 @@ use std::time::Duration;
 /// assert_eq!(later.map(Timestamp::to_iso).as_deref(), Some("2024-03-01T13:30:00.000Z"));
 /// assert!(noon < later);
 /// ```
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Timestamp(i64);
 
 const DAY: i64 = 86_400_000;
@@ -155,6 +153,15 @@ impl Timestamp {
     pub fn to_iso(self) -> String {
         iso(self.0)
     }
+
+    /// The moment `by` later: held at the last millisecond rather than past it.
+    pub(crate) fn saturating_add(self, by: Duration) -> Timestamp {
+        Timestamp(self.0.saturating_add(millis(by)))
+    }
+
+    pub(crate) fn duration_since(self, earlier: Timestamp) -> Duration {
+        Duration::from_millis(u64::try_from(self.0.saturating_sub(earlier.0)).unwrap_or(0))
+    }
 }
 
 fn iso(millis: i64) -> String {
@@ -191,43 +198,6 @@ impl fmt::Display for Timestamp {
     }
 }
 
-impl Hash for Timestamp {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.0.hash(state);
-    }
-}
-
-impl PartialEq for Timestamp {
-    fn eq(&self, other: &Timestamp) -> bool {
-        self.0 == other.0
-    }
-}
-impl Eq for Timestamp {}
-
-impl PartialOrd for Timestamp {
-    fn partial_cmp(&self, other: &Timestamp) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-    fn lt(&self, other: &Timestamp) -> bool {
-        self.0 < other.0
-    }
-    fn le(&self, other: &Timestamp) -> bool {
-        self.0 <= other.0
-    }
-    fn gt(&self, other: &Timestamp) -> bool {
-        self.0 > other.0
-    }
-    fn ge(&self, other: &Timestamp) -> bool {
-        self.0 >= other.0
-    }
-}
-
-impl Ord for Timestamp {
-    fn cmp(&self, other: &Timestamp) -> Ordering {
-        self.0.cmp(&other.0)
-    }
-}
-
 /// The time `by` later. Panics if the milliseconds overflow an `i64`.
 impl Add<Duration> for Timestamp {
     type Output = Timestamp;
@@ -256,7 +226,7 @@ impl Sub<Duration> for Timestamp {
     }
 }
 
-pub(crate) fn millis(by: Duration) -> i64 {
+fn millis(by: Duration) -> i64 {
     i64::try_from(by.as_millis()).unwrap_or(i64::MAX)
 }
 

@@ -129,10 +129,10 @@ impl Inner {
             let stream = stream.name.clone();
             match write {
                 Write::Append { event, .. } => {
-                    self.append_entry(&stream, key, &given.id, event, given.at.into());
+                    self.append_entry(&stream, key, &given.id, event, given.at);
                 }
                 Write::Replace { events, .. } => {
-                    self.replace_entries(&stream, key, &given.id, events, given.at.into());
+                    self.replace_entries(&stream, key, &given.id, events, given.at);
                 }
             }
             self.polling.access.write_with(|| Resource::Entries { stream, key: key.into() });

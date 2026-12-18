@@ -27,7 +27,7 @@ pub trait Aggregate: Block + Sized + 'static {
     /// The commands it decides, each one it implements [`Handles`](crate::Handles) for:
     /// `(OpenAccount, DepositMoney, WithdrawMoney)`, one command alone, or
     /// `()` for an aggregate that only folds what decisions record on it.
-    /// The model sends each to it, and a prover decides each.
+    /// The model sends each to it.
     type Commands: CommandList<Self>;
 
     /// Apply an event to the state. Total: it never refuses, because

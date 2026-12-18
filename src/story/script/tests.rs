@@ -10,9 +10,7 @@ fn each_step_prints_as_the_code_of_a_story() {
     let at = Timestamp::parse("2026-01-01T00:00:00.000Z").expect("a time");
     let steps = [
         ScriptStep::Clock(at),
-        ScriptStep::FromState("Counter { value: 1 }".into()),
-        ScriptStep::provide_all(&["Operator(\"sam\")".into(), "Desk(\"front\")".into()])
-            .expect("two contexts"),
+        ScriptStep::Provide("(Operator(\"sam\"), Desk(\"front\"))".into()),
         ScriptStep::When("Add(1)".into()),
         ScriptStep::Rejected { command: "Add(2)".into(), rejection: "TooMany".into() },
         ScriptStep::WhenAs { id: "add-4".into(), command: "Val::new(Add(4))".into() },
@@ -49,7 +47,6 @@ fn each_step_prints_as_the_code_of_a_story() {
         [
             "  Story::new()",
             "      .clock(\"2026-01-01T00:00:00.000Z\")",
-            "      // from Counter { value: 1 }, a state the rules allow",
             "      .provide((Operator(\"sam\"), Desk(\"front\")))",
             "      .when(Add(1))",
             "      .when(Add(2))",

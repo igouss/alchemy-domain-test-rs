@@ -4,7 +4,7 @@
 use crate::dynamic::Key;
 use crate::model::{Services, Written};
 use crate::{Aggregate, Command};
-use std::any::{Any, TypeId};
+use std::any::Any;
 use std::borrow::Cow;
 use std::fmt;
 
@@ -79,7 +79,7 @@ impl<A: Aggregate> fmt::Debug for Transition<A> {
 pub struct Step<'a, A: Aggregate> {
     before: &'a A::State,
     after: &'a A::State,
-    taken: &'a dyn StepInputs<A::Event>,
+    taken: &'a Taken<'a, A::Event>,
 }
 
 impl<'a, A: Aggregate> Step<'a, A> {
@@ -87,7 +87,7 @@ impl<'a, A: Aggregate> Step<'a, A> {
     pub(crate) fn new(
         before: &'a A::State,
         after: &'a A::State,
-        taken: &'a dyn StepInputs<A::Event>,
+        taken: &'a Taken<'a, A::Event>,
     ) -> Self {
         Step { before, after, taken }
     }
@@ -107,13 +107,13 @@ impl<'a, A: Aggregate> Step<'a, A> {
     /// The command, when it is a `C`: `step.command::<WithdrawMoney>()`.
     #[must_use]
     pub fn command<C: Command>(&self) -> Option<&'a C> {
-        self.taken.command(TypeId::of::<C>())?.downcast_ref()
+        self.taken.command.downcast_ref()
     }
 
     /// The events the command recorded on the instance, in order.
     #[must_use]
     pub fn events(&self) -> &'a [A::Event] {
-        self.taken.events()
+        self.taken.events
     }
 
     /// A request context the command was sent with (its middleware's, or a
@@ -122,7 +122,7 @@ impl<'a, A: Aggregate> Step<'a, A> {
     /// [`Cx::context`](crate::Cx::context).
     #[must_use]
     pub fn get<T: 'static>(&self) -> Option<&'a T> {
-        self.taken.service(&Key::service::<T>())?.downcast_ref()
+        self.taken.services.service(&Key::service::<T>())?.downcast_ref()
     }
 }
 
@@ -135,37 +135,13 @@ impl<A: Aggregate> fmt::Debug for Step<'_, A> {
     }
 }
 
-/// What a [`Step`] was taken with besides its states, read as a rule asks
-/// for each part: a model hands its rules what the step was taken with
-/// ([`Taken`]), and a prover makes each part fresh as a rule reads it.
-pub(crate) trait StepInputs<E> {
-    fn command(&self, ty: TypeId) -> Option<&dyn Any>;
-
-    fn events(&self) -> &[E];
-
-    fn service(&self, key: &Key) -> Option<&dyn Any>;
-}
-
+/// What a [`Step`] was taken with besides its states.
 pub(crate) struct Taken<'a, E> {
     /// The command decided, as its own type, which `Step::command` downcasts.
     pub(crate) command: &'a dyn Any,
     pub(crate) events: &'a [E],
     /// The services the command was sent with, its request contexts among them.
     pub(crate) services: &'a Services,
-}
-
-impl<E> StepInputs<E> for Taken<'_, E> {
-    fn command(&self, ty: TypeId) -> Option<&dyn Any> {
-        (self.command.type_id() == ty).then_some(self.command)
-    }
-
-    fn events(&self) -> &[E] {
-        self.events
-    }
-
-    fn service(&self, key: &Key) -> Option<&dyn Any> {
-        self.services.service(key)
-    }
 }
 
 impl<E: fmt::Debug> fmt::Debug for Taken<'_, E> {

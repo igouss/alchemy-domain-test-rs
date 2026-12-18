@@ -7,14 +7,14 @@ mod policies;
 mod projections;
 mod views;
 
-use super::{Cause, Holding, Inner, Moment, Setup};
-use crate::Envelope;
+use super::{Cause, Holding, Inner, Setup};
 use crate::aggregate::EnvelopeBuf;
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{DeliveryVal, Fault, ProjectionSourceSpec, Val};
 use crate::model::ModelDef;
 use crate::telemetry::{Attributes, DomainAttribute};
 use crate::view::To;
+use crate::{Envelope, Timestamp};
 use std::fmt;
 use std::rc::Rc;
 
@@ -36,7 +36,7 @@ pub(crate) struct Delivery {
     /// The source's stream, `Aggregate/id` or `View/key`, as labels and envelopes show it.
     pub stream: Rc<str>,
     pub seq: u64,
-    pub at: Moment,
+    pub at: Timestamp,
     /// What recorded the event (or the one a view emitted it for).
     pub cause: Rc<Cause>,
     pub event: Val,
@@ -70,7 +70,7 @@ impl Delivery {
             self.source.key(),
             &self.stream,
             self.seq,
-            self.at.into(),
+            self.at,
             &self.cause.command_id,
             &self.cause.correlation_id,
         )
@@ -81,7 +81,7 @@ impl Delivery {
             self.source.key_arc(),
             self.stream.clone(),
             self.seq,
-            self.at.into(),
+            self.at,
             self.cause.command_id.clone(),
             self.cause.correlation_id.clone(),
         )

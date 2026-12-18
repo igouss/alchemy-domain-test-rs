@@ -89,7 +89,7 @@ below take; that settles their counts and order.
 
 ### P9: Decisions proved
 
-An aggregate's invariants and transitions are proved (see [Proving an aggregate's rules](proving-rules.md)). Of
+An aggregate's invariants and transitions are verified (see [Verifying Your App](verifying-your-app.md)). Of
 decisions: upstream's `Prove.decision` proves that a decision keeps the rules of every aggregate it reads, and
 its own. A decision's command is checked by the search like any other, its own `transitions` are checked on
 every step that records (`Unproved::Decision`), and an aggregate a decision reads keeps its rules unproved

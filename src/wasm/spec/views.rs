@@ -40,7 +40,10 @@ fn folding<'a>(folding: &'a FoldVal<'a>) -> Result<Folding<'a>, Fault> {
 fn view_source(def: &Rc<ModelDef>, v: usize, source: &Origin) -> ViewSourceSpec {
     let keys = {
         let def = def.clone();
-        move |delivered: &DeliveryVal<'_>| callbacks::view_keys(&def, v, &keyed(delivered)?)
+        move |delivered: &DeliveryVal<'_>| {
+            let view = &def.views[v];
+            callbacks::routed_keys(&view.name, view.key_of.as_ref(), &keyed(delivered)?)
+        }
     };
     let fold = {
         let def = def.clone();

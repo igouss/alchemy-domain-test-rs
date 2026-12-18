@@ -16,7 +16,7 @@ pub(crate) use decisions::DecisionDef;
 pub(crate) use externals::OperationDef;
 pub(crate) use handlers::{Callback, Handlers};
 pub(crate) use policies::PolicyDef;
-pub(crate) use projections::{ProjectionDef, StreamDef};
+pub(crate) use projections::ProjectionDef;
 pub(crate) use queries::QueryDef;
 pub(crate) use revisions::{CompactionDef, RewriteDef};
 pub(crate) use sagas::SagaDef;
@@ -45,7 +45,7 @@ pub(crate) struct ModelDef {
     pub views: Vec<ViewDef>,
     pub policies: Vec<PolicyDef>,
     pub projections: Vec<ProjectionDef>,
-    pub streams: Vec<StreamDef>,
+    pub streams: Vec<Name>,
     pub queries: Vec<QueryDef>,
     pub decisions: Vec<DecisionDef>,
     pub sagas: Vec<SagaDef>,
@@ -163,8 +163,8 @@ impl ModelDef {
         self.find(&self.queries, |q| &q.name, "query", name)
     }
 
-    pub(crate) fn stream(&self, name: &str) -> Result<&StreamDef, JsValue> {
-        self.find(&self.streams, |s| &s.name, "stream", name)
+    pub(crate) fn stream(&self, name: &str) -> Result<&Name, JsValue> {
+        self.find(&self.streams, |s| s, "stream", name)
     }
 
     pub(crate) fn saga(&self, name: &str) -> Result<&SagaDef, JsValue> {

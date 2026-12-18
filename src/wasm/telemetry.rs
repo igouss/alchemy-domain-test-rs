@@ -171,7 +171,6 @@ fn kind(kind: SpanKind) -> &'static str {
         SpanKind::Internal => "internal",
         SpanKind::Server => "server",
         SpanKind::Client => "client",
-        SpanKind::Producer => "producer",
         SpanKind::Consumer => "consumer",
     }
 }

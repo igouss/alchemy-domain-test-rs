@@ -29,8 +29,8 @@ impl<X: Context> fmt::Debug for Cx<'_, X> {
 }
 
 impl<'a> Cx<'a> {
-    /// A context to call `decide` with outside a model: in a unit test of a handler,
-    /// or a prover. Its annotations go nowhere. A command that declares
+    /// A context to call `decide` with outside a model, in a unit test of a handler.
+    /// Its annotations go nowhere. A command that declares
     /// request contexts reads them from `services` once it is
     /// [`declaring`](Self::declaring) them; an aggregate's `decide` sees its
     /// instance's version too: give it with [`at_version`](Self::at_version).
@@ -68,8 +68,8 @@ impl<'a, X: Context> Cx<'a, X> {
     }
 
     /// The same context, for a command that declares the request contexts
-    /// `Y`, sent with `context`: how a unit test of a handler, or a
-    /// prover, gives `decide` what it reads with [`context`](Self::context).
+    /// `Y`, sent with `context`: how a unit test of a handler gives `decide`
+    /// what it reads with [`context`](Self::context).
     #[must_use]
     pub fn with_context<Y: Context>(&self, context: Y::Ref<'a>) -> Cx<'a, Y> {
         Cx {
@@ -109,7 +109,7 @@ impl<'a, X: Context> Cx<'a, X> {
     /// Annotate the command's decide span (upstream's `annotateCurrentSpan`):
     /// set `key` to `value`, replacing what the key held. Nothing is
     /// recorded, and `value` is never read, unless a tracer records the
-    /// span: so a proof, whose values are symbolic, never reads one.
+    /// span.
     pub fn annotate(&self, key: &str, value: impl Into<AttributeValue>) {
         telemetry::annotate(self.span, key, value);
     }
@@ -121,7 +121,7 @@ impl<'a, X: Context> Cx<'a, X> {
         self.span.map(ActiveSpan::context)
     }
 
-    /// The time the command is stamped with. In a proof, any time.
+    /// The time the command is stamped with.
     #[must_use]
     pub fn now(&self) -> Timestamp {
         self.now

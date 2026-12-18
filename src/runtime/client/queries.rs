@@ -7,12 +7,12 @@ use crate::context::{asked_without, unprovided};
 use crate::dynamic::{BuiltQuery, Fault, Val};
 use crate::model::Services;
 use crate::query::{Ask, PageOptions};
-use crate::runtime::{Moment, RunTelemetry, Setup, Shared};
+use crate::runtime::{RunTelemetry, Setup, Shared};
 use crate::telemetry::{
     self, ActiveSpan, Counter, DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName,
     SpanStart,
 };
-use crate::{Defect, Exit};
+use crate::{Defect, Exit, Timestamp};
 use std::cell::Cell;
 
 pub(crate) struct Asking<'a> {
@@ -43,13 +43,13 @@ pub(crate) fn ask(rt: &Shared, asking: Asking<'_>) -> Result<Exit<Val, Val>, Fau
         parent,
         links: Vec::new(),
         attributes: vec![(DomainAttribute::Query.into(), name.to_cow().into())],
-        at: rt.now().into(),
+        at: rt.now(),
     });
     let sent = unprovided(&model.queries[query].context, services);
     let misread = Cell::new(None);
     let answer = {
         let inner = rt.state();
-        let ask = Ask::new(inner.world(model, &misread), services, inner.now.into(), span.as_ref());
+        let ask = Ask::new(inner.world(model, &misread), services, inner.now, span.as_ref());
         let answer = match (sent, &handlers.queries[query]) {
             (Some(missing), _) => Ok(Exit::Die(asked_without(name, missing))),
             // A query that answers one result reads no page options, as
@@ -83,7 +83,7 @@ fn answered(
     span: Option<&ActiveSpan>,
     query: &Name,
     answer: &Result<Exit<Val, Val>, Fault>,
-    now: Moment,
+    now: Timestamp,
 ) {
     let outcome = match answer {
         Ok(Exit::Success(_)) => std::borrow::Cow::Borrowed("ok"),

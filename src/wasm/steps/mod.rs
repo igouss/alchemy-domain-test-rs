@@ -45,8 +45,8 @@ pub(crate) fn configure(defined: &Defined, options: &JsValue) -> Result<InMemory
             model = model.stub_operation(&def.operations[at].reference());
         }
     }
-    for adapting in adapters::read(def, options, &stubbed)? {
-        model = model.adapt_operation(&adapting.operation, adapting.adapter());
+    for (operation, adapter) in adapters::read(def, options, &stubbed)? {
+        model = model.adapt_operation(&operation, adapter);
     }
     Ok(model)
 }

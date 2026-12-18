@@ -285,38 +285,6 @@ where
     }
 }
 
-/// Like [`run_all_commands`], using `A::State`'s own [`Arbitrary`]
-/// implementation to generate starting states.
-///
-/// # Errors
-/// Returns the first [`InductiveFailure`] found across `A::Commands`.
-pub fn run_all_commands_arbitrary<A>(config: &Config) -> Result<(), InductiveFailure>
-where
-    A: Aggregate,
-    A::State: Arbitrary,
-    A::Commands: ProptestCommands<A>,
-{
-    run_all_commands::<A, _>(any::<A::State>(), config)
-}
-
-/// Like [`run_all_commands_arbitrary`] with [`default_config()`], panicking
-/// with the shrunk `Story` counterexample on failure.
-///
-/// # Panics
-/// When any command in `A::Commands` breaks a rule, panics, or `proptest`
-/// aborts.
-#[track_caller]
-pub fn check_all_commands_arbitrary<A>()
-where
-    A: Aggregate,
-    A::State: Arbitrary,
-    A::Commands: ProptestCommands<A>,
-{
-    if let Err(err) = run_all_commands_arbitrary::<A>(&default_config()) {
-        panic!("\n{err}\n");
-    }
-}
-
 /// Run inductive single-step property tests for a multi-aggregate [`Decision`],
 /// generating arbitrary [`Timestamp`]s automatically.
 ///

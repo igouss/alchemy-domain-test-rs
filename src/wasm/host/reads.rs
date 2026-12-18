@@ -65,7 +65,7 @@ impl JsHost {
     /// `INVALID`: a stream the model does not have.
     pub fn entries(&self, stream: &JsValue, key: &JsValue) -> Result<Array, JsValue> {
         let host = self.host()?;
-        let stream = &self.def.stream(&js::string(stream, "entries's stream")?)?.name;
+        let stream = self.def.stream(&js::string(stream, "entries's stream")?)?;
         let key = js::key(key, "entries's key")?;
         (host.entries_on(stream, &key).map_err(js::defect)?.iter())
             .map(|entry| {

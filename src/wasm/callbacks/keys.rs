@@ -55,7 +55,7 @@ fn key_args(keyed: &Keyed<'_>) -> Array {
 /// upstream's `keyRoute` (Kernel.ts): `keyOf` by event tag, then by source
 /// name; a function names keys, an object of routes one per route; without
 /// an entry, the key is the source's id.
-pub(super) fn routed_keys(
+pub(crate) fn routed_keys(
     block: &str,
     key_of: Option<&Handlers>,
     keyed: &Keyed<'_>,

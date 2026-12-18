@@ -213,37 +213,31 @@ pub type alchemy_domain_test::context::Context::Ref<'a>: core::marker::Copy
 pub fn alchemy_domain_test::context::Context::declared() -> alloc::vec::Vec<alchemy_domain_test::context::ContextKey>
 pub fn alchemy_domain_test::context::Context::provide(&self, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
 pub fn alchemy_domain_test::context::Context::read(&alchemy_domain_test::model::Services) -> core::result::Result<Self::Ref, alchemy_domain_test::context::ContextKey>
-pub fn alchemy_domain_test::context::Context::refs(&self) -> Self::Ref
 impl alchemy_domain_test::context::Context for ()
 pub type ()::Ref<'a> = ()
 pub fn ()::declared() -> alloc::vec::Vec<alchemy_domain_test::context::ContextKey>
 pub fn ()::provide(&self, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
 pub fn ()::read(&alchemy_domain_test::model::Services) -> core::result::Result<(), alchemy_domain_test::context::ContextKey>
-pub fn ()::refs(&self)
 impl<A: alchemy_domain_test::RequestContext, B: alchemy_domain_test::RequestContext, C: alchemy_domain_test::RequestContext, D: alchemy_domain_test::RequestContext> alchemy_domain_test::context::Context for (A, B, C, D)
 pub type (A, B, C, D)::Ref<'a> = (&'a A, &'a B, &'a C, &'a D)
 pub fn (A, B, C, D)::declared() -> alloc::vec::Vec<alchemy_domain_test::context::ContextKey>
 pub fn (A, B, C, D)::provide(&self, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
 pub fn (A, B, C, D)::read(&alchemy_domain_test::model::Services) -> core::result::Result<Self::Ref, alchemy_domain_test::context::ContextKey>
-pub fn (A, B, C, D)::refs(&self) -> Self::Ref
 impl<A: alchemy_domain_test::RequestContext, B: alchemy_domain_test::RequestContext, C: alchemy_domain_test::RequestContext> alchemy_domain_test::context::Context for (A, B, C)
 pub type (A, B, C)::Ref<'a> = (&'a A, &'a B, &'a C)
 pub fn (A, B, C)::declared() -> alloc::vec::Vec<alchemy_domain_test::context::ContextKey>
 pub fn (A, B, C)::provide(&self, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
 pub fn (A, B, C)::read(&alchemy_domain_test::model::Services) -> core::result::Result<Self::Ref, alchemy_domain_test::context::ContextKey>
-pub fn (A, B, C)::refs(&self) -> Self::Ref
 impl<A: alchemy_domain_test::RequestContext, B: alchemy_domain_test::RequestContext> alchemy_domain_test::context::Context for (A, B)
 pub type (A, B)::Ref<'a> = (&'a A, &'a B)
 pub fn (A, B)::declared() -> alloc::vec::Vec<alchemy_domain_test::context::ContextKey>
 pub fn (A, B)::provide(&self, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
 pub fn (A, B)::read(&alchemy_domain_test::model::Services) -> core::result::Result<Self::Ref, alchemy_domain_test::context::ContextKey>
-pub fn (A, B)::refs(&self) -> Self::Ref
 impl<T: alchemy_domain_test::RequestContext> alchemy_domain_test::context::Context for T
 pub type T::Ref<'a> = &'a T
 pub fn T::declared() -> alloc::vec::Vec<alchemy_domain_test::context::ContextKey>
 pub fn T::provide(&self, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
 pub fn T::read(&alchemy_domain_test::model::Services) -> core::result::Result<&T, alchemy_domain_test::context::ContextKey>
-pub fn T::refs(&self) -> &T
 pub mod alchemy_domain_test::decision
 pub struct alchemy_domain_test::decision::DecisionStep<'a, D: alchemy_domain_test::decision::Decision>
 impl<D: alchemy_domain_test::decision::Decision> alchemy_domain_test::decision::DecisionStep<'_, D>
@@ -380,8 +374,6 @@ pub alchemy_domain_test::host::HostError::Untaken
 pub alchemy_domain_test::host::HostError::Untaken::failures: alloc::vec::Vec<alchemy_domain_test::host::Failure>
 pub alchemy_domain_test::host::HostError::Untaken::rewrite_id: alloc::string::String
 pub alchemy_domain_test::host::HostError::Untaken::stream: alchemy_domain_test::block::StreamRef
-impl<R> alchemy_domain_test::host::HostError<R>
-pub fn alchemy_domain_test::host::HostError<R>::map_rejected<S>(self, impl core::ops::function::FnOnce(R) -> S) -> alchemy_domain_test::host::HostError<S>
 impl<R: core::clone::Clone> core::clone::Clone for alchemy_domain_test::host::HostError<R>
 pub fn alchemy_domain_test::host::HostError<R>::clone(&self) -> Self
 impl<R: core::fmt::Debug> core::error::Error for alchemy_domain_test::host::HostError<R>
@@ -987,7 +979,6 @@ impl core::fmt::Debug for alchemy_domain_test::Model
 pub fn alchemy_domain_test::Model::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::prelude::Redacted<T>(_)
 impl<T> alchemy_domain_test::Redacted<T>
-pub fn alchemy_domain_test::Redacted<T>::into_inner(self) -> T
 pub fn alchemy_domain_test::Redacted<T>::new(T) -> alchemy_domain_test::Redacted<T>
 pub fn alchemy_domain_test::Redacted<T>::value(&self) -> &T
 impl<L, T: alchemy_domain_test::story::Literal<L>> alchemy_domain_test::story::Literal<L> for alchemy_domain_test::Redacted<T>
@@ -1129,15 +1120,11 @@ impl core::clone::Clone for alchemy_domain_test::Timestamp
 pub fn alchemy_domain_test::Timestamp::clone(&self) -> Self
 impl core::cmp::Eq for alchemy_domain_test::Timestamp
 impl core::cmp::Ord for alchemy_domain_test::Timestamp
-pub fn alchemy_domain_test::Timestamp::cmp(&self, &alchemy_domain_test::Timestamp) -> core::cmp::Ordering
+pub fn alchemy_domain_test::Timestamp::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for alchemy_domain_test::Timestamp
-pub fn alchemy_domain_test::Timestamp::eq(&self, &alchemy_domain_test::Timestamp) -> bool
+pub fn alchemy_domain_test::Timestamp::eq(&self, &Self) -> bool
 impl core::cmp::PartialOrd for alchemy_domain_test::Timestamp
-pub fn alchemy_domain_test::Timestamp::ge(&self, &alchemy_domain_test::Timestamp) -> bool
-pub fn alchemy_domain_test::Timestamp::gt(&self, &alchemy_domain_test::Timestamp) -> bool
-pub fn alchemy_domain_test::Timestamp::le(&self, &alchemy_domain_test::Timestamp) -> bool
-pub fn alchemy_domain_test::Timestamp::lt(&self, &alchemy_domain_test::Timestamp) -> bool
-pub fn alchemy_domain_test::Timestamp::partial_cmp(&self, &alchemy_domain_test::Timestamp) -> core::option::Option<core::cmp::Ordering>
+pub fn alchemy_domain_test::Timestamp::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
 impl core::convert::From<alchemy_domain_test::Timestamp> for alchemy_domain_test::effects::Due
 pub fn alchemy_domain_test::effects::Due::from(alchemy_domain_test::Timestamp) -> alchemy_domain_test::effects::Due
 impl core::convert::From<alchemy_domain_test::Timestamp> for alchemy_domain_test::time::ClockAt
@@ -1147,8 +1134,9 @@ pub fn alchemy_domain_test::Timestamp::fmt(&self, &mut core::fmt::Formatter<'_>)
 impl core::fmt::Display for alchemy_domain_test::Timestamp
 pub fn alchemy_domain_test::Timestamp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for alchemy_domain_test::Timestamp
-pub fn alchemy_domain_test::Timestamp::hash<H: core::hash::Hasher>(&self, &mut H)
+pub fn alchemy_domain_test::Timestamp::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for alchemy_domain_test::Timestamp
+impl core::marker::StructuralPartialEq for alchemy_domain_test::Timestamp
 impl core::ops::arith::Add<core::time::Duration> for alchemy_domain_test::Timestamp
 pub type alchemy_domain_test::Timestamp::Output = alchemy_domain_test::Timestamp
 pub fn alchemy_domain_test::Timestamp::add(self, core::time::Duration) -> alchemy_domain_test::Timestamp
@@ -1802,7 +1790,6 @@ pub alchemy_domain_test::story::ScriptStep::Died::defect: alloc::string::String
 pub alchemy_domain_test::story::ScriptStep::Fail
 pub alchemy_domain_test::story::ScriptStep::Fail::error: alloc::string::String
 pub alchemy_domain_test::story::ScriptStep::Fail::operation: alloc::string::String
-pub alchemy_domain_test::story::ScriptStep::FromState(alloc::string::String)
 pub alchemy_domain_test::story::ScriptStep::Holds
 pub alchemy_domain_test::story::ScriptStep::Holds::name: alloc::string::String
 pub alchemy_domain_test::story::ScriptStep::Holds::probing: alchemy_domain_test::story::Probing
@@ -1834,7 +1821,6 @@ pub alchemy_domain_test::story::ScriptStep::WhenAs::command: alloc::string::Stri
 pub alchemy_domain_test::story::ScriptStep::WhenAs::id: alloc::string::String
 impl alchemy_domain_test::story::ScriptStep
 pub fn alchemy_domain_test::story::ScriptStep::command(&self) -> core::option::Option<&str>
-pub fn alchemy_domain_test::story::ScriptStep::provide_all(&[alloc::string::String]) -> core::option::Option<alchemy_domain_test::story::ScriptStep>
 impl core::clone::Clone for alchemy_domain_test::story::ScriptStep
 pub fn alchemy_domain_test::story::ScriptStep::clone(&self) -> Self
 impl core::cmp::Eq for alchemy_domain_test::story::ScriptStep
@@ -2077,8 +2063,6 @@ pub fn St::validate(&self, &alchemy_domain_test::read::ReadRequest<'_, <St as al
 pub struct alchemy_domain_test::stream::StreamWrites
 impl alchemy_domain_test::stream::StreamWrites
 pub fn alchemy_domain_test::stream::StreamWrites::append<St: alchemy_domain_test::stream::Stream>(&mut self, St, <St as alchemy_domain_test::stream::Stream>::Event) -> &mut Self
-pub fn alchemy_domain_test::stream::StreamWrites::is_empty(&self) -> bool
-pub fn alchemy_domain_test::stream::StreamWrites::len(&self) -> usize
 pub fn alchemy_domain_test::stream::StreamWrites::replace<St: alchemy_domain_test::stream::Stream>(&mut self, St, impl core::iter::traits::collect::IntoIterator<Item = <St as alchemy_domain_test::stream::Stream>::Event>) -> &mut Self
 impl core::default::Default for alchemy_domain_test::stream::StreamWrites
 pub fn alchemy_domain_test::stream::StreamWrites::default() -> Self
@@ -2292,7 +2276,6 @@ pub enum alchemy_domain_test::telemetry::SpanKind
 pub alchemy_domain_test::telemetry::SpanKind::Client
 pub alchemy_domain_test::telemetry::SpanKind::Consumer
 pub alchemy_domain_test::telemetry::SpanKind::Internal
-pub alchemy_domain_test::telemetry::SpanKind::Producer
 pub alchemy_domain_test::telemetry::SpanKind::Server
 impl core::clone::Clone for alchemy_domain_test::telemetry::SpanKind
 pub fn alchemy_domain_test::telemetry::SpanKind::clone(&self) -> Self
@@ -3011,7 +2994,6 @@ impl core::fmt::Debug for alchemy_domain_test::Model
 pub fn alchemy_domain_test::Model::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::Redacted<T>(_)
 impl<T> alchemy_domain_test::Redacted<T>
-pub fn alchemy_domain_test::Redacted<T>::into_inner(self) -> T
 pub fn alchemy_domain_test::Redacted<T>::new(T) -> alchemy_domain_test::Redacted<T>
 pub fn alchemy_domain_test::Redacted<T>::value(&self) -> &T
 impl<L, T: alchemy_domain_test::story::Literal<L>> alchemy_domain_test::story::Literal<L> for alchemy_domain_test::Redacted<T>
@@ -3153,15 +3135,11 @@ impl core::clone::Clone for alchemy_domain_test::Timestamp
 pub fn alchemy_domain_test::Timestamp::clone(&self) -> Self
 impl core::cmp::Eq for alchemy_domain_test::Timestamp
 impl core::cmp::Ord for alchemy_domain_test::Timestamp
-pub fn alchemy_domain_test::Timestamp::cmp(&self, &alchemy_domain_test::Timestamp) -> core::cmp::Ordering
+pub fn alchemy_domain_test::Timestamp::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for alchemy_domain_test::Timestamp
-pub fn alchemy_domain_test::Timestamp::eq(&self, &alchemy_domain_test::Timestamp) -> bool
+pub fn alchemy_domain_test::Timestamp::eq(&self, &Self) -> bool
 impl core::cmp::PartialOrd for alchemy_domain_test::Timestamp
-pub fn alchemy_domain_test::Timestamp::ge(&self, &alchemy_domain_test::Timestamp) -> bool
-pub fn alchemy_domain_test::Timestamp::gt(&self, &alchemy_domain_test::Timestamp) -> bool
-pub fn alchemy_domain_test::Timestamp::le(&self, &alchemy_domain_test::Timestamp) -> bool
-pub fn alchemy_domain_test::Timestamp::lt(&self, &alchemy_domain_test::Timestamp) -> bool
-pub fn alchemy_domain_test::Timestamp::partial_cmp(&self, &alchemy_domain_test::Timestamp) -> core::option::Option<core::cmp::Ordering>
+pub fn alchemy_domain_test::Timestamp::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
 impl core::convert::From<alchemy_domain_test::Timestamp> for alchemy_domain_test::effects::Due
 pub fn alchemy_domain_test::effects::Due::from(alchemy_domain_test::Timestamp) -> alchemy_domain_test::effects::Due
 impl core::convert::From<alchemy_domain_test::Timestamp> for alchemy_domain_test::time::ClockAt
@@ -3171,8 +3149,9 @@ pub fn alchemy_domain_test::Timestamp::fmt(&self, &mut core::fmt::Formatter<'_>)
 impl core::fmt::Display for alchemy_domain_test::Timestamp
 pub fn alchemy_domain_test::Timestamp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for alchemy_domain_test::Timestamp
-pub fn alchemy_domain_test::Timestamp::hash<H: core::hash::Hasher>(&self, &mut H)
+pub fn alchemy_domain_test::Timestamp::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for alchemy_domain_test::Timestamp
+impl core::marker::StructuralPartialEq for alchemy_domain_test::Timestamp
 impl core::ops::arith::Add<core::time::Duration> for alchemy_domain_test::Timestamp
 pub type alchemy_domain_test::Timestamp::Output = alchemy_domain_test::Timestamp
 pub fn alchemy_domain_test::Timestamp::add(self, core::time::Duration) -> alchemy_domain_test::Timestamp

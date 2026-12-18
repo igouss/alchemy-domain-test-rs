@@ -1,9 +1,8 @@
-//! Time: epoch milliseconds ([`Timestamp`]), on a clock a story moves, and a
-//! symbol in a proof.
+//! Time: epoch milliseconds ([`Timestamp`]), on a clock a story moves.
 
 pub(crate) mod timestamp;
 
-pub(crate) use timestamp::{format_duration, millis};
+pub(crate) use timestamp::format_duration;
 
 use crate::Timestamp;
 use std::fmt;

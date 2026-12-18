@@ -15,6 +15,7 @@ use crate::saga::{Executes, Saga, saga_spec};
 
 use super::{DefinitionProblem, ModelDef, Over, Resources, World, Written};
 use crate::DefinitionError;
+use crate::verify::RuleKind;
 use std::rc::Rc;
 
 /// A model, built and checked. Cheap to clone. See [the module's
@@ -218,7 +219,7 @@ impl ModelBuilder {
     /// A rule that holds whenever nothing is left to react, written with
     /// [`rule!`](crate::rule): `.invariant("NoNegativeCount", rule!(|world| ..))`.
     pub fn invariant(self, name: &str, holds: Written<fn(&World<'_>) -> bool>) -> Self {
-        self.lower(|spec| spec.invariant(name, holds))
+        self.lower(|spec| spec.rule(RuleKind::ModelInvariant, name, holds))
     }
 
     /// A relation: a rule about a few instances, one of each aggregate it
@@ -240,12 +241,12 @@ impl ModelBuilder {
 
     /// A rule that holds once every reaction and scheduled command has run.
     pub fn eventually(self, name: &str, holds: Written<fn(&World<'_>) -> bool>) -> Self {
-        self.lower(|spec| spec.eventually(name, holds))
+        self.lower(|spec| spec.rule(RuleKind::Eventually, name, holds))
     }
 
     /// What some sequence of commands must reach: a model that refuses everything fails it.
     pub fn sometimes(self, name: &str, holds: Written<fn(&World<'_>) -> bool>) -> Self {
-        self.lower(|spec| spec.sometimes(name, holds))
+        self.lower(|spec| spec.rule(RuleKind::Sometimes, name, holds))
     }
 
     /// Check the declaration.

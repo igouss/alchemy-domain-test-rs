@@ -38,8 +38,7 @@ impl Action {
     /// Send it at `at`: the search moves its clock there first (a
     /// `.clock(..)` step in the story), and lets what falls due by then run.
     /// A time the search's clock is already past is not gone back to: the
-    /// command is sent at the clock's time. A prover's counterexample is sent
-    /// at the time it broke the rule.
+    /// command is sent at the clock's time.
     #[must_use]
     pub fn at(self, at: Timestamp) -> Action {
         Action { at: Some(at), ..self }

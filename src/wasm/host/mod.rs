@@ -72,8 +72,8 @@ pub(crate) fn create(defined: &Defined, options: &JsValue) -> Result<JsHost, JsV
         ));
     }
     let mut builder = Host::builder(defined.model.clone());
-    for adapting in adapters::read(def, options, &vec![false; def.operations.len()])? {
-        builder = builder.adapt_operation(&adapting.operation, adapting.adapter());
+    for (operation, adapter) in adapters::read(def, options, &vec![false; def.operations.len()])? {
+        builder = builder.adapt_operation(&operation, adapter);
     }
     for (key, value) in shapes::services(&get(options, "services"), "options.services")? {
         builder = builder.provide_named(def.service(&key), value);

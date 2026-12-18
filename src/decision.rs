@@ -241,8 +241,7 @@ mod sealed {
         /// `Vec<String>` for a `Vec` of them, a tuple for a tuple.
         type Keys: Clone;
 
-        /// Every aggregate it may read: the model checks it hosts each one,
-        /// and a proof of one of them does not cover what the decision records.
+        /// Every aggregate it may read: the model checks it hosts each one.
         fn aggregates(list: &mut AggregateList);
 
         /// Read the instances `keys` names.

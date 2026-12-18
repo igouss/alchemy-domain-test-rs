@@ -42,7 +42,7 @@ impl Handles<Add> for Count {
 }
 
 #[test]
-fn without_a_prover_no_rule_is_proved() {
+fn verified_rules_report_as_checked() {
     let model = InMemory::new(Model::builder("Counting").aggregate(Count).build().unwrap());
     let report = Verify::new(&model)
         .commands([act(Add(1)), act(Add(-1))])

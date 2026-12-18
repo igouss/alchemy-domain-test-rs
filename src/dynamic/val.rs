@@ -3,7 +3,7 @@
 
 use crate::Message;
 use crate::vault::Seal;
-use std::any::{Any, TypeId};
+use std::any::Any;
 use std::fmt;
 use std::rc::Rc;
 
@@ -78,12 +78,6 @@ impl Val {
         self.as_any().downcast_ref()
     }
 
-    /// Whether it is a `T`.
-    #[must_use]
-    pub fn is<T: 'static>(&self) -> bool {
-        self.as_any().is::<T>()
-    }
-
     pub(crate) fn as_any(&self) -> &dyn Any {
         self.0.as_any()
     }
@@ -119,16 +113,10 @@ impl Val {
         Val(self.0.sealed(&mut Seal::counting()))
     }
 
-    /// The type of the value.
-    #[must_use]
-    pub fn type_id(&self) -> TypeId {
-        self.0.as_any().type_id()
-    }
-
     /// The value to change, when it is a `T`: in place when nothing else
     /// shares it, else on a copy of its own (made once).
     pub fn make_mut<T: Message>(&mut self) -> Option<&mut T> {
-        if !self.is::<T>() {
+        if !self.as_any().is::<T>() {
             return None;
         }
         if Rc::get_mut(&mut self.0).is_none() {

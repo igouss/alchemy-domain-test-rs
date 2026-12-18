@@ -2,46 +2,26 @@ Up: [README.md](../README.md)
 
 ## Verifying Your App
 
-Two copy-pasteable `tests/verify.rs` recipes — one for an **event-sourced domain** (`bank`-style) and one for a **non-event-sourced / SQL / HTTP app** (`todo`-style).
+Two copy-pasteable `tests/verify.rs` recipes — one for an **event-sourced domain** (`bank`-style) and one for a **non-event-sourced / SQL / HTTP app** (`todo`-style). See `alchemy_domain_test::verify` rustdoc for full API details.
 
 ### Quick Picker
 
-| What you want to verify | Feature | Entry point | What it catches |
-| --- | --- | --- | --- |
-| Every command on an `Aggregate` | `proptest` | `proptest::check_all_commands::<A, _>(states)` | Broken invariants, invalid transitions, unsealed secrets, panics/overflows — **and fails to compile** if a new command in `A::Commands` isn't covered |
-| Single aggregate command | `proptest` | `proptest::check_aggregate` / `check_aggregate_with_context` | Targeted shrinking for one command without `Arbitrary` on every command |
-| Multi-aggregate `Decision` | `proptest` | `proptest::check_decision::<D, _>(...)` | Cross-aggregate invariant/transition bugs (e.g. transfers losing money) |
-| Event `Rewrite` | `proptest` | `proptest::check_rewrite::<R, _>(...)` | Rewrites mutating outside `CHANGES`/`DELETES`, unsealed events, broken invariants |
-| State `Compaction` | `proptest` | `proptest::check_compaction::<C, _>(states)` | Lossy roll-ups (`after != before`), unsealed events, broken invariants |
-| Multi-step workflows / policies / sagas | `proptest` | `verify.proptest().check(stateful_traces(...))` | Cross-step bugs; shrinks to a pasteable `Story::new()...` |
-| Non-event-sourced / DB app conformance | `proptest` | `Verify::driver(&app).conforms_to(&ref_app).proptest().check_with(..., \|fut\| rt.block_on(fut))` | Replies, rejections, or queries diverging from an in-memory reference under real SQL/HTTP |
-| Coverage-guided fuzzing | `bolero` | `verify.bolero()` / `bolero::all_commands::<A>()` | Same harnesses run under `cargo test`, `libFuzzer`, or `kani` |
-| Exhaustive formal proof | *(none)* | `#[cfg(kani)] alchemy_domain_test::verify::kani::prove_all_commands::<A>()` | Mathematical proof over all bounded inputs under `cargo kani` |
+| Goal | Feature | Entry point |
+| --- | --- | --- |
+| Every command on an `Aggregate` | `proptest` | `proptest::check_all_commands::<A, _>(states)` |
+| Single aggregate command | `proptest` | `proptest::check_aggregate` / `check_aggregate_with_context` |
+| Multi-aggregate `Decision` | `proptest` | `proptest::check_decision::<D, _>(...)` |
+| Event `Rewrite` / `Compaction` | `proptest` | `proptest::check_rewrite::<R, _>(...)` / `check_compaction::<C, _>(states)` |
+| Multi-step workflows / policies / sagas | `proptest` | `verify.proptest().check(stateful_traces(...))` |
+| Non-event-sourced / DB conformance | `proptest` | `Verify::driver(&app).conforms_to(&ref_app).proptest().check_with(..., \|fut\| rt.block_on(fut))` |
+| Coverage-guided fuzzing | `bolero` | `verify.bolero()` / `bolero::all_commands::<A>()` |
+| Exhaustive formal proof | *(none)* | `#[cfg(kani)] alchemy_domain_test::verify::kani::prove_all_commands::<A>()` |
 
-> **Convention:** `check_*` functions use `default_config()` (`proptest`'s `Config::default()`, so `PROPTEST_CASES` and other `PROPTEST_*` env vars work automatically, with no on-disk regression files) and panic with a formatted, pasteable `Story` counterexample on failure. When you want custom case counts or `Result` handling, use `verify.proptest().cases(256).run(...)` or the `run_*` counterparts (`run_all_commands`, `run_decision`, `run_rewrite`, `run_compaction`).
-
----
-
-### Setup (`Cargo.toml`)
-
-```toml
-[dev-dependencies]
-# Fast local iteration + shrinking counterexamples:
-alchemy-domain-test = { version = "0.1", features = ["proptest"] }
-proptest = "1"
-
-# Optional: add "bolero" if you also want libFuzzer / Kani from the same harness:
-# alchemy-domain-test = { version = "0.1", features = ["proptest", "bolero"] }
-# bolero = "0.13"
-```
-
----
+`check_*` helpers honor `PROPTEST_*` env vars (with no on-disk regression files) and panic with a pasteable `Story`; use `run_*` or `verify.proptest().cases(n).run(...)` for custom `Config` or `Result` handling.
 
 ### Recipe 1 — Event-Sourced App (`bank`-style)
 
-Use **two layers**:
-1. **Inductive single-step checks** (`check_all_commands`, `check_decision`, `check_rewrite`, `check_compaction`) hammer every command and maintenance operation from arbitrary valid states — catching arithmetic overflows, edge-case guards, and lossy compactions in milliseconds.
-2. **Stateful multi-step traces** (`TraceModel` + `stateful_traces`) exercise workflows, policies, sagas, and projections over sequences of live IDs, shrinking any failure to a minimal `Story`.
+Combine **inductive single-step checks** (aggregates, decisions, rewrites, compactions from arbitrary valid states) with **stateful multi-step traces** (`TraceModel` + `stateful_traces`) for policies, sagas, and projections:
 
 ```rust
 use alchemy_domain_test::prelude::*;
@@ -70,8 +50,7 @@ fn valid_account_state() -> impl Strategy<Value = AccountState> {
     prop_oneof![Just(AccountState::Unopened), open, Just(AccountState::Closed)]
 }
 
-// 1. Inductive single-step check on an aggregate command (use `check_all_commands::<A, _>`
-//    when every command in `A::Commands` implements `Arbitrary`).
+// 1. Inductive single-step checks (use `check_all_commands::<A, _>` when all commands impl `Arbitrary`).
 let cmd = (0u32..=500_000).prop_map(|amount| WithdrawMoney {
     account_id: "a-1".into(),
     amount: Cents::new(amount),
@@ -82,7 +61,6 @@ let actor = prop_oneof![
 ];
 check_aggregate_with_context::<Account, WithdrawMoney, _>((valid_account_state(), cmd, actor));
 
-// 2. Event Rewrite (preserves invariants and respects `CHANGES` / `DELETES`).
 let rewrite_history = (0u32..=100_000).prop_map(|amount| {
     let events = vec![
         AccountEvent::AccountOpened {
@@ -98,11 +76,9 @@ let rewrite_history = (0u32..=100_000).prop_map(|amount| {
     (ForgetOwner { customer_id: "sam".into() }, events)
 });
 check_rewrite::<ForgetOwner, _>(rewrite_history);
-
-// 3. Compaction (proves `rollup` is lossless: `after == before`).
 check_compaction::<BringForward, _>(valid_account_state());
 
-// 4. Stateful multi-step traces (exercises policies, sagas, projections, queries).
+// 2. Stateful multi-step traces.
 #[derive(Clone, Debug, Default)]
 struct BankTrace {
     open_accounts: Vec<String>,
@@ -177,33 +153,9 @@ Verify::new(&driver)
     .check(stateful_traces(BankTrace::default(), 6));
 ```
 
-#### Upgrading a critical aggregate to `bolero` or `kani`
-
-- **Bolero** (runs in `cargo test`, `cargo bolero test --engine libfuzzer`, or `--engine kani`):
-  ```text
-  bolero::check!()
-      .with_generator(alchemy_domain_test::verify::bolero::all_commands_with::<Account, _>(valid_states()))
-      .for_each(alchemy_domain_test::verify::bolero::StepOutcome::assert_ok);
-  ```
-- **Kani** (zero extra crate dependencies — compiled only under `cargo kani`):
-  ```text
-  #[cfg(kani)]
-  #[kani::proof]
-  fn prove_account_all_commands() {
-      alchemy_domain_test::verify::kani::prove_all_commands::<Account>();
-  }
-  ```
-
----
-
 ### Recipe 2 — Non-Event-Sourced / DB App (`todo`-style)
 
-When your app is CRUD over SQL, an HTTP service, or a hexagonal app with ports (no aggregates or events), verify it by **differential conformance** against a tiny in-memory reference (`InMemory` model or reference `AppDriver`):
-
-1. Pair your real `AppDriver<SqlTodoApp>` with a reference `InMemory` (or in-memory `AppDriver`).
-2. Add `.probe(Query, input)` for every read endpoint you want checked after every step.
-3. Drive both with `stateful_traces(...)`.
-4. For async drivers (Tokio / `sqlx` / `reqwest`), create **one** `tokio::runtime::Runtime` outside the proptest loop and pass `|fut| rt.block_on(fut)` to `.check_with(...)`.
+Verify a SQL/HTTP/CRUD service by **differential conformance** against an in-memory reference model. For async drivers (Tokio / `sqlx`), create one `tokio::runtime::Runtime` outside the loop, pass `|fut| rt.block_on(fut)` to `.check_with(...)`, and clean up pools/schemas in `App::stop`:
 
 ```rust
 use alchemy_domain_test::driver::AppDriver;
@@ -274,25 +226,4 @@ Verify::driver(&app)
     .check(stateful_traces(TodoTrace::default(), 6));
 ```
 
-For real **Tokio / `sqlx`** drivers, reuse one runtime across all traces and implement `App::start` (fresh DB/schema) and `App::stop` (close pool / drop schema):
-
-```text
-let rt = tokio::runtime::Runtime::new()?;
-Verify::driver(&sql_app)
-    .conforms_to(&reference)
-    .probe(Todos, ())
-    .probe(TodoCounts, ())
-    .proptest()
-    .check_with(stateful_traces(TodoTrace::default(), 8), |fut| rt.block_on(fut));
-```
-
----
-
-### Turning a Failure Into a Regression Test
-
-Both single-step checks (`StepViolation`) and trace runners (`NotVerified`) print a `Story::new()...` snippet directly in the test failure output:
-
-- **Trace failure:** paste the printed `Story::new()...` straight into a `#[test]` and call `.check_on(&driver)` — it reproduces the exact minimal sequence that diverged or broke a rule.
-- **Single-step failure:** shows the exact `.clock(...)`, starting state (`// from ...`), `.when(Command { ... })`, and broken rule or panic message.
-
-For working, tested examples in this repository, see [tests/proptest_verifier.rs](../tests/proptest_verifier.rs) and [tests/bolero_verifier.rs](../tests/bolero_verifier.rs).
+See [tests/proptest_verifier.rs](../tests/proptest_verifier.rs) and [tests/bolero_verifier.rs](../tests/bolero_verifier.rs) for complete working harnesses.

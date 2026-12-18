@@ -25,7 +25,7 @@ pub struct Envelope<'a> {
 }
 
 impl<'a> Envelope<'a> {
-    /// To call `evolve` with outside a model, in a unit test or a prover.
+    /// To call `evolve` with outside a model, in a unit test.
     #[must_use]
     pub fn new(
         id: &'a str,
@@ -39,7 +39,6 @@ impl<'a> Envelope<'a> {
     }
 
     /// When it was committed: the story's clock for history (`given`) too.
-    /// In a proof, the time the command is handled at, any time.
     #[must_use]
     pub fn at(&self) -> Timestamp {
         self.at
@@ -81,18 +80,5 @@ impl EnvelopeBuf {
             &self.command_id,
             &self.correlation_id,
         )
-    }
-}
-
-impl From<&Envelope<'_>> for EnvelopeBuf {
-    fn from(envelope: &Envelope<'_>) -> EnvelopeBuf {
-        EnvelopeBuf {
-            id: envelope.id.into(),
-            stream: envelope.stream.into(),
-            seq: envelope.seq,
-            at: envelope.at,
-            command_id: envelope.command_id.into(),
-            correlation_id: envelope.correlation_id.into(),
-        }
     }
 }

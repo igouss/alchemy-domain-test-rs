@@ -225,7 +225,7 @@ impl Inner {
                 parent: None,
                 links,
                 attributes,
-                at: self.now.into(),
+                at: self.now,
             }
         })
     }

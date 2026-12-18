@@ -3,7 +3,7 @@
 
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{OperationRef, Val};
-use crate::{Defect, Exit};
+use crate::{Defect, Exit, Timestamp};
 use std::cell::RefCell;
 use std::fmt::{self, Debug};
 use std::future::Future;
@@ -13,7 +13,6 @@ use std::task::{Context, Poll};
 
 mod access;
 mod client;
-mod clock;
 mod decide;
 mod deliver;
 mod drive;
@@ -34,7 +33,6 @@ pub(crate) use client::{
     Asking, Judging, ReadOf, Scheduling, Starting, Unschedulable, ask, judge, schedule, start,
     unschedule,
 };
-pub(crate) use clock::Moment;
 pub(crate) use decide::{Decided, Parent, SendMeta, Undecided, decide, send, targets};
 pub(crate) use deliver::{
     Batch, Delivery, DeliveryId, EmittedLog, Logged, Provenance, Revision, RouteChange, Row, Views,
@@ -68,7 +66,7 @@ pub(crate) enum Note {
     Busy,
     /// It waits for the story: an answer, a signal, or the clock.
     Parked {
-        wake_at: Option<Moment>,
+        wake_at: Option<Timestamp>,
         signal: Option<Name>,
     },
     /// It ends interrupted: a saga run interrupted where it waits, or a task
@@ -104,7 +102,7 @@ impl Note {
 #[derive(Clone)]
 pub(crate) enum TaskState {
     Ready,
-    Parked { wake_at: Option<Moment>, signal: Option<Name> },
+    Parked { wake_at: Option<Timestamp>, signal: Option<Name> },
     External,
     Busy,
 }
@@ -250,7 +248,7 @@ pub(crate) struct Ran {
 }
 
 pub(crate) struct Scheduled {
-    pub at: Moment,
+    pub at: Timestamp,
     pub name: String,
     pub armed: ScheduleKey,
     /// The id the command is sent with when it fires.
@@ -265,7 +263,7 @@ pub(crate) struct Scheduled {
 pub(crate) struct Armed {
     /// The id the command is sent with when it fires: derived, as a send's is.
     pub command_id: Rc<str>,
-    pub at: Moment,
+    pub at: Timestamp,
     pub cancelled: bool,
 }
 

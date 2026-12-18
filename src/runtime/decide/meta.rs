@@ -18,25 +18,11 @@ impl SendMeta {
     /// A command sent now, in the flow `correlation_id` (or one of its own,
     /// named after it), from the span `trace`.
     pub(crate) fn new(
-        command_id: &str,
-        correlation_id: Option<&str>,
-        trace: Option<SpanContext>,
-    ) -> SendMeta {
-        let command_id: Rc<str> = command_id.into();
-        let correlation_id = correlation_id.map_or_else(|| command_id.clone(), Rc::from);
-        SendMeta {
-            command_id,
-            correlation_id,
-            parent: trace.map_or(Parent::None, Parent::Continue),
-            fingerprint: None,
-        }
-    }
-
-    pub(crate) fn with_rc(
-        command_id: Rc<str>,
+        command_id: impl Into<Rc<str>>,
         correlation_id: Option<Rc<str>>,
         trace: Option<SpanContext>,
     ) -> SendMeta {
+        let command_id = command_id.into();
         let correlation_id = correlation_id.unwrap_or_else(|| command_id.clone());
         SendMeta {
             command_id,

@@ -198,15 +198,7 @@ impl<'a> StoryRun<'a, '_> {
         }
         Err(StepFailed::at_end(format!(
             "committed events no step asserts (assert them with then): {}",
-            std::fmt::from_fn(|f| {
-                for (i, item) in loose.iter().enumerate() {
-                    if i > 0 {
-                        f.write_str("; ")?;
-                    }
-                    f.write_str(item)?;
-                }
-                Ok(())
-            })
+            crate::story::step::joined(&loose, "; ")
         ))
         .with_detail(loose.join("\n")))
     }

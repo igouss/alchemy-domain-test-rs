@@ -140,7 +140,7 @@ impl<'a> World<'a> {
     /// The time on the model's clock.
     #[must_use]
     pub fn now(&self) -> Timestamp {
-        self.inner.now.into()
+        self.inner.now
     }
 
     /// Whether `holds` is true of every choice of instances, one of each

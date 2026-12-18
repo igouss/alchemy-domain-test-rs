@@ -90,20 +90,23 @@ pub(super) fn stopped(
     }
 }
 
-pub(super) fn trace_failures(report: &Report, undone: Vec<String>) -> Vec<String> {
+fn broken_messages(report: &Report) -> Vec<String> {
     let mut message: Vec<String> = report.rules.iter().flat_map(broken).collect();
     if let Some(stopped) = &report.stopped {
         message.extend(broken(stopped));
     }
+    message
+}
+
+pub(super) fn trace_failures(report: &Report, undone: Vec<String>) -> Vec<String> {
+    let mut message = broken_messages(report);
     message.extend(undone);
     message
 }
 
 pub(super) fn failures(report: &Report, undone: Vec<String>) -> Vec<String> {
-    let mut message: Vec<String> = report.rules.iter().flat_map(broken).collect();
-    if let Some(stopped) = &report.stopped {
-        message.extend(broken(stopped));
-    } else if undone.is_empty() {
+    let mut message = broken_messages(report);
+    if report.stopped.is_none() && undone.is_empty() {
         for rule in &report.rules {
             match rule.standing {
                 Standing::Unreached => message

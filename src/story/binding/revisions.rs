@@ -10,23 +10,11 @@ impl DynStory {
     /// the rewrite would break one of the aggregate's invariants. A `then`
     /// after it sees only events committed later.
     pub(crate) fn rewrite(self, stream: &StreamRef, rewrite: impl Into<Name>, input: Val) -> Self {
-        self.rewrite_with(stream, rewrite, input, RewriteOptions::default())
-    }
-
-    /// [`rewrite`](Self::rewrite), with its options: the id it runs under
-    /// (by default the step's own, `story:<step>`).
-    pub(crate) fn rewrite_with(
-        self,
-        stream: &StreamRef,
-        rewrite: impl Into<Name>,
-        input: Val,
-        options: RewriteOptions,
-    ) -> Self {
         self.rewrite_on(RewriteStep {
             stream: StreamId::named(stream),
             key: Key::named(rewrite),
             input,
-            options,
+            options: RewriteOptions::default(),
             quietly: false,
         })
     }

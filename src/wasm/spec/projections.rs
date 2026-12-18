@@ -29,7 +29,12 @@ pub(super) fn projection(def: &Rc<ModelDef>, p: usize) -> ProjectionSpec {
         let keys = {
             let def = def.clone();
             move |delivered: &DeliveryVal<'_>| {
-                callbacks::projection_keys(&def, p, &keyed(delivered)?)
+                let projection = &def.projections[p];
+                callbacks::routed_keys(
+                    &projection.name,
+                    projection.key_of.as_ref(),
+                    &keyed(delivered)?,
+                )
             }
         };
         let mut spec_of = ProjectionSourceSpec::new(source.clone()).keys(keys);

@@ -90,8 +90,7 @@ impl ActiveSpan {
 }
 
 /// Annotate the span a handler runs in, if one is recorded: the value is
-/// made only then, so a handler run with no tracer (or in a proof, where
-/// it is symbolic) never reads it.
+/// made only then, so a handler run with no tracer never reads it.
 pub(crate) fn annotate(
     span: Option<&ActiveSpan>,
     key: impl Into<AttributeKey>,

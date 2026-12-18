@@ -104,7 +104,7 @@ use crate::Model;
 use crate::Timestamp;
 use crate::dynamic::OperationKey;
 use crate::model::{ModelDef, Services};
-use crate::runtime::{Moment, Runtime, Unbuilt, Wiring, new_runtime};
+use crate::runtime::{Runtime, Unbuilt, Wiring, new_runtime};
 use crate::saga::{Operation, exit_adapter, result_adapter};
 use crate::story::START;
 use crate::telemetry::{Meter, SpanContext, Tracer};
@@ -198,7 +198,7 @@ impl Host {
             model,
             wiring: Wiring::default().hosted(),
             services: Services::default(),
-            start: START.into(),
+            start: START,
         }
     }
 
@@ -345,7 +345,7 @@ impl HostBuilder {
     /// The fault of a factory of the model's handlers, or the model refused
     /// by them.
     pub fn build(self) -> Result<Host, HostError> {
-        let rt = new_runtime(self.model.0.clone(), Rc::new(self.wiring), Moment::of(self.start))
+        let rt = new_runtime(self.model.0.clone(), Rc::new(self.wiring), self.start)
             .map_err(Unbuilt::host)?;
         Ok(Host {
             rt,

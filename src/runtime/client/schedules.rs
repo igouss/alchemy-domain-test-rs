@@ -9,7 +9,7 @@ use crate::dynamic::{AggregateSpec, Key, Val};
 use crate::effects::{Due, ScheduleReceipt, UnscheduleError, When};
 use crate::model::{DecidedBy, ModelDef, Services};
 use crate::runtime::{
-    Armed, Inner, Moment, Parent, Resource, ScheduleKey, Scheduled, SendMeta, Setup, Shared, Start,
+    Armed, Inner, Parent, Resource, ScheduleKey, Scheduled, SendMeta, Setup, Shared, Start,
     Undecided, decide, die, targets,
 };
 use crate::telemetry::{DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName, SpanStart};
@@ -74,7 +74,7 @@ pub(crate) fn schedule(
     command.seal(&mut Seal::new());
     let now = rt.now();
     let at = match due.when {
-        When::At(at) => Moment::of(at),
+        When::At(at) => at,
         When::After(after) => now.saturating_add(after),
     };
     let id = due.id.unwrap_or_else(|| command_id.clone());
@@ -82,20 +82,13 @@ pub(crate) fn schedule(
     let armed = ScheduleKey { stream, id: id.as_str().into() };
     let spec = &model.aggregates[aggregate];
     let span = telemetry.start(|| {
-        schedule_span(
-            spec,
-            &spec.commands[decides].name,
-            &command_id,
-            &correlation_id,
-            parent,
-            now.into(),
-        )
+        schedule_span(spec, &spec.commands[decides].name, &command_id, &correlation_id, parent, now)
     });
     let mut inner = rt.state_mut();
     inner.polling.access.write(Resource::Schedule(armed.clone()));
     // The same arming again (a policy or a step that ran again): left as it is.
     if let Some(same) = inner.armed.get(&armed).filter(|armed| armed.command_id == command_id) {
-        let at = same.at.into();
+        let at = same.at;
         drop(inner);
         telemetry.end(span.as_ref(), now, || SpanExit::Success);
         return Ok(ScheduleReceipt { command_id: id, at });
@@ -130,7 +123,7 @@ pub(crate) fn schedule(
     });
     drop(inner);
     telemetry.end(span.as_ref(), now, || SpanExit::Success);
-    Ok(ScheduleReceipt { command_id: id, at: at.into() })
+    Ok(ScheduleReceipt { command_id: id, at })
 }
 
 struct Firing {
@@ -221,7 +214,7 @@ pub(crate) fn unschedule(
             (DomainAttribute::Id.into(), stream.key().into()),
             (DomainAttribute::CommandId.into(), id.into()),
         ],
-        at: now.into(),
+        at: now,
     });
     let key = ScheduleKey { stream: stream.clone(), id: id.into() };
     let cancelled = rt.state_mut().cancel(&rt.setup.model, &key);

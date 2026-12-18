@@ -1,4 +1,5 @@
 use crate::Envelope;
+use crate::Timestamp;
 use crate::aggregate::Commit;
 use crate::block::StreamRef;
 use crate::dynamic::{Fault, Val};
@@ -11,8 +12,8 @@ use std::rc::Rc;
 
 use super::{
     Access, Armed, Batch, Call, Death, Delivery, EmittedLog, Failure, FastMap, KeyedMap, Logged,
-    Moment, Note, Ran, RanRewrite, RewriteRecord, RunKey, RunStatus, ScheduleKey, Scheduled,
-    SignalKey, Task, Views, Waiting,
+    Note, Ran, RanRewrite, RewriteRecord, RunKey, RunStatus, ScheduleKey, Scheduled, SignalKey,
+    Task, Views, Waiting,
 };
 
 pub(crate) struct Instance {
@@ -83,7 +84,7 @@ pub(crate) struct Recorded {
     /// Its number on the stream: a removed one leaves a gap.
     pub seq: u64,
     pub cause: Rc<Cause>,
-    pub at: Moment,
+    pub at: Timestamp,
 }
 
 impl Recorded {
@@ -92,7 +93,7 @@ impl Recorded {
             id,
             stream,
             self.seq,
-            self.at.into(),
+            self.at,
             &self.cause.command_id,
             &self.cause.correlation_id,
         )
@@ -144,7 +145,7 @@ pub(crate) struct Violation {
 
 /// A run's state: everything in it that changes as it runs.
 pub(crate) struct Inner {
-    pub now: Moment,
+    pub now: Timestamp,
     pub streams: Vec<Instance>,
     /// Each instance's place in `streams`, by its aggregate's place in the model and its id.
     pub(super) index: Vec<FastMap<String, usize>>,

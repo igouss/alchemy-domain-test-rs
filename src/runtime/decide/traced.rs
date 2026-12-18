@@ -5,7 +5,7 @@ use crate::Timestamp;
 use crate::block::{Name, StreamRef};
 use crate::dynamic::Val;
 use crate::model::ModelDef;
-use crate::runtime::{Moment, RunTelemetry, millis_between};
+use crate::runtime::{RunTelemetry, millis_between};
 use crate::telemetry::{
     ActiveSpan, Attributes, Counter, Decider, DomainAttribute, Histogram, Link, SpanExit, SpanKind,
     SpanName, SpanStart,
@@ -33,7 +33,12 @@ fn decider(model: &ModelDef, at: &At) -> (Decider, Name, Name) {
 }
 
 /// How a command's send span starts: a client's, in the span it was sent from.
-pub(super) fn send_started(model: &ModelDef, at: &At, meta: &SendMeta, now: Moment) -> SpanStart {
+pub(super) fn send_started(
+    model: &ModelDef,
+    at: &At,
+    meta: &SendMeta,
+    now: Timestamp,
+) -> SpanStart {
     let (decider, name, _) = decider(model, at);
     let mut attributes: Attributes = match at {
         At::Aggregate { id, .. } => vec![
@@ -49,7 +54,7 @@ pub(super) fn send_started(model: &ModelDef, at: &At, meta: &SendMeta, now: Mome
         parent: meta.parent.context().cloned(),
         links: Vec::new(),
         attributes,
-        at: now.into(),
+        at: now,
     }
 }
 
@@ -66,7 +71,7 @@ pub(super) fn send_ended(
     telemetry: &RunTelemetry,
     span: Option<&ActiveSpan>,
     sent: &Result<Sent, Undecided>,
-    now: Moment,
+    now: Timestamp,
 ) {
     match (span, sent) {
         (Some(span), Ok(Ok(decided))) => span.set(DomainAttribute::Outcome, outcome(decided)),
@@ -96,7 +101,12 @@ fn exit(decided: &Result<Decided, Undecided>) -> SpanExit {
 
 /// How a command's decide span starts: a server's, continuing the span it
 /// was sent in, or linked to it when it was scheduled.
-pub(super) fn decide_started(model: &ModelDef, at: &At, meta: &SendMeta, now: Moment) -> SpanStart {
+pub(super) fn decide_started(
+    model: &ModelDef,
+    at: &At,
+    meta: &SendMeta,
+    now: Timestamp,
+) -> SpanStart {
     let (decider, name, command) = decider(model, at);
     let mut attributes: Attributes = match at {
         At::Aggregate { id, .. } => vec![
@@ -127,7 +137,7 @@ pub(super) fn decide_started(model: &ModelDef, at: &At, meta: &SendMeta, now: Mo
         parent,
         links,
         attributes,
-        at: now.into(),
+        at: now,
     }
 }
 
@@ -184,8 +194,8 @@ pub(super) fn decided(
     at: &At,
     span: Option<&ActiveSpan>,
     decided: &Result<Decided, Undecided>,
-    started: Moment,
-    now: Moment,
+    started: Timestamp,
+    now: Timestamp,
 ) {
     if let (Some(span), Ok(Err(rejection))) = (span, decided) {
         span.set(DomainAttribute::Outcome, rejection.tag());

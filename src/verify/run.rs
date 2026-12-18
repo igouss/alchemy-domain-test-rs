@@ -6,7 +6,8 @@ mod setup;
 
 use setup::Marking;
 
-use crate::runtime::{Moment, Runtime, Shared, Wiring, settle};
+use crate::Timestamp;
+use crate::runtime::{Runtime, Shared, Wiring, settle};
 use crate::story::{Outcome, Sending};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -147,20 +148,7 @@ impl Runs for ModelRuns<'_> {
         picks: &mut dyn Picker,
         done: &mut Done<Self>,
     ) -> Result<(), Stopped> {
-        let run = Traced::new(self.of.config.model.0.clone(), self.wiring.clone())
-            .map_err(|error| Stopped::new(RuleKind::Settles, error.to_string(), &[]))?;
-        let result = self.steps(&run, length, picks, done).await;
-        let inner = run.runtime().state();
-        for (rule, seen) in &inner.seen {
-            done.look_times(Looked::Held(rule.clone()), *seen);
-        }
-        let mut repeated = self.repeated.borrow_mut();
-        for call in &inner.repeated {
-            if !repeated.contains(call) {
-                repeated.push(call.clone());
-            }
-        }
-        result
+        self.with_traced(done, async |run, done| self.steps(run, length, picks, done).await).await
     }
 
     async fn run_trace(
@@ -287,9 +275,20 @@ impl ModelRuns<'_> {
         picks: &mut dyn Picker,
         done: &mut Done<Self>,
     ) -> Result<(), Stopped> {
+        self.with_traced(done, async |run, done| {
+            self.step_sequence(run, actions, picks, done).await
+        })
+        .await
+    }
+
+    async fn with_traced(
+        &self,
+        done: &mut Done<Self>,
+        exec: impl AsyncFnOnce(&Traced, &mut Done<Self>) -> Result<(), Stopped>,
+    ) -> Result<(), Stopped> {
         let run = Traced::new(self.of.config.model.0.clone(), self.wiring.clone())
             .map_err(|error| Stopped::new(RuleKind::Settles, error.to_string(), &[]))?;
-        let result = self.step_sequence(&run, actions, picks, done).await;
+        let result = exec(&run, done).await;
         let inner = run.runtime().state();
         for (rule, seen) in &inner.seen {
             done.look_times(Looked::Held(rule.clone()), *seen);
@@ -343,7 +342,7 @@ impl ModelRuns<'_> {
     ) -> Result<(), Stopped> {
         let (rt, model) = (run.runtime(), &self.of.config.model.0);
         if let Some(at) = at {
-            self.clock(run, Moment::of(*at), picks, done).await?;
+            self.clock(run, *at, picks, done).await?;
         }
         let declared = model.context_of(&sending.key);
         let services = self.of.contexts.pick(declared, carried, picks, &mut done.trace);
@@ -414,7 +413,7 @@ impl ModelRuns<'_> {
     async fn clock(
         &self,
         run: &Traced,
-        at: Moment,
+        at: Timestamp,
         picks: &mut dyn Picker,
         done: &mut Done<Self>,
     ) -> Result<(), Stopped> {

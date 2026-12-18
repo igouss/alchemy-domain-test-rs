@@ -226,22 +226,11 @@ impl<R: Runs> Tally<R> {
     pub(super) async fn run_trace(&mut self, runs: &R) -> Result<(), Halt<R::Stop>> {
         let mut picks = Exhaustive::default();
         self.sequences += 1;
-        let mut done = Done {
-            trace: Vec::new(),
-            doing: None,
-            findings: Vec::new(),
-            looked: FastMap::default(),
-        };
-        let ran = unwinding(runs.run_trace(&mut picks, &mut done)).await;
-        let ran = ran.unwrap_or_else(|payload| runs.died(&mut done, panic_message(&*payload)));
+        let (findings, ran) = self
+            .run_one(runs, &mut picks, async |picks, done| runs.run_trace(picks, done).await)
+            .await;
         let out_of_order = picks.out_of_order();
-        for finding in &mut done.findings {
-            finding.out_of_order = out_of_order;
-        }
-        for (at, times) in done.looked {
-            *self.looked.entry(at).or_default() += times;
-        }
-        for finding in done.findings {
+        for finding in findings {
             self.keep(finding, Found::Searched);
         }
         ran.map_err(|stop| Halt::Stopped { stop, walk: None, out_of_order })
@@ -255,13 +244,22 @@ impl<R: Runs> Tally<R> {
         length: usize,
         picks: &mut dyn Picker,
     ) -> (Vec<FindingOf<R>>, Result<(), R::Stop>) {
+        self.run_one(runs, picks, async |picks, done| runs.run(length, picks, done).await).await
+    }
+
+    async fn run_one(
+        &mut self,
+        runs: &R,
+        picks: &mut dyn Picker,
+        exec: impl AsyncFnOnce(&mut dyn Picker, &mut Done<R>) -> Result<(), R::Stop>,
+    ) -> (Vec<FindingOf<R>>, Result<(), R::Stop>) {
         let mut done = Done {
             trace: Vec::new(),
             doing: None,
             findings: Vec::new(),
             looked: FastMap::default(),
         };
-        let ran = unwinding(runs.run(length, picks, &mut done)).await;
+        let ran = unwinding(exec(picks, &mut done)).await;
         let ran = ran.unwrap_or_else(|payload| runs.died(&mut done, panic_message(&*payload)));
         let out_of_order = picks.out_of_order();
         for finding in &mut done.findings {

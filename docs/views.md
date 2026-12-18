@@ -2,124 +2,16 @@ Up: [README.md](../README.md)
 
 ## Views
 
-A view folds events into state per key, and may emit events of its own for other views and policies. It lists
-its sources on its type (aggregates, or another view's emitted events, `Emitted<V>`) and implements `Folds<S>` for
-each, so a source it lists but does not fold is a compile error that names it, and views build over views (a
-cycle is a `DefinitionError`). <!-- test: tests/bank/views.rs::views_must_fold_views_of_the_model_and_no_cycle -->
+A `View` folds events into state per key and may emit events of its own for other views and policies. Views can
+layer over other views' emitted events (`Emitted<V>`); cycles are rejected with `DefinitionError`. <!-- test: tests/bank/views.rs::views_must_fold_views_of_the_model_and_no_cycle -->
 
-```rust
-# use alchemy_domain_test::prelude::*;
-# use alchemy_domain_test::view::Emitted;
-# use std::convert::Infallible;
-# use bank_domain::{Account, AccountEvent, Cents, LARGE, MovementEvent, Movements, RepeatEvent};
-# fn main() -> Result<(), Box<dyn std::error::Error>> {
-# fn large(event: &AccountEvent) -> Option<Cents> {
-#     match event {
-#         AccountEvent::MoneyDeposited { amount, .. } | AccountEvent::MoneyWithdrawn { amount, .. } if *amount >= LARGE => {
-#             Some(*amount)
-#         }
-#         _ => None,
-#     }
-# }
-# #[derive(Debug, View)]
-# #[view(event = RepeatEvent, sources(Emitted<LargeMovements>))]
-# pub struct RepeatedMovements;
-# impl Folds<Emitted<LargeMovements>> for RepeatedMovements {
-#     fn emit(fold: &Fold<'_, Emitted<LargeMovements>>, (): &(), (): &()) -> Vec<RepeatEvent> {
-#         let count = fold.state.large;
-#         if count >= 2 { vec![RepeatEvent::RepeatedLargeMovements { count }] } else { vec![] }
-#     }
-# }
-# #[derive(Policy)]
-# #[policy(sources(Emitted<LargeMovements>))]
-# struct MovementReview;
-# impl Reacts<Emitted<LargeMovements>> for MovementReview {
-#     fn reacts_to(_: &MovementEvent) -> bool {
-#         false
-#     }
-#     async fn react(&self, _: Effects, _: Trigger<Emitted<LargeMovements>>) {}
-# }
-// Left out: `state = ()` (it keeps none), `event = Infallible` (it emits none), and who reads it (see "Who reads a view").
-#[derive(Debug, View)]
-#[view(state = Movements, event = MovementEvent, sources(Account))]
-pub struct LargeMovements;
+History (`given`) reaches views and downstream views, but never policies — history has already happened, so
+reacting to it would act twice. <!-- test: tests/stories/story/steps.rs::history_reaches_views_but_never_policies -->
 
-impl Folds<Account> for LargeMovements {
-    fn fold(mut state: Movements, fold: &Fold<'_, Account>) -> Movements {
-        if large(fold.event).is_some() {
-            state.large += 1;
-        }
-        state
-    }
-    fn emit(fold: &Fold<'_, Account>, _before: &Movements, _after: &Movements) -> Vec<MovementEvent> {
-        large(fold.event).map(|amount| MovementEvent::LargeMovement { amount }).into_iter().collect()
-    }
-}
+### Security boundary
 
-let bank = Model::builder("Bank")
-    .aggregate(Account)
-    .view(LargeMovements)
-    .view(RepeatedMovements) // #[view(.., sources(Emitted<LargeMovements>))]
-    .policy(|_| MovementReview) // yours: impl Reacts<Emitted<LargeMovements>> (tests/bank/views.rs has one)
-    .build()?;
-# let deposit = |amount: i64, after: i64| AccountEvent::MoneyDeposited { amount: Cents::new(amount as u32), balance_after: after };
-# let opened = AccountEvent::AccountOpened { customer_id: "sam".into(), owner: "sam".into(), tax_id: Redacted::new("tax-sam".into()) };
-# Story::new()
-#     .given(&Account::at("a-1"), [opened, deposit(1000, 1000), deposit(5, 1005), deposit(2000, 3005)])
-#     .view(LargeMovements, "a-1", Movements { large: 2 })
-#     .emitted(LargeMovements, "a-1", [MovementEvent::LargeMovement { amount: Cents::new(1000) }, MovementEvent::LargeMovement { amount: Cents::new(2000) }])
-#     .emitted(RepeatedMovements, "a-1", [RepeatEvent::RepeatedLargeMovements { count: 2 }])
-#     .check_on(&InMemory::new(bank));
-# Ok(())
-# }
-```
+A guarded view declares its `context` and `rejection` and requires a `Validates` impl at compile time. <!-- test: src/model/builder.rs - model::builder::ModelBuilder::view (compile fail) --> <!-- test: tests/bank/reads.rs::a_view_is_a_security_boundary_owners_and_agents_read_it_others_are_rejected -->
+Only client reads (`Story::read`, `Host::view_as`) are validated; internal model reads (`Effects::view`, `World`,
+`Story::view`, `Story::emitted`) are not. Streams validate client reads the same way. <!-- test: tests/platform/host/reads.rs::a_read_from_inside_the_model_is_not_judged -->
 
-History (`given`) reaches views, and what they emit reaches other views, but never policies: history has already
-happened, and a policy that reacted to it would act twice. <!-- test: tests/stories/story/steps.rs::history_reaches_views_but_never_policies -->
-
-### Who reads a view
-
-A view is a security boundary: one that says who reads it declares the request
-context a client's read is sent with and what refuses one (`#[view(.., context = CurrentActor, rejection =
-NotOwner)]`), and the model takes it only with a validator, so a guarded view without one does not compile. The
-validator judges each read from who reads, the key and the key's state: <!-- test: src/model/builder.rs - model::builder::ModelBuilder::view (compile fail) --> <!-- test: tests/bank/reads.rs::a_view_is_a_security_boundary_owners_and_agents_read_it_others_are_rejected -->
-
-```rust
-# use alchemy_domain_test::prelude::*;
-# use alchemy_domain_test::read::{ReadRequest, Validates};
-# use bank_domain::{Account, AccountEvent, CurrentActor, NotOwner, Summary, must_own};
-# #[derive(Debug, View)]
-# #[view(state = Summary, event = AccountEvent, sources(Account), context = CurrentActor, rejection = NotOwner)]
-# pub struct AccountSummary;
-# impl Folds<Account> for AccountSummary {
-#     fn fold(mut summary: Summary, fold: &Fold<'_, Account>) -> Summary {
-#         if let AccountEvent::AccountOpened { customer_id, .. } = fold.event {
-#             summary.customer_id = Some(customer_id.clone());
-#         }
-#         summary
-#     }
-# }
-impl Validates<AccountSummary> for AccountSummary {
-    fn validate(&self, read: &ReadRequest<'_, CurrentActor>, summary: Option<&Summary>) -> Result<(), NotOwner> {
-        must_own(read.context(), summary.and_then(|summary| summary.customer_id.as_ref()))
-    }
-}
-# let bank = Model::builder("Bank")
-#     .aggregate(Account)
-#     .view(AccountSummary)
-#     .build()
-#     .unwrap();
-# let opened = AccountEvent::AccountOpened { customer_id: "c-1".into(), owner: "sam".into(), tax_id: Redacted::new("tax-sam".into()) };
-# Story::new()
-#     .given(&Account::at("a-1"), [opened])
-#     .provide(CurrentActor::Customer("c-1".into()))
-#     .read(AccountSummary, "a-1", Summary { customer_id: Some("c-1".into()), ..Summary::default() })
-#     .provide(CurrentActor::Customer("c-2".into()))
-#     .read_rejected(AccountSummary, "a-1")
-#     .rejected(NotOwner)
-#     .check_on(&InMemory::new(bank));
-```
-
-Only a client's read is judged (a story's `read`, a host's `view_as`). A read from inside the model (a policy's
-`Effects::view`, a rule's `World`, a story's `view` and `emitted` steps) is not: it is the model's
-own. A stream says who reads it the same way. <!-- test: tests/platform/host/reads.rs::a_read_from_inside_the_model_is_not_judged -->
+See `alchemy_domain_test::view` rustdoc and `examples/bank` for definitions and examples.

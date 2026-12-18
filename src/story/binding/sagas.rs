@@ -30,21 +30,12 @@ impl DynStory {
         key: &str,
         expected: impl Into<SagaExpected<Val, Val>>,
     ) -> Self {
-        self.saga_on(Key::named(saga), key, expected.into())
-    }
-
-    pub(in crate::story) fn saga_on(
-        self,
-        saga: Key,
-        key: &str,
-        expected: SagaExpected<Val, Val>,
-    ) -> Self {
         let written = |expected: &SagaExpected<Val, Val>| {
             expected.written(
                 |output| output.code().to_string(),
                 |rejection| rejection.code().to_string(),
             )
         };
-        self.saga_check(saga, key, expected, SagaStatus::held, written)
+        self.saga_check(Key::named(saga), key, expected.into(), SagaStatus::held, written)
     }
 }

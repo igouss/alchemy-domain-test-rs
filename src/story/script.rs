@@ -39,8 +39,6 @@ impl Probing {
 pub enum ScriptStep {
     /// `.clock("2026-01-01T00:00:00.000Z")`
     Clock(Timestamp),
-    /// The state the story goes on from, which a history has to reach: a comment.
-    FromState(String),
     /// `.provide(value)`
     Provide(String),
     /// `.when(command)`
@@ -140,14 +138,6 @@ pub enum ScriptStep {
 }
 
 impl ScriptStep {
-    /// The `.provide(..)` of the request contexts a command is sent with,
-    /// each as it is written: one alone, or several as their tuple, which a
-    /// story provides as one value; none for none.
-    #[must_use]
-    pub fn provide_all(contexts: &[String]) -> Option<ScriptStep> {
-        (!contexts.is_empty()).then(|| ScriptStep::Provide(together(contexts)))
-    }
-
     /// The command the step sends, as it is written, if it sends one.
     #[must_use]
     pub fn command(&self) -> Option<&str> {
@@ -165,7 +155,6 @@ impl fmt::Display for ScriptStep {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ScriptStep::Clock(at) => write!(f, ".clock({at:?})"),
-            ScriptStep::FromState(state) => write!(f, "// from {state}, a state the rules allow"),
             ScriptStep::Provide(value) => write!(f, ".provide({value})"),
             ScriptStep::When(command) => write!(f, ".when({command})"),
             ScriptStep::WhenAs { id, command } => write!(f, ".when_as({id:?}, {command})"),

@@ -30,7 +30,12 @@ pub(super) fn policy(def: &Rc<ModelDef>, p: usize) -> PolicySpec {
         let keys = {
             let def = def.clone();
             move |trigger: &TriggerVal| {
-                callbacks::policy_keys(&def, p, &keyed(&trigger.delivered())?)
+                let policy = &def.policies[p];
+                callbacks::routed_keys(
+                    &policy.name,
+                    policy.key_of.as_ref(),
+                    &keyed(&trigger.delivered())?,
+                )
             }
         };
         let mut source = PolicySourceSpec::new(source.clone()).reacts(reacting).keys(keys);

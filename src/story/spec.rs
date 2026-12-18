@@ -206,14 +206,6 @@ impl<R, L, X> Story<R, L, X> {
     }
 }
 
-/// Its steps, erased: a story of any type, to keep with others or to run
-/// as a dynamic one.
-impl<R, L, X> From<Story<R, L, X>> for DynStory {
-    fn from(story: Story<R, L, X>) -> DynStory {
-        story.steps
-    }
-}
-
 /// The story, written back as its steps: see [`Story`].
 impl<R, L, X> fmt::Display for Story<R, L, X> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

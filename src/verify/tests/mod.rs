@@ -1,5 +1,4 @@
-//! `Verify`'s own tests: with a stub prover, and over a model defined at
-//! run time.
+//! `Verify`'s own tests, including over a model defined at run time.
 
 use crate::verify::{Answered, Breach, NotVerified, Report, Rule, Sequence};
 

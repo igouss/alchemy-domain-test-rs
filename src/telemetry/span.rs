@@ -67,8 +67,6 @@ pub enum SpanKind {
     Server,
     /// A request made to something else: a command sent or scheduled, an external call.
     Client,
-    /// Work handed on for a consumer to run later.
-    Producer,
     /// Work run for what something else produced: a policy, a view, a projection, a saga.
     Consumer,
 }

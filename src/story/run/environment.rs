@@ -1,7 +1,5 @@
-use crate::Timestamp;
 use crate::dynamic::Advance;
 use crate::host::HostError;
-use crate::runtime::Moment;
 use crate::story::{StepFailed, StepKind};
 use crate::time::ClockAt;
 
@@ -17,14 +15,13 @@ impl StoryRun<'_, '_> {
         let at = at.time().map_err(|not_a_time| fail(not_a_time.to_string()))?;
         // Once a step has run at the current time, the clock only moves forward.
         let started = self.steps[..index].iter().any(|earlier| earlier.kind() != StepKind::Provide);
-        let moved = Moment::of(at);
-        if started && moved < self.rt.now() {
-            let now: Timestamp = self.rt.now().into();
+        let now = self.rt.now();
+        if started && at < now {
             let moved_back: HostError = HostError::ClockMovedBack { now, at };
             return Err(fail(moved_back.to_string())
                 .compared(format!("{} or later", now.to_iso()), at.to_iso()));
         }
-        self.rt.state_mut().set_clock(&self.rt.setup, moved);
+        self.rt.state_mut().set_clock(&self.rt.setup, at);
         self.settle().await
     }
 

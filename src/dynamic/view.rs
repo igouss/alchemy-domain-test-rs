@@ -184,10 +184,4 @@ impl ViewSpec {
         self.sources.push(source);
         self
     }
-
-    /// Its name.
-    #[must_use]
-    pub fn name(&self) -> &Name {
-        &self.name
-    }
 }

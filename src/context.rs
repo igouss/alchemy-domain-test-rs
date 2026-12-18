@@ -287,8 +287,6 @@ impl Context for () {
     fn provide(&self, services: Services) -> Services {
         services
     }
-
-    fn refs(&self) {}
 }
 
 impl<T: RequestContext> bounds::Sealed for T {}
@@ -306,10 +304,6 @@ impl<T: RequestContext> Context for T {
 
     fn provide(&self, services: Services) -> Services {
         services.with(self.clone())
-    }
-
-    fn refs(&self) -> &T {
-        self
     }
 }
 
@@ -332,11 +326,6 @@ macro_rules! tuple_context {
                 let ($($each,)+) = self;
                 $(let services = services.with($each.clone());)+
                 services
-            }
-
-            fn refs(&self) -> Self::Ref<'_> {
-                let ($($each,)+) = self;
-                ($($each,)+)
             }
         }
 
@@ -443,9 +432,6 @@ mod bounds {
 
         /// `services`, with each one provided.
         fn provide(&self, services: Services) -> Services;
-
-        /// Each one, as a handler reads it.
-        fn refs(&self) -> Self::Ref<'_>;
     }
 
     /// What [`Context`] is implemented for, and nothing else: `()`, a

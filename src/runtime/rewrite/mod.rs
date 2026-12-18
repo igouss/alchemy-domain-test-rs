@@ -126,7 +126,7 @@ impl Inner {
                 (DomainAttribute::Id.into(), id.into()),
                 (DomainAttribute::RewriteId.into(), rewrite_id.into()),
             ],
-            at: self.now.into(),
+            at: self.now,
         });
         let rewritten = self.rewrite_on(setup, run);
         telemetry.end(span.as_ref(), self.now, || failed(rewritten.as_ref().err()));
@@ -274,7 +274,7 @@ impl Inner {
                 delivery.source.key(),
                 &delivery.stream,
                 delivery.seq,
-                delivery.at.into(),
+                delivery.at,
                 &delivery.cause.command_id,
                 &delivery.cause.correlation_id,
             );

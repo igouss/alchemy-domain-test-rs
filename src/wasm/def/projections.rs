@@ -26,15 +26,10 @@ pub(crate) struct ProjectionDef {
     pub batch: Option<Function>,
 }
 
-pub(crate) struct StreamDef {
-    pub name: Name,
-}
-
-pub(super) fn read_streams(def: &JsValue) -> Result<Vec<StreamDef>, JsValue> {
+pub(super) fn read_streams(def: &JsValue) -> Result<Vec<Name>, JsValue> {
     let mut streams = Vec::new();
     for s in js::list(&get(def, "streams"), "streams")? {
-        streams
-            .push(StreamDef { name: Name::from(js::string(&get(&s, "name"), "a stream's name")?) });
+        streams.push(Name::from(js::string(&get(&s, "name"), "a stream's name")?));
     }
     Ok(streams)
 }

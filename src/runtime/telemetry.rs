@@ -9,7 +9,7 @@ use crate::telemetry::{
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 
-use super::{Inner, Moment, RunStatus, TaskKey};
+use super::{Inner, RunStatus, TaskKey};
 use std::rc::Rc;
 
 /// What a run records its telemetry with. Without a tracer it starts no span
@@ -58,7 +58,7 @@ impl RunTelemetry {
     pub(crate) fn end(
         &self,
         span: Option<&ActiveSpan>,
-        at: Moment,
+        at: Timestamp,
         exit: impl FnOnce() -> SpanExit,
     ) {
         let Some(span) = span else {
@@ -67,7 +67,7 @@ impl RunTelemetry {
         let at_open = self.open.borrow().iter().position(|open| open.context() == span.context());
         if let Some(at_open) = at_open {
             self.open.borrow_mut().remove(at_open);
-            span.end(at.into(), exit());
+            span.end(at, exit());
         }
     }
 
@@ -91,11 +91,11 @@ impl RunTelemetry {
 
     /// The run is dropped: every span still open ends as interrupted, and
     /// nothing is recorded after.
-    pub(crate) fn close(&self, at: Moment) {
+    pub(crate) fn close(&self, at: Timestamp) {
         self.closed.set(true);
         let open = std::mem::take(&mut *self.open.borrow_mut());
         for span in open {
-            span.end(at.into(), SpanExit::Interrupted);
+            span.end(at, SpanExit::Interrupted);
         }
     }
 
@@ -105,7 +105,7 @@ impl RunTelemetry {
 }
 
 /// The whole milliseconds from `from` to `to`, as a histogram observes them.
-pub(crate) fn millis_between(from: Moment, to: Moment) -> u64 {
+pub(crate) fn millis_between(from: Timestamp, to: Timestamp) -> u64 {
     u64::try_from(to.duration_since(from).as_millis()).unwrap_or(u64::MAX)
 }
 
@@ -136,7 +136,7 @@ pub(crate) enum Consumer {
     /// A policy's reaction to an event committed at `committed`.
     Policy {
         policy: Name,
-        committed: Moment,
+        committed: Timestamp,
     },
     Saga {
         saga: Name,
@@ -192,10 +192,10 @@ impl TaskSpan {
     }
 
     /// A task of it runs for the first time: it starts, unless another has.
-    pub(crate) fn open(&self, now: Moment) {
+    pub(crate) fn open(&self, now: Timestamp) {
         let describe = self.state.borrow_mut().describe.take();
         if let Some(describe) = describe {
-            let active = self.telemetry.start(|| describe(now.into()));
+            let active = self.telemetry.start(|| describe(now));
             self.state.borrow_mut().active = active;
         }
     }
@@ -206,7 +206,7 @@ impl TaskSpan {
     }
 
     /// A task of it ended: the last one ends the span and records the run.
-    pub(crate) fn release(&self, now: Moment, ended: Ended) {
+    pub(crate) fn release(&self, now: Timestamp, ended: Ended) {
         let done = {
             let mut state = self.state.borrow_mut();
             match (&state.worst, &ended) {

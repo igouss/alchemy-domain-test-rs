@@ -46,7 +46,7 @@ pub(crate) fn model(def: &Rc<ModelDef>) -> ModelSpec {
         spec = spec.projection(projection(def, at));
     }
     for stream in &def.streams {
-        spec = spec.stream(StreamSpec::new(stream.name.clone()));
+        spec = spec.stream(StreamSpec::new(stream.clone()));
     }
     for at in 0..def.decisions.len() {
         spec = spec.decision(decision(def, at));

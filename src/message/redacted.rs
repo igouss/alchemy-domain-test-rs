@@ -37,12 +37,6 @@ impl<T> Redacted<T> {
     pub fn value(&self) -> &T {
         &self.0
     }
-
-    /// The value, unwrapped, for the code that may see it.
-    #[must_use]
-    pub fn into_inner(self) -> T {
-        self.0
-    }
 }
 
 impl<T: Message> Message for Redacted<T> {

@@ -42,12 +42,6 @@ impl StreamSpec {
         self.guard = guard;
         self
     }
-
-    /// Its name.
-    #[must_use]
-    pub fn name(&self) -> &Name {
-        &self.name
-    }
 }
 
 #[derive(Debug)]

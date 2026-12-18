@@ -1,9 +1,9 @@
 //! How an entry point names a block of the model.
 
+use crate::Block;
 use crate::block::Name;
 use crate::message::short_type_name;
 use crate::query::Query;
-use crate::{Block, Command};
 use std::any::TypeId;
 use std::fmt;
 use std::hash::{Hash, Hasher};
@@ -35,12 +35,6 @@ impl Key {
 
     pub(crate) fn service<T: 'static>() -> Key {
         Key { name: Name::of_static(short_type_name::<T>()), ty: Some(TypeId::of::<T>()) }
-    }
-
-    /// The command `C`.
-    #[must_use]
-    pub fn command<C: Command>() -> Key {
-        Key::of::<C>()
     }
 
     /// The query `Q`.

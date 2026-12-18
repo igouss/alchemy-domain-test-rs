@@ -1,10 +1,8 @@
-use super::keys::{Keyed, routed_keys};
 use super::{envelope_of, snapshot, source_of, threw};
 use crate::Defect;
 use crate::Envelope;
 use crate::block::{Name, StreamRef};
 use crate::dynamic::Fault;
-use crate::view::To;
 use crate::wasm::def::ModelDef;
 use crate::wasm::js::{self, invalid};
 use crate::wasm::run_handle::RunHandle;
@@ -34,16 +32,6 @@ pub(crate) struct Revised<'a> {
     pub state: Option<&'a JsVal>,
     pub envelope: &'a Envelope<'a>,
     pub position: u64,
-}
-
-/// The keys a projection's `keyOf` sends an input to, as a view's does.
-pub(crate) fn projection_keys(
-    def: &ModelDef,
-    projection: usize,
-    keyed: &Keyed<'_>,
-) -> Result<Vec<To>, Fault> {
-    let projection = &def.projections[projection];
-    routed_keys(&projection.name, projection.key_of.as_ref(), keyed)
 }
 
 /// A projection's handler on a run of inputs, in one call: what it writes to
@@ -130,7 +118,7 @@ fn written(def: &ModelDef, answer: &JsValue, what: &str) -> Result<Vec<Written>,
     let mut writes = Vec::new();
     for entry in js::list(answer, what).map_err(js::fault)? {
         let stream = js::string(&js::get(&entry, "stream"), &format!("{what}'s stream"))
-            .and_then(|stream| def.stream(&stream).map(|known| known.name.clone()))
+            .and_then(|stream| def.stream(&stream).cloned())
             .map_err(js::fault)?;
         let events = js::get(&entry, "events");
         writes.push(if events.is_undefined() {

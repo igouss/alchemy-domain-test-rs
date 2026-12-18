@@ -352,7 +352,7 @@ impl<T: WireTransport> WireDriver<T> {
         }
 
         self.commands.insert(
-            Key::command::<C>(),
+            Key::of::<C>(),
             RegisteredCommand {
                 declares: <C::Context as Context>::declared,
                 send: send_impl::<T, C, M>,
@@ -464,16 +464,8 @@ impl<T: WireTransport> Drives for WireDriver<T> {
         at: Timestamp,
     ) -> DriverFuture<'a, Result<(), Defect>> {
         Box::pin(async move {
-            let request = WireRequest::SetClock { at, millis: at.millis() };
-            match exchange(session, &request).await? {
-                WireResponse { status: WireStatus::Ok, .. } => Ok(()),
-                resp @ WireResponse { status: WireStatus::Defect, .. } => {
-                    Err(Defect::new(resp.defect_message()))
-                }
-                WireResponse { status: WireStatus::Rejected, value } => {
-                    Err(Defect::new(format!("unexpected rejection for set_clock: {value}")))
-                }
-            }
+            exchange_ok(session, "set_clock", &WireRequest::SetClock { at, millis: at.millis() })
+                .await
         })
     }
 
@@ -485,17 +477,24 @@ impl<T: WireTransport> Drives for WireDriver<T> {
         Box::pin(async move {
             let millis = u64::try_from(by.as_millis())
                 .map_err(|_| Defect::new("advance duration overflows u64 milliseconds"))?;
-            let request = WireRequest::Advance { millis };
-            match exchange(session, &request).await? {
-                WireResponse { status: WireStatus::Ok, .. } => Ok(()),
-                resp @ WireResponse { status: WireStatus::Defect, .. } => {
-                    Err(Defect::new(resp.defect_message()))
-                }
-                WireResponse { status: WireStatus::Rejected, value } => {
-                    Err(Defect::new(format!("unexpected rejection for advance: {value}")))
-                }
-            }
+            exchange_ok(session, "advance", &WireRequest::Advance { millis }).await
         })
+    }
+}
+
+async fn exchange_ok<T: WireTransport>(
+    session: &mut T,
+    op: &str,
+    request: &WireRequest<'_>,
+) -> Result<(), Defect> {
+    match exchange(session, request).await? {
+        WireResponse { status: WireStatus::Ok, .. } => Ok(()),
+        resp @ WireResponse { status: WireStatus::Defect, .. } => {
+            Err(Defect::new(resp.defect_message()))
+        }
+        WireResponse { status: WireStatus::Rejected, value } => {
+            Err(Defect::new(format!("unexpected rejection for {op}: {value}")))
+        }
     }
 }
 

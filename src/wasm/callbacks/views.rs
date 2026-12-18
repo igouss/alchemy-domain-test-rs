@@ -1,8 +1,6 @@
-use super::keys::{Keyed, routed_keys};
 use super::{snapshot, source_of, threw};
 use crate::block::StreamRef;
 use crate::dynamic::Fault;
-use crate::view::To;
 use crate::wasm::def::ModelDef;
 use crate::wasm::js;
 use crate::wasm::value::JsVal;
@@ -31,12 +29,6 @@ fn context(folding: &Folding<'_>) -> Result<JsValue, Fault> {
         &folding.envelope,
         &js::int(folding.at).map_err(js::fault)?,
     ))
-}
-
-/// The keys a view's `keyOf` sends an event to; `state` is a view source's state after it.
-pub(crate) fn view_keys(def: &ModelDef, view: usize, keyed: &Keyed<'_>) -> Result<Vec<To>, Fault> {
-    let view_def = &def.views[view];
-    routed_keys(&view_def.name, view_def.key_of.as_ref(), keyed)
 }
 
 /// A view's `evolve` for one event: the key's state after it.

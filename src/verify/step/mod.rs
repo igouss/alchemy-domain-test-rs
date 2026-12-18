@@ -14,11 +14,11 @@ pub use blocks::{
     check_rewrite_step_catching,
 };
 
+use super::search::panic_message;
 use super::{RuleId, RuleKind};
 use crate::aggregate::{Step, Taken};
 use crate::message::value::code;
 use crate::{Aggregate, Command, Cx, Envelope, Handles, Message, Timestamp};
-use std::any::Any;
 use std::error::Error;
 use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -100,16 +100,6 @@ fn format_story<S: Message, C: Message>(
         code(state),
         code(command),
     )
-}
-
-pub(super) fn panic_message(payload: &(dyn Any + Send)) -> String {
-    if let Some(s) = payload.downcast_ref::<&str>() {
-        (*s).to_owned()
-    } else if let Some(s) = payload.downcast_ref::<String>() {
-        s.clone()
-    } else {
-        "panicked".to_owned()
-    }
 }
 
 /// Check every invariant of `A` against `state`.

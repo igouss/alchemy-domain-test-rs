@@ -62,7 +62,7 @@ pub(crate) fn judge(rt: &Shared, judging: Judging<'_>) -> Result<Exit<(), Val>, 
                     .into(),
                 ),
             ],
-            at: rt.now().into(),
+            at: rt.now(),
         });
         let judged = validate();
         telemetry.end(span.as_ref(), rt.now(), || match &judged {

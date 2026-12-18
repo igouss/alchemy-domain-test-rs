@@ -223,15 +223,6 @@ pub fn check_aggregate_with_context<A, C>(
 pub struct StepOutcome(Result<(), StepViolation>);
 
 impl StepOutcome {
-    /// Return the underlying result (`Ok(())` or `Err(&StepViolation)`).
-    ///
-    /// # Errors
-    /// Returns the [`StepViolation`] if the generated step broke a rule or
-    /// panicked.
-    pub fn as_result(&self) -> Result<(), &StepViolation> {
-        self.0.as_ref().copied()
-    }
-
     /// Panic with the formatted [`StepViolation`] (including its `Story`
     /// counterexample snippet) if this step failed.
     ///

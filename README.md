@@ -1,11 +1,18 @@
 # alchemy-domain-test
 
-Write examples of how your domain model should behave as Rust tests, and the rules it must always keep: the crate
-searches for the shortest sequence of commands that breaks a rule, and prints it as a test to paste.
+Executable given/when/then stories and rule verification for Rust domain models and applications.
 
-Commands ask for a change, an aggregate decides it, and events record what happened. Below, `Withdraw` forgets
-to check the balance: the story passes, and `Verify` prints the one withdrawal that overdraws, as a story that,
-pasted, fails on the rule.
+- **Stories (`Story`)** check concrete examples against an in-memory event-sourced model (`InMemory`) or any
+  non-event-sourced service behind a `Driver` (`AppDriver`, `WireApp`), exploring conflicting concurrent orders
+  and failing on any unaccounted outcome.
+- **Verification (`Verify`)** searches command sequences, runs seeded walks with fault injection, and integrates
+  with `proptest`, `bolero` (property tests / libFuzzer / Kani), and zero-dependency `#[cfg(kani)]` proofs over
+  plain Rust types (`i64`, `u32`, `String`, `Timestamp`, `Redacted<T>`, `Sealed<T>`).
+- **Pasteable counterexamples:** every broken invariant, transition, panic, or conformance divergence prints as
+  a `Story::new()...` regression test.
+
+Below, `Withdraw` forgets to check the balance: the story passes, and `Verify` prints the one withdrawal that
+overdraws, as a story that, pasted, fails on the rule.
 
 ```rust test_harness
 use alchemy_domain_test::prelude::*;
@@ -75,22 +82,29 @@ fn withdraws_what_was_deposited() -> Result<(), DefinitionError> {
 #[test]
 #[story]
 fn verify_finds_the_overdraft() -> Result<(), DefinitionError> {
+    use alchemy_domain_test::verify::{RuleId, RuleKind, Standing};
+
     let bank = InMemory::new(bank()?);
     let failed = Verify::new(&bank)
         .commands([act(Deposit { account: "a-1", amount: 10 }), act(Withdraw { account: "a-1", amount: 30 })])
         .run()
         .expect_err("a withdrawal overdraws");
-    let breach = failed.report().breaches().next().expect("a rule broken");
-    assert_eq!(breach.sequence().to_string(), r#"Story::new()
-    .when(Withdraw { account: "a-1", amount: 30 })
-    .then(&Account::at("a-1"), [AccountEvent::Withdrew { amount: 30 }])
-    .holds_rule("Account", "NeverOverdrawn")"#);
-    let pasted = Story::new()
+
+    let rule = failed
+        .report()
+        .rule(&RuleId::new("Account", "NeverOverdrawn"))
+        .expect("rule reported");
+    assert_eq!(rule.kind(), RuleKind::Invariant);
+    assert_eq!(rule.standing(), Standing::Broken);
+    assert_eq!(rule.breach().expect("a breach").commands(), 1);
+
+    // `Verify` prints the shortest counterexample as a story you can paste into a regression test:
+    let regression = Story::new()
         .when(Withdraw { account: "a-1", amount: 30 })
         .then(&Account::at("a-1"), [AccountEvent::Withdrew { amount: 30 }])
         .holds_rule("Account", "NeverOverdrawn");
-    let failure = pasted.outcome_on(&bank).expect_err("pasted, it fails on the rule");
-    assert_eq!(failure.reason(), "Holds: Account.NeverOverdrawn (invariant) is broken after step 1: Account/a-1 is Balance { balance: -30 }");
+    let failure = regression.outcome_on(&bank).expect_err("regression fails on the broken rule");
+    assert_eq!(failure.step(), 3);
     Ok(())
 }
 ```
@@ -108,52 +122,42 @@ alchemy-domain-test = "0.1"
 A domain crate whose model implements this crate's traits outside its tests takes it in `[dependencies]`. The
 minimum supported Rust version is 1.95. Features:
 
-- `derive` (default): the derives, and `#[story]`.
-- `proptest`: optional property-based testing integration (`Verify::proptest()`, stateful trace generators, and
-  inductive single-step checkers for aggregates, decisions, rewrites, and compactions).
-- `bolero`: optional unified property-testing / fuzzing / Kani integration (`Verify::bolero()`, `all_commands`, and
-  stateful trace generators).
-- `wasm`: not a Rust API. The JavaScript binding [wasm/](wasm/README.md) builds on it into an npm package, which
-  runs upstream's own tests on this runtime.
+- `derive` (default): derives (`Message`, `Command`, `Block`, `View`, `Projection`, `Query`, `Policy`, `Saga`) and `#[story]`.
+- `proptest`: `Verify::proptest()`, stateful trace generators, and inductive single-step checkers.
+- `bolero`: `Verify::bolero()`, `all_commands`, and stateful trace generators for `cargo test`, `libFuzzer`, or Kani.
+- `serde`: `Serialize` / `Deserialize` for core value types (`Timestamp`, `Redacted`, `Page`, `PageOptions`).
+- `wire`: JSON wire-protocol driver (`driver::WireApp`, `driver::WireTransport`; enables `serde`).
+- `wasm`: internal JavaScript binding for [wasm/](wasm/README.md) (not a Rust API).
 
-## Against upstream
+## Examples
 
-The crate ports `Story` and `Verify`, the testing framework of the TypeScript library
-[`@alchemy.run/domain`](https://alchemy.run/domain), with the event-sourced domain kernel a story needs to run a
-model in memory. Upstream's own Story tests run unchanged on this crate's runtime compiled to WebAssembly: at
-upstream commit `d34f7d08`, 250 pass (153 of them run a story on the wasm runtime; the rest exercise upstream
-only), 1 fails under Node for want of Bun, and 2 are skipped ([conformance/](conformance/README.md)). Every other
-case of upstream's tests in scope is traced to the Rust tests that pin it, or to one of three lists of
-[what is not ported](docs/what-is-not-ported.md):
-
-- [Planned](docs/not-ported-planned.md)
-- [Not applicable to a Rust test library](docs/not-ported-not-applicable.md)
-- [Rust idioms and deliberate differences](docs/not-ported-rust-idioms.md)
-
-[Beyond upstream](docs/beyond-upstream.md) is what this crate adds: drivers, and stories and verification of what a
-client sees, on any of them.
+- [examples/bank](examples/bank/src/lib.rs): event-sourced bank (aggregates, views, projections, queries, policies, sagas, rewrites, compactions)
+- [examples/todo](examples/todo/src/lib.rs): non-event-sourced CRUD service behind `AppDriver` + reference model
+- [examples/people](examples/people/src/lib.rs): `Sealed<T>` personal data and key shredding
+- [tests/proptest_verifier.rs](tests/proptest_verifier.rs) & [tests/bolero_verifier.rs](tests/bolero_verifier.rs): property-testing and fuzzing harnesses
 
 ## Guides
 
-- [Stories](docs/stories.md): steps, the orders a story runs, what a failure prints
-- [Rules](docs/rules.md): what `Verify` searches, and enforcing invariants
+API signatures and examples live in rustdoc (`cargo doc --open`). The guides cover semantics and recipes:
+
 - [Verifying your app](docs/verifying-your-app.md): copy-pasteable recipes for event-sourced and SQL/HTTP apps
-- [Proving rules with property tests, fuzzers, and Kani](docs/proving-rules.md): verification architecture overview
-- [Policies, sagas, external systems](docs/policies-sagas-external-systems.md)
-- [Views](docs/views.md), [Decisions](docs/decisions.md), [Projections and streams](docs/projections-and-streams.md), [Queries](docs/queries.md)
-- [Rewrites and compactions](docs/rewrites-and-compactions.md), [Sealed values and the vault](docs/sealed-values-and-the-vault.md)
-- [Telemetry](docs/telemetry.md)
-- [Running a model outside a story](docs/running-a-model-outside-a-story.md)
-- [Systems that are not event-sourced](docs/systems-that-are-not-event-sourced.md): drivers, and verifying one
-- [Conventions](docs/conventions.md)
+- [Stories](docs/stories.md) and [Rules](docs/rules.md): execution orders, faults, invariant enforcement, and locks
+- [Systems that are not event-sourced](docs/systems-that-are-not-event-sourced.md): `AppDriver` and differential conformance
+- Domain building blocks: [Views](docs/views.md), [Decisions](docs/decisions.md), [Projections and streams](docs/projections-and-streams.md), [Queries](docs/queries.md), [Policies, sagas, external systems](docs/policies-sagas-external-systems.md), [Rewrites and compactions](docs/rewrites-and-compactions.md), [Sealed values and the vault](docs/sealed-values-and-the-vault.md)
+- Runtime & layout: [Telemetry](docs/telemetry.md), [Running a model outside a story](docs/running-a-model-outside-a-story.md), [Conventions](docs/conventions.md)
+
+## Against upstream
+
+Ports `Story` and `Verify` from [`@alchemy.run/domain`](https://alchemy.run/domain) along with the in-memory
+event-sourced kernel. Upstream's own Story tests run unchanged on this runtime compiled to WebAssembly: at
+upstream commit `d34f7d08`, 250 pass (153 of them run a story on the wasm runtime), 1 fails under Node for want
+of Bun, and 2 are skipped ([conformance/](conformance/README.md)). See
+[what is not ported](docs/what-is-not-ported.md) and [beyond upstream](docs/beyond-upstream.md).
 
 ## Contributing
-
-One command runs every check CI runs, and needs upstream's checkout, at the commit
-`conformance/upstream.toml` names, in `ALCHEMY_REPO`:
 
 ```sh
 ALCHEMY_REPO=/path/to/alchemy cargo xtask gates full
 ```
 
-The pre-commit hook accepts a commit whose tree that run passed. [CONTRIBUTING.md](CONTRIBUTING.md) says the rest.
+The pre-commit hook accepts a commit whose tree that run passed. See [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -54,8 +54,7 @@ fn a_value_of_another_type_dies() {
     let app = AppDriver::<Notebook>::default();
     let services = Services::default();
     let mut session = block_on(app.start()).expect("a session");
-    let sent =
-        block_on(app.send(&mut session, &Key::command::<Note>(), &Val::new(5_i64), &services));
+    let sent = block_on(app.send(&mut session, &Key::of::<Note>(), &Val::new(5_i64), &services));
     assert_eq!(sent, Exit::Die(Defect::new("Note was sent a i64")));
     let asked = block_on(app.query(
         &mut session,

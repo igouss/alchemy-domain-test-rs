@@ -100,13 +100,6 @@ pub enum HostError<R = Infallible> {
 }
 
 impl<R> HostError<R> {
-    /// The same error, its rejection mapped by `f`: a `HostError` of an
-    /// operation nothing refuses becomes one of any rejection with
-    /// `map_rejected(|never| match never {})`.
-    pub fn map_rejected<S>(self, f: impl FnOnce(R) -> S) -> HostError<S> {
-        self.or_rejected(|rejection| HostError::Rejected(f(rejection)))
-    }
-
     pub(crate) fn or_rejected<S>(self, f: impl FnOnce(R) -> HostError<S>) -> HostError<S> {
         match self {
             HostError::Rejected(rejection) => f(rejection),

@@ -7,7 +7,6 @@
 
 mod file;
 
-use super::RuleKind;
 use crate::model::ModelDef;
 use file::{Entry, kind_word, read_lock, render, write};
 use std::collections::BTreeMap;
@@ -70,15 +69,10 @@ impl Held<'_> {
             next.insert(name.to_string(), current.clone());
         };
         let fallen = if entry.kind == current.kind {
-            if entry.meaning.is_some() {
-                format!(
-                    "{name} is locked in {short} with a prover meaning, and only text locks are supported now"
-                )
-            } else if entry.written_as(current) {
+            if entry.written_as(current) {
                 return None;
-            } else {
-                changed(name, short, current.kind)
             }
+            format!("{name} changed from the rule locked in {short}: only its text is locked")
         } else {
             format!(
                 "{name} is locked in {short} as a {}, and is a {} now",
@@ -90,16 +84,6 @@ impl Held<'_> {
             relock();
         }
         Some(fallen)
-    }
-}
-
-/// Why a rule whose text changed fails.
-fn changed(name: &str, short: &str, kind: RuleKind) -> String {
-    match kind {
-        RuleKind::Invariant | RuleKind::Transition => {
-            format!("{name} changed from the rule locked in {short}, and only its text is locked")
-        }
-        _ => format!("{name} changed from the rule locked in {short}: only its text is locked"),
     }
 }
 
@@ -184,8 +168,6 @@ pub(super) fn locking(file: &Path, mode: LockMode, model: &ModelDef) -> Locked {
 
 fn entries_now(model: &ModelDef) -> BTreeMap<String, Entry> {
     (model.written())
-        .map(|(id, kind, source)| {
-            (id.to_string(), Entry { kind, source: source.to_string(), meaning: None })
-        })
+        .map(|(id, kind, source)| (id.to_string(), Entry { kind, source: source.to_string() }))
         .collect()
 }

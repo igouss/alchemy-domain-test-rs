@@ -30,8 +30,6 @@ pub(crate) struct TriggerVal {
     pub envelope: EnvelopeBuf,
 }
 
-impl TriggerVal {}
-
 /// A reaction running: it acts through its [`Effects`].
 pub(crate) type Reaction = Pin<Box<dyn Future<Output = ()>>>;
 /// A policy as one run holds it: its reaction to a trigger of its source at an index.

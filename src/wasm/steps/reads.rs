@@ -56,7 +56,7 @@ pub(super) fn streamed(
     step: &JsValue,
 ) -> Result<DynStory, JsValue> {
     // Upstream compares the next entries with equality, not partially.
-    let stream = def.stream(&text(step, "stream")?)?.name.clone();
+    let stream = def.stream(&text(step, "stream")?)?.clone();
     let key = js::key(&get(step, "key"), "key")?;
     let events = js::list(&get(step, "events"), "events")?
         .iter()

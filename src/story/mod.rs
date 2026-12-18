@@ -46,9 +46,9 @@
 //! }
 //! ```
 
-use crate::Model;
 use crate::dynamic::Halt;
-use crate::runtime::{Moment, Wiring};
+use crate::runtime::Wiring;
+use crate::{Model, Timestamp};
 use std::rc::Rc;
 
 // The erased layer's face of stories, which the binding drives.
@@ -107,7 +107,7 @@ pub(crate) use step::{
 };
 
 /// The time a story starts at: 2026-01-01T00:00:00Z.
-pub(crate) const START: Moment = Moment::from_millis(1_767_225_600_000);
+pub(crate) const START: Timestamp = Timestamp::from_millis(1_767_225_600_000);
 
 /// A story with more orders of concurrent work than this fails, rather than check only some.
 const MAX_ORDERS: usize = 256;

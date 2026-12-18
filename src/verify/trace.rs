@@ -1,10 +1,11 @@
 //! What a sequence of a model's verification did, and the steps of a
 //! story that do it again.
 
+use crate::Timestamp;
 use crate::block::{Name, StreamRef};
 use crate::dynamic::Val;
 use crate::model::ModelDef;
-use crate::runtime::{Moment, Runtime, TaskKey, Unbuilt, Wiring, new_runtime};
+use crate::runtime::{Runtime, TaskKey, Unbuilt, Wiring, new_runtime};
 use crate::story::{START, ScriptStep, Sending};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -132,7 +133,7 @@ pub(super) enum Did {
         task: TaskKey,
         changed: bool,
     },
-    Clock(Moment),
+    Clock(Timestamp),
     /// The model's code panicked: while the command was being sent, if one was.
     Died {
         sending: Option<Sending>,
@@ -169,7 +170,7 @@ impl Did {
                     }
                 },
             ],
-            Did::Clock(at) => vec![ScriptStep::Clock((*at).into())],
+            Did::Clock(at) => vec![ScriptStep::Clock(*at)],
             Did::Died { sending, defect } => vec![ScriptStep::Died {
                 command: sending.as_ref().map(|sending| shown(&sending.command)),
                 defect: defect.clone(),

@@ -1,7 +1,6 @@
 //! A story's `holds_rule` steps: each rule they name, held as `Verify` holds it, at each commit
 //! and after each step that leaves nothing to react, and where it first broke.
 
-use crate::Timestamp;
 use crate::model::ModelRule;
 use crate::story::{Fail, Step, StepFailed};
 use crate::verify::{RuleId, RuleKind};
@@ -89,7 +88,6 @@ impl StoryRun<'_, '_> {
             return Err(fail(format!("{title} {held}, and a call waits for its answer")));
         }
         if let Some(due) = inner.next_due() {
-            let due = Timestamp::from(due);
             return Err(fail(format!("{title} {held}, and work is still scheduled at {due}")));
         }
         match rule.holds_in(self.model(), &inner) {

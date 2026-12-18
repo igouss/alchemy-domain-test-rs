@@ -68,7 +68,7 @@ default = ["derive"]
 derive = ["dep:alchemy-domain-derive"]
 # The JavaScript binding wasm/ builds: module `wasm`.
 wasm = ["dep:wasm-bindgen", "dep:js-sys"]
-# `serde::Serialize` and `serde::Deserialize` for core value types (`Timestamp`, `Int`, `Str`, `Redacted`, `Page`, `PageOptions`).
+# `serde::Serialize` and `serde::Deserialize` for core value types (`Timestamp`, `Redacted`, `Page`, `PageOptions`).
 serde = ["dep:serde"]
 # Wire-protocol driver (`driver::WireApp`, `driver::WireTransport`).
 wire = ["serde", "dep:serde_json"]

@@ -17,28 +17,21 @@ use wasm_bindgen::{JsCast, JsValue};
 /// that answered what it may not.
 type Called = Pin<Box<dyn Future<Output = Result<Exit<Val, Val>, Fault>>>>;
 
-pub(crate) struct Adapting {
-    pub operation: OperationRef,
+/// The adapter, for the runtime: given the arguments, and the span of
+/// the task making the call when the adapter observes its calls.
+fn build_adapter(
+    operation: &OperationRef,
     call: Function,
-    /// `call` records each call's span and count itself: it is given the
-    /// span of the task making the call.
-    pub observes_calls: bool,
-}
-
-impl Adapting {
-    /// The adapter, for the runtime: given the arguments, and the span of
-    /// the task making the call when the adapter observes its calls.
-    pub(crate) fn adapter(&self) -> OperationAdapter {
-        let call = self.call.clone();
-        let operation = Name::from(self.operation.full_name());
-        let call = move |args, span| -> Called {
-            Box::pin(task::adapt(call.clone(), operation.clone(), args, span))
-        };
-        if self.observes_calls {
-            OperationAdapter::observing(call)
-        } else {
-            OperationAdapter::new(move |args| call(args, None))
-        }
+    observes_calls: bool,
+) -> OperationAdapter {
+    let operation = Name::from(operation.full_name());
+    let call = move |args, span| -> Called {
+        Box::pin(task::adapt(call.clone(), operation.clone(), args, span))
+    };
+    if observes_calls {
+        OperationAdapter::observing(call)
+    } else {
+        OperationAdapter::new(move |args| call(args, None))
     }
 }
 
@@ -52,7 +45,7 @@ pub(crate) fn read(
     def: &ModelDef,
     options: &JsValue,
     stubbed: &[bool],
-) -> Result<Vec<Adapting>, JsValue> {
+) -> Result<Vec<(OperationRef, OperationAdapter)>, JsValue> {
     let adapters = get(options, "adapters");
     if adapters.is_undefined() {
         return Ok(Vec::new());
@@ -81,7 +74,9 @@ pub(crate) fn read(
                 &get(&operations, &operation),
                 &format!("the adapter of {system}.{operation}"),
             )?;
-            read.push(Adapting { operation: def.operations[at].reference(), call, observes_calls });
+            let reference = def.operations[at].reference();
+            let adapter = build_adapter(&reference, call, observes_calls);
+            read.push((reference, adapter));
         }
     }
     Ok(read)

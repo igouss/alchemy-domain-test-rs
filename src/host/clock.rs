@@ -3,7 +3,7 @@
 use crate::Defect;
 use crate::Timestamp;
 use crate::block::{Name, StreamRef};
-use crate::runtime::{InOrder, Moment, Unsettled, drive};
+use crate::runtime::{InOrder, Unsettled, drive};
 use std::future::poll_fn;
 use std::task::Poll;
 use std::time::Duration;
@@ -38,7 +38,7 @@ impl Host {
     /// The time on its clock.
     #[must_use]
     pub fn now(&self) -> Timestamp {
-        self.rt.now().into()
+        self.rt.now()
     }
 
     /// Set the clock. Nothing falls due until the host settles.
@@ -46,13 +46,11 @@ impl Host {
     /// # Errors
     /// `at` is earlier than now: the clock only moves forward.
     pub fn set_clock(&self, at: Timestamp) -> Result<(), HostError> {
-        let moved = Moment::of(at);
         let mut inner = self.rt.state_mut();
-        if moved < inner.now {
-            let now = inner.now.into();
-            return Err(HostError::ClockMovedBack { now, at });
+        if at < inner.now {
+            return Err(HostError::ClockMovedBack { now: inner.now, at });
         }
-        inner.set_clock(&self.rt.setup, moved);
+        inner.set_clock(&self.rt.setup, at);
         Ok(())
     }
 
@@ -65,7 +63,7 @@ impl Host {
     /// saga's sleep, or a wait's timeout. `None`: nothing waits on the clock.
     #[must_use]
     pub fn next_wake(&self) -> Option<Timestamp> {
-        self.rt.state().next_due().map(Timestamp::from)
+        self.rt.state().next_due()
     }
 
     /// Run the model until it is idle (upstream's `drain`): fire what is

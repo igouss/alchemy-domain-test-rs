@@ -21,7 +21,6 @@ impl<M: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::verify::bole
 pub fn alchemy_domain_test::verify::bolero::StatefulTracesGenerator<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::verify::bolero::StepOutcome(_)
 impl alchemy_domain_test::verify::bolero::StepOutcome
-pub fn alchemy_domain_test::verify::bolero::StepOutcome::as_result(&self) -> core::result::Result<(), &alchemy_domain_test::verify::StepViolation>
 pub fn alchemy_domain_test::verify::bolero::StepOutcome::assert_ok(&self)
 impl core::clone::Clone for alchemy_domain_test::verify::bolero::StepOutcome
 pub fn alchemy_domain_test::verify::bolero::StepOutcome::clone(&self) -> Self

@@ -8,9 +8,9 @@
 # binding needs. The same tests pass on the oldest toolchain the crates support (`test-msrv`,
 # `test-msrv-prove`): `default` and `prove` pin those runs too.
 [tests]
-default = 798
-proptest = 810
-bolero = 805
+default = 782
+proptest = 794
+bolero = 789
 wasm = 137
 
 # Each listing's snapshot in xtask/public-api/: its lines, the prelude's left out (they repeat the
@@ -21,15 +21,15 @@ wasm = 137
 [public-api.alchemy-domain-test]
 learn = 209
 root = 30
-lines = 2844
+lines = 2827
 
 [public-api."alchemy-domain-test+proptest"]
-learn = 21
-lines = 83
+learn = 19
+lines = 81
 
 [public-api."alchemy-domain-test+bolero"]
 learn = 14
-lines = 76
+lines = 75
 
 [public-api."alchemy-domain-test+wasm"]
 learn = 9
@@ -105,7 +105,7 @@ tests = 267
 xtask = 1
 
 [comments.private-docs]
-src = 3214
+src = 3191
 derive = 39
 wasm = 1
 wasm-driver = 0
@@ -119,31 +119,30 @@ xtask = 616
 # passes, and the gate says to lower its pin.
 [guides]
 "CONTRIBUTING.md" = 4737
-"README.md" = 7322
+"README.md" = 7834
 "conformance/README.md" = 3594
 "conformance/docs/how-it-is-wired.md" = 3030
 "conformance/docs/how-the-shim-works.md" = 4607
 "conformance/docs/what-runs.md" = 2467
 "derive/README.md" = 284
-"docs/beyond-upstream.md" = 2233
-"docs/conventions.md" = 3812
-"docs/decisions.md" = 5133
+"docs/beyond-upstream.md" = 2002
+"docs/conventions.md" = 2072
+"docs/decisions.md" = 1411
 "docs/not-ported-not-applicable.md" = 3094
-"docs/not-ported-planned.md" = 10393
+"docs/not-ported-planned.md" = 10390
 "docs/not-ported-rust-idioms.md" = 3700
-"docs/policies-sagas-external-systems.md" = 7240
-"docs/projections-and-streams.md" = 8197
-"docs/proving-rules.md" = 3558
-"docs/queries.md" = 4653
-"docs/rewrites-and-compactions.md" = 5105
-"docs/rules.md" = 7217
-"docs/running-a-model-outside-a-story.md" = 3316
-"docs/sealed-values-and-the-vault.md" = 3988
-"docs/stories.md" = 7058
-"docs/systems-that-are-not-event-sourced.md" = 11351
-"docs/telemetry.md" = 4250
-"docs/verifying-your-app.md" = 12954
-"docs/views.md" = 6248
+"docs/policies-sagas-external-systems.md" = 2225
+"docs/projections-and-streams.md" = 3706
+"docs/queries.md" = 1372
+"docs/rewrites-and-compactions.md" = 1765
+"docs/rules.md" = 3795
+"docs/running-a-model-outside-a-story.md" = 1517
+"docs/sealed-values-and-the-vault.md" = 1753
+"docs/stories.md" = 3822
+"docs/systems-that-are-not-event-sourced.md" = 2572
+"docs/telemetry.md" = 2678
+"docs/verifying-your-app.md" = 9089
+"docs/views.md" = 1271
 "docs/what-is-not-ported.md" = 2127
 "wasm/README.md" = 2557
 "wasm/docs/how-the-hard-problems-are-solved.md" = 5427

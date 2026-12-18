@@ -1,18 +1,16 @@
-//! A lock file as text: each model's rules, each as it is written, and what a prover says it
-//! means.
+//! A lock file as text: each model's rules, each as it is written.
 
 use super::super::RuleKind;
 use std::collections::BTreeMap;
 use std::fmt::{self, Write as _};
 use std::path::Path;
 
-/// One rule as a lock keeps it: its kind, the text it is written as (as upstream's lock keeps
-/// each rule), and, for an aggregate's rule a prover reads, what it means: solver formulas.
+/// One rule as a lock keeps it: its kind and the text it is written as (as upstream's lock keeps
+/// each rule).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Entry {
     pub kind: RuleKind,
     pub source: String,
-    pub meaning: Option<String>,
 }
 
 impl Entry {
@@ -41,8 +39,7 @@ pub(super) type Models = BTreeMap<String, BTreeMap<String, Entry>>;
 
 const HEADER: &str = "# The rules Verify holds these models to. A rule taken out or made to say less fails it.\n\
 # Change one on purpose: run the test once with UPDATE_VERIFY_LOCK=1, and commit this file.\n\
-# Each rule is kept as it is written. One a prover reads is kept as what it means too, under\n\
-# `means`: solver formulas, one per shape of the state.\n";
+# Each rule is kept as it is written.\n";
 
 pub(super) fn kind_word(kind: RuleKind) -> &'static str {
     match kind {
@@ -83,7 +80,6 @@ struct Reading {
     name: String,
     kind: RuleKind,
     source: Vec<String>,
-    meaning: Option<Vec<String>>,
 }
 
 impl Reading {
@@ -91,8 +87,7 @@ impl Reading {
         if self.source.is_empty() {
             return Err(Wrong::NotWritten(self.name));
         }
-        let meaning = self.meaning.map(|lines| lines.join("\n"));
-        Ok((self.name, Entry { kind: self.kind, source: self.source.join("\n"), meaning }))
+        Ok((self.name, Entry { kind: self.kind, source: self.source.join("\n") }))
     }
 }
 
@@ -111,7 +106,7 @@ pub(super) enum Wrong {
     RuleOutsideModel,
     /// The rule, by its name, has no text.
     NotWritten(String),
-    /// A rule's line that is not indented, `means` or `end`.
+    /// A rule's line that is not indented or `end`.
     NotOfARule,
     NoKind,
     UnknownKind(String),
@@ -133,7 +128,7 @@ impl fmt::Display for Wrong {
         match self {
             Wrong::RuleOutsideModel => f.write_str("a rule outside a model"),
             Wrong::NotWritten(name) => write!(f, "{name} is not written"),
-            Wrong::NotOfARule => f.write_str("expected an indented line, `means` or `end`"),
+            Wrong::NotOfARule => f.write_str("expected an indented line or `end`"),
             Wrong::NoKind => f.write_str("expected `rule <name> <kind>`"),
             Wrong::UnknownKind(kind) => write!(f, "no kind of rule is called {kind}"),
             Wrong::NotALine(line) => write!(f, "{line:?} is not a line of a lock file"),
@@ -154,10 +149,8 @@ pub(super) fn parse(text: &str) -> Result<Models, NotALock> {
                 models.entry(model).or_default().insert(name, entry);
                 continue;
             }
-            if line == "means" && reading.meaning.is_none() {
-                reading.meaning = Some(Vec::new());
-            } else if let Some(rest) = line.strip_prefix("  ") {
-                reading.meaning.as_mut().unwrap_or(&mut reading.source).push(rest.to_string());
+            if let Some(rest) = line.strip_prefix("  ") {
+                reading.source.push(rest.to_string());
             } else {
                 return Err(at(Wrong::NotOfARule));
             }
@@ -173,7 +166,7 @@ pub(super) fn parse(text: &str) -> Result<Models, NotALock> {
             let (name, kind) = rest.rsplit_once(' ').ok_or_else(|| at(Wrong::NoKind))?;
             let kind = kind_of(kind).ok_or_else(|| at(Wrong::UnknownKind(kind.to_string())))?;
             let name = name.to_string();
-            rule = Some(Reading { name, kind, source: Vec::new(), meaning: None });
+            rule = Some(Reading { name, kind, source: Vec::new() });
         } else {
             return Err(at(Wrong::NotALine(line.to_string())));
         }
@@ -197,10 +190,6 @@ pub(super) fn render(models: &Models) -> String {
         for (name, entry) in rules {
             let _ = writeln!(out, "rule {name} {}", kind_word(entry.kind));
             indented(&mut out, &entry.source);
-            if let Some(meaning) = &entry.meaning {
-                out.push_str("means\n");
-                indented(&mut out, meaning);
-            }
             out.push_str("end\n");
         }
     }
@@ -233,19 +222,11 @@ mod tests {
         let bank = models.entry("Bank".into()).or_default();
         bank.insert(
             "Account.NeverOverdrawn".into(),
-            Entry {
-                kind: RuleKind::Invariant,
-                source: "|account| account.balance >= 0".into(),
-                meaning: Some("shape 0\n(bvsle #x0 |state.balance|)".into()),
-            },
+            Entry { kind: RuleKind::Invariant, source: "|account| account.balance >= 0".into() },
         );
         bank.insert(
             "Bank.Settles".into(),
-            Entry {
-                kind: RuleKind::Eventually,
-                source: "|world| world\n    .is_empty()".into(),
-                meaning: None,
-            },
+            Entry { kind: RuleKind::Eventually, source: "|world| world\n    .is_empty()".into() },
         );
         let text = render(&models);
         assert_eq!(parse(&text).unwrap(), models);
@@ -266,8 +247,7 @@ mod tests {
 
     #[test]
     fn a_text_is_the_same_rule_whatever_a_formatter_changes() {
-        let entry =
-            |source: &str| Entry { kind: RuleKind::Relation, source: source.into(), meaning: None };
+        let entry = |source: &str| Entry { kind: RuleKind::Relation, source: source.into() };
         let written = entry("|world| world.instances(Seat).all(|(_, seat)| seat.free,)");
         let reflowed =
             entry("|world| world\n    .instances(Seat)\n    .all(|(_, seat)| seat.free)");

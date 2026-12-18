@@ -1,21 +1,8 @@
-use super::keys::{Keyed, routed_keys};
 use super::threw;
 use crate::dynamic::Fault;
-use crate::view::To;
 use crate::wasm::def::ModelDef;
 use crate::wasm::value::JsVal;
 use wasm_bindgen::JsValue;
-
-/// The keys (and routes) a policy's `keyOf` sends a trigger to, as a
-/// view's do. `state` is a view source's state after the event.
-pub(crate) fn policy_keys(
-    def: &ModelDef,
-    policy: usize,
-    keyed: &Keyed<'_>,
-) -> Result<Vec<To>, Fault> {
-    let policy = &def.policies[policy];
-    routed_keys(&policy.name, policy.key_of.as_ref(), keyed)
-}
 
 /// Whether a policy reacts to an event: its tag is in `on`, and `reactsTo` holds.
 pub(crate) fn reacting(def: &ModelDef, policy: usize, event: &JsVal) -> Result<bool, Fault> {

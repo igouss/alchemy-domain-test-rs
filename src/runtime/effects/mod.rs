@@ -157,11 +157,7 @@ impl Effects {
     }
 
     fn meta(&self, command_id: impl Into<Rc<str>>) -> SendMeta {
-        SendMeta::with_rc(
-            command_id.into(),
-            self.within.correlation.clone(),
-            self.parent().cloned(),
-        )
+        SendMeta::new(command_id, self.within.correlation.clone(), self.parent().cloned())
     }
 
     pub(crate) fn runtime(&self) -> &Shared {
@@ -175,7 +171,7 @@ impl Effects {
     /// The time on the model's clock.
     #[must_use]
     pub fn now(&self) -> Timestamp {
-        self.rt.now().into()
+        self.rt.now()
     }
 
     pub(crate) fn services(&self) -> &Services {

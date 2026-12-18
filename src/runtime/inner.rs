@@ -1,4 +1,5 @@
 use crate::Envelope;
+use crate::Timestamp;
 use crate::View;
 use crate::block::{Origin, StreamRef};
 use crate::dynamic::{AggregateSpec, StepVal, TransitionSpec, Unstorable, Val};
@@ -9,7 +10,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use super::{
-    Cause, Delivery, DeliveryId, Inner, Instance, Moment, Provenance, Recorded, Resource, RunKey,
+    Cause, Delivery, DeliveryId, Inner, Instance, Provenance, Recorded, Resource, RunKey,
     RunStatus, Scheduled, Serial, Setup, SignalKey, Start, Task, TaskKey, TaskSpan, TaskState,
     Violation,
 };
@@ -178,7 +179,7 @@ impl Inner {
                 id,
                 &instance.stream,
                 seq,
-                now.into(),
+                now,
                 &cause.command_id,
                 &cause.correlation_id,
             );
@@ -317,7 +318,7 @@ impl Inner {
 
     /// Move the clock to `at`, once every batch the run holds is handed over
     /// at the time it was given.
-    pub(crate) fn set_clock(&mut self, setup: &Setup, at: Moment) {
+    pub(crate) fn set_clock(&mut self, setup: &Setup, at: Timestamp) {
         self.hand_over(setup);
         self.now = at;
     }
@@ -333,7 +334,7 @@ impl Inner {
     }
 
     /// The earliest moment a scheduled command or a sleeping task is due, if any.
-    pub(crate) fn next_due(&self) -> Option<Moment> {
+    pub(crate) fn next_due(&self) -> Option<Timestamp> {
         let sleeping = self.tasks.values().filter_map(|task| match task.state {
             TaskState::Parked { wake_at, .. } => wake_at,
             _ => None,
@@ -351,7 +352,7 @@ impl Inner {
             let label: Rc<str> = format!("scheduled {} as {}", s.name, s.armed.id).into();
             self.spawn(label, None, key, None, s.start);
         }
-        let mut awake: Vec<(Moment, u64)> = (self.tasks.iter())
+        let mut awake: Vec<(Timestamp, u64)> = (self.tasks.iter())
             .filter_map(|(id, task)| match task.state {
                 TaskState::Parked { wake_at: Some(at), .. } if at <= now => Some((at, *id)),
                 _ => None,

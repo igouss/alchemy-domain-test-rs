@@ -253,10 +253,7 @@ impl Effects {
     /// ends the task with a defect.
     pub async fn start<S: Saga>(&self, _: S, key: impl Into<String>, input: S::Input) -> Run<S> {
         self.held(self.model().saga_of(&Key::of::<S>())).await;
-        self.launch::<S>(key.into(), input)
-    }
-
-    pub(crate) fn launch<S: Saga>(&self, key: String, input: S::Input) -> Run<S> {
+        let key = key.into();
         self.launch_at(S::NAME, key.clone(), Val::new(input));
         Run::new(self.clone(), key)
     }

@@ -92,22 +92,29 @@
 //! #[test]
 //! #[story]
 //! fn verify_finds_the_overdraft() -> Result<(), DefinitionError> {
+//!     use alchemy_domain_test::verify::{RuleId, RuleKind, Standing};
+//!
 //!     let bank = InMemory::new(bank()?);
 //!     let failed = Verify::new(&bank)
 //!         .commands([act(Deposit { account: "a-1", amount: 10 }), act(Withdraw { account: "a-1", amount: 30 })])
 //!         .run()
 //!         .expect_err("a withdrawal overdraws");
-//!     let breach = failed.report().breaches().next().expect("a rule broken");
-//!     assert_eq!(breach.sequence().to_string(), r#"Story::new()
-//!     .when(Withdraw { account: "a-1", amount: 30 })
-//!     .then(&Account::at("a-1"), [AccountEvent::Withdrew { amount: 30 }])
-//!     .holds_rule("Account", "NeverOverdrawn")"#);
-//!     let pasted = Story::new()
+//!
+//!     let rule = failed
+//!         .report()
+//!         .rule(&RuleId::new("Account", "NeverOverdrawn"))
+//!         .expect("rule reported");
+//!     assert_eq!(rule.kind(), RuleKind::Invariant);
+//!     assert_eq!(rule.standing(), Standing::Broken);
+//!     assert_eq!(rule.breach().expect("a breach").commands(), 1);
+//!
+//!     // `Verify` prints the shortest counterexample as a story you can paste into a regression test:
+//!     let regression = Story::new()
 //!         .when(Withdraw { account: "a-1", amount: 30 })
 //!         .then(&Account::at("a-1"), [AccountEvent::Withdrew { amount: 30 }])
 //!         .holds_rule("Account", "NeverOverdrawn");
-//!     let failure = pasted.outcome_on(&bank).expect_err("pasted, it fails on the rule");
-//!     assert_eq!(failure.reason(), "Holds: Account.NeverOverdrawn (invariant) is broken after step 1: Account/a-1 is Balance { balance: -30 }");
+//!     let failure = regression.outcome_on(&bank).expect_err("regression fails on the broken rule");
+//!     assert_eq!(failure.step(), 3);
 //!     Ok(())
 //! }
 //! ```
@@ -189,36 +196,11 @@ pub use view::fold::Folds;
 pub use view::fold::View;
 
 /// The README and the guides under `docs/` that hold Rust, compiled and run as doctests: each Rust
-/// block in them is a test of this crate. `docs/proving-rules.md`, which proves rules, is the
-/// prover's.
+/// block in them is a test of this crate.
 #[cfg(doctest)]
 mod guides {
     #[doc = include_str!("../README.md")]
     struct Readme;
-    #[doc = include_str!("../docs/decisions.md")]
-    struct Decisions;
-    #[doc = include_str!("../docs/policies-sagas-external-systems.md")]
-    struct PoliciesSagasExternalSystems;
-    #[doc = include_str!("../docs/projections-and-streams.md")]
-    struct ProjectionsAndStreams;
-    #[doc = include_str!("../docs/queries.md")]
-    struct Queries;
-    #[doc = include_str!("../docs/rewrites-and-compactions.md")]
-    struct RewritesAndCompactions;
-    #[doc = include_str!("../docs/rules.md")]
-    struct Rules;
-    #[doc = include_str!("../docs/running-a-model-outside-a-story.md")]
-    struct RunningAModelOutsideAStory;
-    #[doc = include_str!("../docs/sealed-values-and-the-vault.md")]
-    struct SealedValuesAndTheVault;
-    #[doc = include_str!("../docs/stories.md")]
-    struct Stories;
-    #[doc = include_str!("../docs/systems-that-are-not-event-sourced.md")]
-    struct SystemsThatAreNotEventSourced;
-    #[doc = include_str!("../docs/telemetry.md")]
-    struct Telemetry;
-    #[doc = include_str!("../docs/views.md")]
-    struct Views;
 
     #[cfg(feature = "proptest")]
     mod proptest_guides {

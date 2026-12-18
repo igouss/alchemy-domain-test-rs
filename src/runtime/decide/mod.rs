@@ -338,6 +338,6 @@ struct Deciding<'a> {
 
 impl Deciding<'_> {
     fn now(&self) -> Timestamp {
-        self.rt.now().into()
+        self.rt.now()
     }
 }

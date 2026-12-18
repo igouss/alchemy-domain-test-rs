@@ -13,9 +13,8 @@ mod inductive;
 
 pub use inductive::{
     InductiveFailure, ProptestCommands, check_aggregate, check_aggregate_with_context,
-    check_all_commands, check_all_commands_arbitrary, check_compaction, check_decision,
-    check_rewrite, run_aggregate, run_aggregate_with_context, run_all_commands,
-    run_all_commands_arbitrary, run_compaction, run_decision, run_rewrite,
+    check_all_commands, check_compaction, check_decision, check_rewrite, run_aggregate,
+    run_aggregate_with_context, run_all_commands, run_compaction, run_decision, run_rewrite,
 };
 
 use super::search::Verifiable;

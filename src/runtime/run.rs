@@ -1,3 +1,4 @@
+use crate::Timestamp;
 use crate::dynamic::Val;
 use crate::model::ModelDef;
 use crate::vault::Vault;
@@ -6,8 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
 
 use super::{
-    FastMap, Handlers, Inner, KeyedMap, LocalFut, Moment, Polling, RunTelemetry, Shared, Unbuilt,
-    Wiring,
+    FastMap, Handlers, Inner, KeyedMap, LocalFut, Polling, RunTelemetry, Shared, Unbuilt, Wiring,
 };
 
 /// What a run is given: none of it changes while it runs.
@@ -34,7 +34,7 @@ impl Run {
         self.state.borrow_mut()
     }
 
-    pub(crate) fn now(&self) -> Moment {
+    pub(crate) fn now(&self) -> Timestamp {
         self.state().now
     }
 }
@@ -67,7 +67,7 @@ impl Drop for Runtime {
 pub(crate) fn new_runtime(
     model: Rc<ModelDef>,
     wiring: Rc<Wiring>,
-    now: Moment,
+    now: Timestamp,
 ) -> Result<Runtime, Unbuilt> {
     let telemetry = RunTelemetry::new(wiring.instruments.clone());
     let handlers = Handlers::build(&model)?;

@@ -1,14 +1,14 @@
 //! Delivery to views: a key folds the event, and what it emits is delivered
 //! in turn.
 
-use crate::Defect;
 use crate::block::{Name, Origin, StreamRef};
 use crate::dynamic::{FoldVal, Val, ViewSourceSpec, ViewSpec};
-use crate::runtime::{Failure, Inner, KeyedMap, Moment, Resource, Setup};
+use crate::runtime::{Failure, Inner, KeyedMap, Resource, Setup};
 use crate::telemetry::{
     Attributes, Counter, DomainAttribute, SpanExit, SpanKind, SpanName, SpanStart,
 };
 use crate::vault::Unsealed;
+use crate::{Defect, Timestamp};
 use std::rc::Rc;
 
 use super::{Delivery, Provenance, by_key};
@@ -224,7 +224,7 @@ impl Inner {
 
 /// How a view's fold of one delivery for one key starts (upstream's
 /// `observe`, Kernel.ts): the commit's child, with the delivery's attributes.
-fn view_span(view: &ViewSpec, key: &str, delivery: &Delivery, now: Moment) -> SpanStart {
+fn view_span(view: &ViewSpec, key: &str, delivery: &Delivery, now: Timestamp) -> SpanStart {
     let mut attributes: Attributes = vec![
         (DomainAttribute::View.into(), view.name.to_cow().into()),
         (DomainAttribute::Key.into(), key.into()),
@@ -237,6 +237,6 @@ fn view_span(view: &ViewSpec, key: &str, delivery: &Delivery, now: Moment) -> Sp
         parent: delivery.cause.trace.clone(),
         links: Vec::new(),
         attributes,
-        at: now.into(),
+        at: now,
     }
 }
