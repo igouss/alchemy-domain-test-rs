@@ -1,5 +1,6 @@
 //! Rules as a report and a lock file name them.
 
+use crate::Block;
 use crate::block::Name;
 use std::fmt;
 
@@ -15,13 +16,21 @@ pub struct RuleId {
 
 impl RuleId {
     /// The rule `rule` of `owner`: `RuleId::new("Account", "NeverOverdrawn")`.
+    #[must_use]
     pub fn new(owner: impl Into<Name>, rule: impl Into<Name>) -> RuleId {
         RuleId { owner: Some(owner.into()), rule: rule.into() }
     }
 
+    /// The rule `rule` owned by the [`Block`] `B`: `RuleId::of::<Account>("NeverOverdrawn")`.
+    #[must_use]
+    pub fn of<B: Block>(rule: impl Into<Name>) -> RuleId {
+        RuleId { owner: Some(Name::of_static(B::NAME)), rule: rule.into() }
+    }
+
     /// A driver verification's invariant, which nothing owns: by its name.
-    pub(in crate::verify) fn unowned(rule: Name) -> RuleId {
-        RuleId { owner: None, rule }
+    #[must_use]
+    pub fn unowned(rule: impl Into<Name>) -> RuleId {
+        RuleId { owner: None, rule: rule.into() }
     }
 
     /// The aggregate that has it, or the model; none for a driver verification's invariant.

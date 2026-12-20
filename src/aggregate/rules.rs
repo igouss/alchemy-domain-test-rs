@@ -21,6 +21,12 @@ pub struct Invariant<S> {
     pub holds: fn(&S) -> bool,
 }
 
+impl<S> Clone for Invariant<S> {
+    fn clone(&self) -> Self {
+        Invariant { name: self.name, source: self.source.clone(), holds: self.holds }
+    }
+}
+
 impl<S> Invariant<S> {
     /// The rule `name`, kept by every state `holds` is `true` of.
     #[must_use]
@@ -57,6 +63,12 @@ pub struct Transition<A: Aggregate> {
     pub(crate) source: Cow<'static, str>,
     /// Whether a step keeps the rule: `false` breaks it.
     pub holds: fn(&Step<'_, A>) -> bool,
+}
+
+impl<A: Aggregate> Clone for Transition<A> {
+    fn clone(&self) -> Self {
+        Transition { name: self.name, source: self.source.clone(), holds: self.holds }
+    }
 }
 
 impl<A: Aggregate> Transition<A> {

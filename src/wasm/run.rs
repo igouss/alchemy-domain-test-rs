@@ -83,8 +83,8 @@ pub(crate) fn outcome(result: Result<(), StoryFailure>) -> JsValue {
         (
             "failure",
             js::object(&[
-                ("step", JsValue::from(failure.step())),
-                ("reason", failure.reason().into()),
+                ("step", JsValue::from(failure.step().unwrap_or_else(|| failure.steps().len()))),
+                ("reason", failure.reason().as_ref().into()),
                 ("message", failure.to_string().into()),
                 ("steps", steps.into()),
                 ("events", events.into()),

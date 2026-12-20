@@ -7,13 +7,13 @@ use crate::context::{asked_without, unprovided};
 use crate::dynamic::{BuiltQuery, Fault, Val};
 use crate::model::Services;
 use crate::query::{Ask, PageOptions};
-use crate::runtime::{RunTelemetry, Setup, Shared};
+use crate::runtime::{MetricOutcome, RunTelemetry, Setup, Shared};
 use crate::telemetry::{
     self, ActiveSpan, Counter, DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName,
     SpanStart,
 };
 use crate::{Defect, Exit, Timestamp};
-use std::cell::Cell;
+use std::cell::OnceCell;
 
 pub(crate) struct Asking<'a> {
     /// The query's place among the model's.
@@ -34,23 +34,24 @@ pub(crate) struct Asking<'a> {
 /// The fault of the host's query, which halts the run.
 pub(crate) fn ask(rt: &Shared, asking: Asking<'_>) -> Result<Exit<Val, Val>, Fault> {
     let Asking { query, input, page, services, parent } = asking;
-    rt.state_mut().hand_over(&rt.setup);
+    rt.state_mut().hand_over(rt);
     let Setup { model, handlers, telemetry, .. } = &rt.setup;
     let name = &model.queries[query].name;
+    let now = rt.now();
     let span = telemetry.start(|| SpanStart {
         name: SpanName::Query(name.clone()),
         kind: SpanKind::Internal,
         parent,
         links: Vec::new(),
         attributes: vec![(DomainAttribute::Query.into(), name.to_cow().into())],
-        at: rt.now(),
+        at: now,
     });
     let sent = unprovided(&model.queries[query].context, services);
-    let misread = Cell::new(None);
+    let misread = OnceCell::new();
     let answer = {
         let inner = rt.state();
-        let ask = Ask::new(inner.world(model, &misread), services, inner.now, span.as_ref());
-        let answer = match (sent, &handlers.queries[query]) {
+        let ask = Ask::new(inner.world(model, now, &misread), services, now, span.as_ref());
+        match (sent, &handlers.queries[query]) {
             (Some(missing), _) => Ok(Exit::Die(asked_without(name, missing))),
             // A query that answers one result reads no page options, as
             // upstream's host reads none for a query that is not paged.
@@ -67,14 +68,14 @@ pub(crate) fn ask(rt: &Shared, asking: Asking<'_>) -> Result<Exit<Val, Val>, Fau
                     Exit::Die(defect) => Exit::Die(defect),
                 })
             }
-        };
-        match misread.take() {
-            Some(why) => answer.map(|_| Exit::Die(Defect::new(why.to_string()))),
-            None => answer,
         }
     };
+    let answer = match misread.into_inner() {
+        Some(why) => answer.map(|_| Exit::Die(Defect::new(why.to_string()))),
+        None => answer,
+    };
     answered(telemetry, span.as_ref(), name, &answer, rt.now());
-    answer.inspect_err(|fault| rt.state_mut().fault(fault.clone()))
+    rt.host(answer)
 }
 
 /// A query answered: its span says how, and ends; it is counted by outcome.
@@ -86,10 +87,11 @@ fn answered(
     now: Timestamp,
 ) {
     let outcome = match answer {
-        Ok(Exit::Success(_)) => std::borrow::Cow::Borrowed("ok"),
-        Ok(Exit::Failure(rejection)) => std::borrow::Cow::Owned(rejection.tag().to_string()),
-        Ok(Exit::Die(_)) | Err(_) => std::borrow::Cow::Borrowed("defect"),
-    };
+        Ok(Exit::Success(_)) => MetricOutcome::Ok,
+        Ok(Exit::Failure(rejection)) => MetricOutcome::Rejected(rejection.tag().to_string()),
+        Ok(Exit::Die(_)) | Err(_) => MetricOutcome::Defect,
+    }
+    .as_cow();
     telemetry::annotate(span, DomainAttribute::Outcome, outcome.clone());
     telemetry.end(span, now, || match answer {
         Ok(Exit::Success(_)) => SpanExit::Success,

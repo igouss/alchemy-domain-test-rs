@@ -13,11 +13,11 @@ fn deposited_story() -> Recorder {
     Story::new()
         .provide(CurrentActor::System("bank"))
         .given(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }],
         )
         .when(DepositMoney { account_id: "a-1", amount: 30 })
-        .then(&Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 30, balance_after: 40 }])
+        .then(Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 30, balance_after: 40 }])
         .check_on(&story);
     recorder
 }
@@ -25,7 +25,7 @@ fn deposited_story() -> Recorder {
 /// The ledger's batch for the story's deposit.
 fn ledger_batch(recorder: &Recorder) -> RecordedSpan {
     let mut batches: Vec<_> = recorder
-        .named("Domain.projection Ledger")
+        .named(SpanName::projection::<Ledger>())
         .into_iter()
         .filter(|batch| text(batch, DomainAttribute::CorrelationId).as_deref() == Some("story:3"))
         .collect();
@@ -88,7 +88,7 @@ fn a_single_flow_batch_keeps_its_correlation_id_and_lists_it() {
 fn history_is_projected_in_a_trace_of_its_own() {
     let recorder = deposited_story();
     let history: Vec<_> = recorder
-        .named("Domain.projection AccountCards")
+        .named(SpanName::projection::<AccountCards>())
         .into_iter()
         .filter(|batch| text(batch, DomainAttribute::CorrelationId).as_deref() == Some("given"))
         .collect();
@@ -145,8 +145,8 @@ fn a_host_may_leave_out_the_view_folds() {
         let open = OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" };
         host.send(open).expect("an account");
         host.send(DepositMoney { account_id: "a-1", amount: 5 }).expect("a deposit");
-        let decided = recorder.named("Domain.decide Account.DepositMoney").len();
-        (decided, recorder.named("Domain.view AccountSummary").len())
+        let decided = recorder.named(SpanName::decide::<Account, DepositMoney>()).len();
+        (decided, recorder.named(SpanName::view::<AccountSummary>()).len())
     };
     // The view folds the opening and the deposit.
     assert_eq!(folds(true), (1, 2));

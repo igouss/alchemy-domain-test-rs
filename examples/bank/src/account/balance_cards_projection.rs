@@ -22,11 +22,14 @@ fn card(event: &AccountEvent, position: u64) -> Option<BalanceCardEvent> {
 impl Rewrites<Account> for BalanceCards {
     /// The card as the movement now reads, or none for a movement that is gone.
     fn rewrite(
-        &self,
+        &mut self,
         input: &Rewritten<'_, Account>,
         entries: &mut StreamWrites,
     ) -> Result<(), Defect> {
-        entries.replace(BalanceCard, input.after.and_then(|event| card(event, input.position)));
+        entries.replace(
+            BalanceCard,
+            input.change.after().and_then(|event| card(event, input.position)),
+        );
         Ok(())
     }
 }
@@ -41,7 +44,11 @@ impl Projects<Account> for BalanceCards {
         AccountEvent::SettlementReceived,
     ];
 
-    fn project(&self, input: &Fold<'_, Account>, appends: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(
+        &mut self,
+        input: &Fold<'_, Account>,
+        appends: &mut StreamWrites,
+    ) -> Result<(), Defect> {
         if let Some(card) = card(input.event, input.position) {
             appends.append(BalanceCard, card);
         }

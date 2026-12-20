@@ -6,8 +6,18 @@
 use crate::Exit;
 use crate::dynamic::Val;
 
-use super::{Dialect, Fail, Outcome, QueryExpect, ReadExpect, StepFailed, summarize};
+use super::step::{briefs, listed};
+use super::{
+    Dialect, Fail, Outcome, QueryExpect, ReadExpect, StepFailed, summarize, summarize_all,
+};
 
+struct Refused<'a> {
+    name: &'a str,
+    step: usize,
+    what: String,
+    rejection: Val,
+    expects_rejection: bool,
+}
 pub(crate) struct QueryAnswer<'a> {
     /// What was asked, as a rejection no step asserts names it: `the query AccountTotal`.
     pub what: String,
@@ -29,53 +39,46 @@ pub(crate) struct ReadAnswer<'a> {
     pub expect: &'a ReadExpect,
 }
 
-/// A rejection no step asserted yet.
-struct Unasserted {
-    step: usize,
-    rejection: Val,
-    what: String,
-}
-
-/// What the last command or query answered, and the rejection no step
-/// asserted yet.
+/// What the last command or query answered, and any rejection no step asserted yet.
 #[derive(Default)]
-pub(crate) struct Replies {
-    last: Option<Outcome>,
-    /// What the last query or read answered, as a report shows it in brief,
-    /// when the last command or query was a query or a read that answered.
-    answered: Option<String>,
-    unasserted: Option<Unasserted>,
+pub(crate) enum Replies {
+    #[default]
+    None,
+    Accepted(Val),
+    /// What the last query or read answered, as a report shows it in brief.
+    Answered(String),
+    UnassertedRejection {
+        step: usize,
+        what: String,
+        rejection: Val,
+    },
+    AssertedRejection(Val),
 }
 
 impl Replies {
     /// A command was sent at `step`, and ended so: a rejection must be
     /// asserted by the next step.
     pub(crate) fn sent(&mut self, step: usize, outcome: Outcome) {
-        if let Outcome::Rejected(rejection) = &outcome {
-            self.unasserted = Some(Unasserted {
-                step,
-                rejection: rejection.clone(),
-                what: "the command".to_string(),
-            });
-        }
-        self.last = Some(outcome);
-        self.answered = None;
+        *self = match outcome {
+            Outcome::Accepted(reply) => Replies::Accepted(reply),
+            Outcome::Rejected(rejection) => {
+                Replies::UnassertedRejection { step, what: "the command".to_string(), rejection }
+            }
+        };
     }
 
     /// The rejection no step asserted, as the failure it is: before any
     /// step but a `rejected`, and after the last.
     pub(crate) fn unasserted(&self, dialect: &dyn Dialect) -> Option<StepFailed> {
-        let rejected = self.unasserted.as_ref()?;
+        let Replies::UnassertedRejection { step, what, rejection } = self else {
+            return None;
+        };
         Some(
             StepFailed::at_step(
-                rejected.step,
-                format!(
-                    "{} was rejected with {}, which no step asserts",
-                    rejected.what,
-                    rejected.rejection.tag()
-                ),
+                *step,
+                format!("{what} was rejected with {}, which no step asserts", rejection.tag()),
             )
-            .with_detail(format!("rejected {}", summarize(dialect, &rejected.rejection))),
+            .with_detail(format!("rejected {}", summarize(dialect, rejection))),
         )
     }
 
@@ -100,20 +103,21 @@ impl Replies {
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         let brief = |value: &Val| summarize(dialect, value);
-        if let Some(answer) = &self.answered {
-            return Err(fail("expected a rejection, the query was answered".to_string())
-                .compared(brief(rejection), format!("answered {answer}")));
-        }
-        let actual = match &self.last {
-            Some(Outcome::Rejected(actual)) => actual,
-            Some(Outcome::Accepted(reply)) => {
+        let actual = match self {
+            Replies::Answered(answer) => {
+                return Err(fail("expected a rejection, the query was answered".to_string())
+                    .compared(brief(rejection), format!("answered {answer}")));
+            }
+            Replies::Accepted(reply) => {
                 return Err(fail("expected a rejection, the command was accepted".to_string())
                     .compared(brief(rejection), format!("accepted {}", brief(reply))));
             }
-            None => {
+            Replies::None => {
                 return Err(fail("expected a rejection, the command was never sent".to_string())
                     .compared(brief(rejection), "never sent"));
             }
+            Replies::UnassertedRejection { rejection: actual, .. }
+            | Replies::AssertedRejection(actual) => actual,
         };
         if rejection != actual {
             return Err(fail(format!(
@@ -123,7 +127,11 @@ impl Replies {
             ))
             .compared(brief(rejection), brief(actual)));
         }
-        self.unasserted = None;
+        if matches!(self, Replies::UnassertedRejection { .. })
+            && let Replies::UnassertedRejection { rejection, .. } = std::mem::take(self)
+        {
+            *self = Replies::AssertedRejection(rejection);
+        }
         Ok(())
     }
 
@@ -134,23 +142,25 @@ impl Replies {
         reply: &Val,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
-        if self.answered.is_some() {
-            return Err(fail(
+        match self {
+            Replies::Answered(_) => Err(fail(
                 "the last step asked a query; replied asserts a command's reply".to_string(),
-            ));
+            )),
+            Replies::Accepted(actual) => {
+                if reply != actual {
+                    return Err(fail(format!(
+                        "expected {}, got {}",
+                        dialect.show(reply),
+                        dialect.show(actual)
+                    ))
+                    .compared(summarize(dialect, reply), summarize(dialect, actual)));
+                }
+                Ok(())
+            }
+            Replies::None | Replies::UnassertedRejection { .. } | Replies::AssertedRejection(_) => {
+                Err(fail("the last command was not accepted".to_string()))
+            }
         }
-        let Some(Outcome::Accepted(actual)) = &self.last else {
-            return Err(fail("the last command was not accepted".to_string()));
-        };
-        if reply != actual {
-            return Err(fail(format!(
-                "expected {}, got {}",
-                dialect.show(reply),
-                dialect.show(actual)
-            ))
-            .compared(summarize(dialect, reply), summarize(dialect, actual)));
-        }
-        Ok(())
     }
 
     /// A `query` step at `step` was answered: held against what the step
@@ -167,22 +177,43 @@ impl Replies {
         let expects_rejection = matches!(expect, QueryExpect::Rejection);
         let answer = match answer {
             Exit::Success(answer) => answer,
-            Exit::Failure(refused) => {
-                let refused = Unasserted { step, rejection: refused, what };
-                return self.refused(dialect, query, refused, expects_rejection, fail);
+            Exit::Failure(rejection) => {
+                let refused = Refused { name: query, step, what, rejection, expects_rejection };
+                return self.refused(dialect, refused, fail);
             }
             Exit::Die(defect) => return Err(fail(format!("{query} died: {defect}"))),
         };
-        let brief = self.answering(summarize(dialect, &answer));
+        let brief = summarize(dialect, &answer);
+        if matches!(expect, QueryExpect::Rejection) {
+            return Err(fail(format!("expected {query} to be rejected, it answered"))
+                .compared("a rejection", brief));
+        }
+        *self = Replies::Answered(brief);
+        let label = format!("{query}({})", summarize(dialect, input));
         match expect {
-            QueryExpect::Rejection => {
-                Err(fail(format!("expected {query} to be rejected, it answered"))
-                    .compared("a rejection", brief))
+            QueryExpect::Rejection => Ok(()),
+            QueryExpect::Answer(check) => check.verify(dialect, &label, &answer, fail),
+            QueryExpect::Rows { checks, extract, .. } => {
+                let rows = extract(&answer)
+                    .ok_or_else(|| fail(format!("{label} answered another type")))?;
+                if checks.len() == rows.len()
+                    && checks.iter().zip(&rows).all(|(check, row)| check.passes(row))
+                {
+                    return Ok(());
+                }
+                let got: Vec<String> = rows.iter().map(|row| dialect.show(row)).collect();
+                Err(fail(format!(
+                    "{label}\n  expected {}\n  actual   {}",
+                    listed(dialect, checks),
+                    dialect.list(&got)
+                ))
+                .compared_about(
+                    label,
+                    briefs(dialect, checks, "no rows"),
+                    summarize_all(dialect, &rows, "no rows"),
+                ))
             }
-            QueryExpect::Answer(check) => {
-                let label = format!("{query}({})", summarize(dialect, input));
-                check(dialect, &answer, &label, &fail)
-            }
+            QueryExpect::Holds(check) => check(dialect, &answer, &label, &fail),
         }
     }
 
@@ -200,27 +231,27 @@ impl Replies {
         let expects_rejection = matches!(expect, ReadExpect::Rejection);
         let found = match answer {
             Exit::Success(found) => found,
-            Exit::Failure(refused) => {
-                let refused = Unasserted { step, rejection: refused, what };
-                return self.refused(dialect, of, refused, expects_rejection, fail);
+            Exit::Failure(rejection) => {
+                let refused = Refused { name: of, step, what, rejection, expects_rejection };
+                return self.refused(dialect, refused, fail);
             }
             Exit::Die(defect) => return Err(fail(format!("{of} died: {defect}"))),
         };
-        let brief = self.answering(
-            found.as_ref().map_or_else(|| "none".to_string(), |found| summarize(dialect, found)),
-        );
+        let brief =
+            found.as_ref().map_or_else(|| "none".to_string(), |found| summarize(dialect, found));
+        if matches!(expect, ReadExpect::Rejection) {
+            return Err(fail(format!("expected {of} to be rejected, it answered"))
+                .compared("a rejection", brief));
+        }
+        *self = Replies::Answered(brief);
         let label = format!("{of}({})", summarize(dialect, &Val::new(key.to_string())));
         match (expect, found) {
-            (ReadExpect::Rejection, _) => {
-                Err(fail(format!("expected {of} to be rejected, it answered"))
-                    .compared("a rejection", brief))
-            }
+            (ReadExpect::Rejection, _) | (ReadExpect::Nothing, None) => Ok(()),
             (ReadExpect::Reads(check), Some(found)) => check.verify(dialect, &label, &found, fail),
             (ReadExpect::Reads(check), None) => {
                 Err(fail(format!("{label}\n  expected {}\n  actual   none", check.show(dialect)))
                     .compared_about(label, check.expected(dialect), "none"))
             }
-            (ReadExpect::Nothing, None) => Ok(()),
             (ReadExpect::Nothing, Some(found)) => {
                 Err(fail(format!("{label}\n  expected none\n  actual   {}", dialect.show(&found)))
                     .compared_about(label, "none", summarize(dialect, &found)))
@@ -228,32 +259,20 @@ impl Replies {
         }
     }
 
-    /// The last query or read answered what `brief` shows, which a
-    /// `rejected` or `replied` step after it reads.
-    fn answering(&mut self, brief: String) -> String {
-        self.last = None;
-        self.answered = Some(brief.clone());
-        brief
-    }
-
     /// The query or the read of `name` was refused: a failure of a step
     /// that expected an answer, else what the next step asserts.
     fn refused(
         &mut self,
         dialect: &dyn Dialect,
-        name: &str,
-        refused: Unasserted,
-        expects_rejection: bool,
+        refused: Refused<'_>,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
-        let rejection = refused.rejection.clone();
+        let Refused { name, step, what, rejection, expects_rejection } = refused;
         if !expects_rejection {
             return Err(fail(format!("{name} was rejected with {}", dialect.show(&rejection)))
                 .compared("a result", format!("rejected {}", summarize(dialect, &rejection))));
         }
-        self.unasserted = Some(refused);
-        self.last = Some(Outcome::Rejected(rejection));
-        self.answered = None;
+        *self = Replies::UnassertedRejection { step, what, rejection };
         Ok(())
     }
 }

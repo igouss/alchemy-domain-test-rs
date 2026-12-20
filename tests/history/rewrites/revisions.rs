@@ -51,7 +51,7 @@ impl Projects<Account> for Holders {
         }
     }
 
-    fn project(&self, input: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&mut self, input: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         let route = input.route.unwrap_or_default();
         (self.handed).push(input.key, format!("project {route} @{}", input.position));
         Ok(())
@@ -59,10 +59,14 @@ impl Projects<Account> for Holders {
 }
 
 impl Rewrites<Account> for Holders {
-    fn rewrite(&self, input: &Rewritten<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn rewrite(
+        &mut self,
+        input: &Rewritten<'_, Account>,
+        _: &mut StreamWrites,
+    ) -> Result<(), Defect> {
         let route = input.route.unwrap_or_default();
-        let was = if input.before.is_some() { "had" } else { "-" };
-        let is = if input.after.is_some() { "has" } else { "-" };
+        let was = if input.change.before().is_some() { "had" } else { "-" };
+        let is = if input.change.after().is_some() { "has" } else { "-" };
         (self.handed).push(input.key, format!("rewrite {route} @{} {was}/{is}", input.position));
         Ok(())
     }

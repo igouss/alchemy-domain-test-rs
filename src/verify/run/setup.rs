@@ -1,6 +1,5 @@
 use crate::Verify;
-use crate::runtime::{Access, Holding, Ready, Rules, Scheduler, Unbuilt, Unit, Wiring, refusal};
-use crate::telemetry::Instruments;
+use crate::runtime::{AccessSet, Holding, Ready, Rules, Scheduler, Unbuilt, Unit, Wiring, refusal};
 use crate::verify::Action;
 use crate::verify::contexts::Declared;
 use crate::verify::search::Picker;
@@ -16,7 +15,7 @@ impl Verify {
         let mut wiring = Wiring::clone(&self.of.config.wiring);
         wiring.rules = Rules { held: true, enforced: false };
         wiring.holding = Holding::Cascade;
-        wiring.instruments = Instruments::default();
+        wiring.clear_telemetry();
         wiring.redeliver = self.of.faults.redeliver;
         Rc::new(wiring)
     }
@@ -37,7 +36,7 @@ impl Verify {
             model.command(&action.sending.key).err().map(|problem| problem.to_string())
         });
         let commands: Vec<Declared<'_>> = (actions.iter())
-            .map(|action| (&action.sending.key.name, model.context_of(&action.sending.key)))
+            .map(|action| (action.sending.key.name(), model.context_of(&action.sending.key)))
             .collect();
         let contexts = &self.of.contexts;
         let unprovided = contexts.unprovided(&commands);
@@ -62,7 +61,7 @@ impl Scheduler for Marking<'_> {
         self.picks.tracks_access()
     }
 
-    fn ran(&mut self, unit: &Unit, access: Access) {
+    fn ran(&mut self, unit: &Unit, access: AccessSet) {
         if let Some(policy) = unit.task.redelivered() {
             let wrote = access.writes_events();
             let marked = self.trace.iter_mut().find_map(|did| match did {

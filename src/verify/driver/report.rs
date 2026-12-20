@@ -6,33 +6,49 @@ use crate::story::story_lines;
 
 use super::super::report::{Ran, Searched, many};
 use super::super::search::{Bounds, Found, Tally};
-use super::super::{Breach, Report, Rule, RuleId, RuleKind, Standing};
-use super::runs::{DriverRuns, Shown};
-
-/// What a driver verification looks for: an invariant given, by its name, or what the system
-/// keeps (it never dies; with a reference, it conforms and the reference never dies).
-pub(super) type Property = (Option<RuleId>, RuleKind);
+use super::super::{Breach, BuiltinRule, NamedRuleKind, Report, Rule, RuleId, RuleKind};
+use super::Claim;
+use super::runs::{DriverProperty, DriverRuns, Shown};
 
 pub(super) fn report<D: Driver, R: Driver>(
-    properties: &[Property],
+    invariants: &[Claim],
+    has_reference: bool,
     mut tally: Tally<DriverRuns<'_, D, R>>,
     bounds: &Bounds,
 ) -> Report {
-    let rules = (properties.iter().enumerate())
-        .map(|(index, (id, kind))| {
-            let seen = tally.looked.get(&index).copied().unwrap_or(0);
-            let breach = tally.kept.remove(&index).map(|(finding, found)| {
-                let Shown { steps, answered } = finding.shown;
-                Breach::driver(finding.detail, finding.length, found, answered, steps)
-            });
-            let standing = match (&breach, seen) {
-                (Some(_), _) => Standing::Broken,
-                (None, 0) => Standing::Unseen,
-                (None, _) => Standing::Checked,
+    let mut take_breach = |property: DriverProperty| {
+        tally.kept.remove(&property).map(|(finding, found)| {
+            let (steps, answered) = match finding.shown {
+                Shown::Story(steps) => (steps, None),
+                Shown::Diverged { steps, answered } => (steps, Some(answered)),
             };
-            Rule { id: id.clone(), kind: *kind, standing, seen, breach }
+            Breach::driver(finding.detail, finding.length, found, answered, steps)
         })
-        .collect();
+    };
+    let mut rules = Vec::with_capacity(invariants.len() + if has_reference { 3 } else { 1 });
+    for (index, claim) in invariants.iter().enumerate() {
+        let property = DriverProperty::Invariant(index);
+        let seen = tally.looked.get(&property).copied().unwrap_or(0);
+        rules.push(Rule::named(
+            RuleId::unowned(claim.name.clone()),
+            NamedRuleKind::Invariant,
+            seen,
+            take_breach(property),
+        ));
+    }
+    let builtins: &[(DriverProperty, BuiltinRule)] = if has_reference {
+        &[
+            (DriverProperty::SystemNeverDies, BuiltinRule::SystemNeverDies),
+            (DriverProperty::Conforms, BuiltinRule::Conforms),
+            (DriverProperty::ReferenceNeverDies, BuiltinRule::ReferenceNeverDies),
+        ]
+    } else {
+        &[(DriverProperty::SystemNeverDies, BuiltinRule::SystemNeverDies)]
+    };
+    for &(property, builtin) in builtins {
+        let seen = tally.looked.get(&property).copied().unwrap_or(0);
+        rules.push(Rule::builtin(builtin, seen, take_breach(property)));
+    }
     Report {
         rules,
         sequences: tally.sequences,

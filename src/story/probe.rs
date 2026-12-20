@@ -205,20 +205,61 @@ impl<Q: Query> fmt::Debug for Unanswered<Q> {
     }
 }
 
-impl<Q: Query> std::error::Error for Unanswered<Q> {}
+impl<Q: Query> Clone for Unanswered<Q> {
+    fn clone(&self) -> Self {
+        match self {
+            Unanswered::Rejected(rejection) => Unanswered::Rejected(rejection.clone()),
+            Unanswered::Died(defect) => Unanswered::Died(defect.clone()),
+        }
+    }
+}
+
+impl<Q: Query> PartialEq for Unanswered<Q> {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Unanswered::Rejected(a), Unanswered::Rejected(b)) => a == b,
+            (Unanswered::Died(a), Unanswered::Died(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+
+impl<Q: Query> Eq for Unanswered<Q> where Q::Rejection: Eq {}
+
+impl<Q: Query> std::error::Error for Unanswered<Q> {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Unanswered::Died(defect) => Some(defect),
+            Unanswered::Rejected(_) => None,
+        }
+    }
+}
 
 /// Why a check of what a system holds does not hold: what a story's
 /// [`holds`](crate::Story::holds) step, or a driver verification's
 /// [`invariant`](crate::Verify::invariant), fails with. `?` makes one
 /// of a query the check asked that was not answered; `.into()` one of a message.
 /// See [`AsProvided`'s example](crate::story::AsProvided#examples).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Violation(String);
 
 impl Violation {
     /// A violation that says `why`: what the report shows the check failed with.
+    #[must_use]
     pub fn new(why: impl Into<String>) -> Violation {
         Violation(why.into())
+    }
+
+    /// What the violation says.
+    #[must_use]
+    pub fn message(&self) -> &str {
+        &self.0
+    }
+}
+
+impl AsRef<str> for Violation {
+    fn as_ref(&self) -> &str {
+        &self.0
     }
 }
 
@@ -257,7 +298,13 @@ pub(crate) struct ProbeCheck {
     probing: Probing,
 }
 
-type Checked = Result<Result<(), Violation>, Defect>;
+/// Why a [`ProbeCheck`] did not hold: the check reported a violation, or a query it asked died.
+pub(crate) enum ProbeFailure {
+    Violated(Violation),
+    Died(Defect),
+}
+
+type Checked = Result<(), ProbeFailure>;
 type Erased = Rc<dyn for<'s> Fn(&'s mut dyn Session) -> DriverFuture<'s, Checked>>;
 
 impl ProbeCheck {
@@ -271,10 +318,9 @@ impl ProbeCheck {
     }
 }
 
-/// An `async` check, erased: its probe asks with what `carried` carries of
-/// what each query declares, laid over the session's services.
-pub(crate) fn probe_check<X: 'static>(
+fn erase<X: 'static>(
     carried: Carrying<X>,
+    probing: Probing,
     check: impl AsyncFn(&mut Probe<'_, X>) -> Result<(), Violation> + 'static,
 ) -> ProbeCheck {
     let check = Rc::new(check);
@@ -283,18 +329,29 @@ pub(crate) fn probe_check<X: 'static>(
         Box::pin(async move {
             let mut probe = Probe { session, died: None, carried };
             let holds = check(&mut probe).await;
-            probe.died.map_or(Ok(holds), Err)
+            if let Some(defect) = probe.died {
+                return Err(ProbeFailure::Died(defect));
+            }
+            holds.map_err(ProbeFailure::Violated)
         })
     });
-    ProbeCheck { check: erased, probing: Probing::Carried }
+    ProbeCheck { check: erased, probing }
+}
+
+/// An `async` check, erased: its probe asks with what `carried` carries of
+/// what each query declares, laid over the session's services.
+pub(crate) fn probe_check<X: 'static>(
+    carried: Carrying<X>,
+    check: impl AsyncFn(&mut Probe<'_, X>) -> Result<(), Violation> + 'static,
+) -> ProbeCheck {
+    erase(carried, Probing::Carried, check)
 }
 
 /// A dynamic check, erased: its probe asks with what the run provided.
 pub(crate) fn as_provided(
     check: impl AsyncFn(&mut Probe<'_, AsProvided>) -> Result<(), Violation> + 'static,
 ) -> ProbeCheck {
-    let check = probe_check(Carrying::Value(Rc::new(AsProvided)), check);
-    ProbeCheck { probing: Probing::AsProvided, ..check }
+    erase(Carrying::Value(Rc::new(AsProvided)), Probing::AsProvided, check)
 }
 
 /// What a probe asks through: the system's queries, in one of its sessions,
@@ -338,9 +395,9 @@ pub(crate) async fn check_holds<'n>(
     session: &mut dyn Session,
 ) -> Result<(), NotHeld<'n>> {
     match check.run(session).await {
-        Ok(Ok(())) => Ok(()),
-        Ok(Err(why)) => Err(NotHeld::Violated { name, why }),
-        Err(defect) => Err(NotHeld::Died { name, defect }),
+        Ok(()) => Ok(()),
+        Err(ProbeFailure::Violated(why)) => Err(NotHeld::Violated { name, why }),
+        Err(ProbeFailure::Died(defect)) => Err(NotHeld::Died { name, defect }),
     }
 }
 

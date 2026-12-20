@@ -1,5 +1,5 @@
 use crate::dynamic::Val;
-use crate::runtime::Instance;
+use crate::runtime::{Instance, Recorded};
 use std::collections::HashSet;
 use std::fmt::Debug;
 
@@ -7,7 +7,7 @@ use super::{Dialect, Term};
 
 /// What `then` takes: an event, or a group of events built by [`any_order`] or [`in_order`].
 /// See [the module's example](mod@crate::story#examples).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Expected<E> {
     /// One event, expected at its place.
     Event(E),
@@ -18,7 +18,7 @@ pub enum Expected<E> {
 }
 
 impl<E> Expected<E> {
-    pub(crate) fn map<U>(self, lower: &impl Fn(E) -> U) -> Expected<U> {
+    pub(crate) fn map<U>(self, lower: &mut impl FnMut(E) -> U) -> Expected<U> {
         match self {
             Expected::Event(event) => Expected::Event(lower(event)),
             Expected::AnyOrder(items) => {
@@ -105,6 +105,7 @@ tuples!(A 0 B 1 C 2 D 3 E 4 F 5 G 6 H 7);
 /// and as many of each, consumed once each. A group inside it keeps its own
 /// order, and its events may interleave with the others.
 /// See [the module's example](mod@crate::story#examples).
+#[must_use]
 pub fn any_order<E>(items: impl IntoExpected<E>) -> Expected<E> {
     Expected::AnyOrder(items.into_expected())
 }
@@ -112,19 +113,20 @@ pub fn any_order<E>(items: impl IntoExpected<E>) -> Expected<E> {
 /// These events commit in this order. Inside [`any_order`], the others may
 /// commit between them; `then` is already in order at the top.
 /// See [the module's example](mod@crate::story#examples).
+#[must_use]
 pub fn in_order<E>(items: impl IntoExpected<E>) -> Expected<E> {
     Expected::InOrder(items.into_expected())
 }
 
 /// One expected event, and the indexes of the events that must commit before it.
-pub(super) struct Leaf<'a, E> {
-    pub(super) event: &'a E,
-    pub(super) after: Vec<usize>,
+struct Leaf<'a, E> {
+    event: &'a E,
+    after: Vec<usize>,
 }
 
 /// Flatten expected events and groups into leaves with their precedences: in
 /// order, every event of an item comes after every event of the items before it.
-pub(super) fn leaves_of<E>(items: &[Expected<E>]) -> Vec<Leaf<'_, E>> {
+fn leaves_of<E>(items: &[Expected<E>]) -> Vec<Leaf<'_, E>> {
     fn walk<'a, E>(
         item: &'a Expected<E>,
         before: &[usize],
@@ -163,42 +165,67 @@ pub(super) fn leaves_of<E>(items: &[Expected<E>]) -> Vec<Leaf<'_, E>> {
 
 /// Whether `actual` satisfies the leaves: each event equals one leaf whose
 /// predecessors already matched. Backtracks over equal leaves.
-pub(super) fn matches_order<E: PartialEq>(
-    leaves: &[Leaf<'_, E>],
-    actual: &[&E],
-    ordered: bool,
-) -> bool {
-    fn go<E: PartialEq>(
-        leaves: &[Leaf<'_, E>],
-        actual: &[&E],
-        used: &mut Vec<bool>,
-        dead: &mut HashSet<Vec<bool>>,
-        ordered: bool,
+fn matches_ordered(leaves: &[Leaf<'_, Val>], actual: &[Recorded]) -> bool {
+    fn go(
+        leaves: &[Leaf<'_, Val>],
+        actual: &[Recorded],
+        used: &mut [bool],
+        dead: &mut HashSet<Box<[bool]>>,
     ) -> bool {
         let Some((next, rest)) = actual.split_first() else {
             return true;
         };
-        if dead.contains(used) {
+        if !dead.insert(Box::from(&*used)) {
             return false;
         }
         for i in 0..leaves.len() {
-            if used[i] || leaves[i].event != *next {
+            if used[i] || *leaves[i].event != next.event {
                 continue;
             }
-            if ordered && !leaves[i].after.iter().all(|j| used[*j]) {
+            if !leaves[i].after.iter().all(|&j| used[j]) {
                 continue;
             }
             used[i] = true;
-            if go(leaves, rest, used, dead, ordered) {
+            if go(leaves, rest, used, dead) {
                 return true;
             }
             used[i] = false;
         }
-        dead.insert(used.clone());
         false
     }
     actual.len() == leaves.len()
-        && go(leaves, actual, &mut vec![false; leaves.len()], &mut HashSet::new(), ordered)
+        && go(leaves, actual, &mut vec![false; leaves.len()], &mut HashSet::new())
+}
+
+fn collect_events<'a, E>(items: &'a [Expected<E>], out: &mut Vec<&'a E>) {
+    for item in items {
+        match item {
+            Expected::Event(event) => out.push(event),
+            Expected::AnyOrder(inner) | Expected::InOrder(inner) => collect_events(inner, out),
+        }
+    }
+}
+
+/// Multiset equality without order constraints: each actual event consumes one equal expected event.
+fn matches_unordered(expected: &[&Val], actual: &[Recorded]) -> bool {
+    if expected.len() != actual.len() {
+        return false;
+    }
+    let mut used = vec![false; expected.len()];
+    for recorded in actual {
+        let Some(at) = (0..expected.len()).find(|&i| !used[i] && *expected[i] == recorded.event)
+        else {
+            return false;
+        };
+        used[at] = true;
+    }
+    true
+}
+
+fn next_events(stream: Option<&Instance>, from: usize, count: usize) -> Option<&[Recorded]> {
+    let events = stream.map_or(&[][..], |stream| stream.events.as_slice());
+    let start = from.min(events.len());
+    events.get(start..start.checked_add(count)?)
 }
 
 /// Expected events and groups for a failure message: `[Opened, any_order(Recorded, Admitted)]`.
@@ -257,7 +284,16 @@ impl ExpectedEvents {
         self.0.is_empty()
     }
     pub(super) fn count(&self) -> usize {
-        leaves_of(&self.0).len()
+        fn count_in<E>(items: &[Expected<E>]) -> usize {
+            items
+                .iter()
+                .map(|item| match item {
+                    Expected::Event(_) => 1,
+                    Expected::AnyOrder(inner) | Expected::InOrder(inner) => count_in(inner),
+                })
+                .sum()
+        }
+        count_in(&self.0)
     }
     pub(super) fn ungrouped(&self) -> Option<Vec<&Val>> {
         (self.0.iter())
@@ -273,13 +309,18 @@ impl ExpectedEvents {
     pub(super) fn brief(&self, dialect: &dyn Dialect) -> String {
         brief_expected(dialect, &self.0)
     }
-    /// Whether the stream's next events, from the one at `from`, are the expected ones.
-    pub(super) fn matches(&self, stream: Option<&Instance>, from: usize, ordered: bool) -> bool {
+    /// Whether the stream's next events, from the one at `from`, are the expected ones in order.
+    pub(super) fn matches_ordered(&self, stream: Option<&Instance>, from: usize) -> bool {
         let leaves = leaves_of(&self.0);
-        let events: Vec<&Val> = stream.map_or_else(Vec::new, |stream| {
-            stream.events.iter().map(|recorded| &recorded.event).collect()
-        });
-        let rest = &events[from.min(events.len())..];
-        matches_order(&leaves, &rest[..leaves.len().min(rest.len())], ordered)
+        next_events(stream, from, leaves.len())
+            .is_some_and(|actual| matches_ordered(&leaves, actual))
+    }
+
+    /// Whether the stream's next events, from the one at `from`, are the expected multiset in any order.
+    pub(super) fn matches_unordered(&self, stream: Option<&Instance>, from: usize) -> bool {
+        let mut expected = Vec::new();
+        collect_events(&self.0, &mut expected);
+        next_events(stream, from, expected.len())
+            .is_some_and(|actual| matches_unordered(&expected, actual))
     }
 }

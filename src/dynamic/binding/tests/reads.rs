@@ -105,7 +105,7 @@ fn a_read_by_name_of_what_the_model_does_not_hold_by_name_dies_of_it() {
             .policy(move |_| ReadsByName(read))
             .build()
             .expect("the model is well defined");
-        let bumped = Story::new().when(Bump("t-1")).then(&Tally::at("t-1"), [TallyEvent::Bumped]);
+        let bumped = Story::new().when(Bump("t-1")).then(Tally::at("t-1"), [TallyEvent::Bumped]);
         let failed = bumped.outcome_on(&InMemory::new(model)).expect_err("the policy dies");
         assert_eq!(
             failed.reason(),

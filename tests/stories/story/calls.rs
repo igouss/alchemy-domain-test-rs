@@ -78,13 +78,13 @@ fn fails_a_pending_call_with_the_operations_declared_error() {
 #[story]
 fn a_pending_call_that_dies_fails_the_policy() {
     let failed = Story::new()
-        .given(&Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
+        .given(Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
         .when(Increment { id: "c-1", by: 6 })
         .call_as("c1", Check { total: 16 })
         .die_as::<Check>("c1", "socket closed")
         .outcome_on(&counters())
         .expect_err("the policy died");
-    assert_eq!(failed.step(), 4);
+    assert_eq!(failed.step(), Some(4));
     assert_eq!(
         failed.reason(),
         "a policy or projection failed: policy CapWhenLarge ← Incremented (Counter/c-1#2) died: socket closed"
@@ -96,7 +96,7 @@ fn a_pending_call_that_dies_fails_the_policy() {
 #[story]
 fn answering_a_call_no_call_step_checked_fails() {
     let failed = Story::new()
-        .given(&Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
+        .given(Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
         .when(Increment { id: "c-1", by: 6 })
         .succeed::<Check>(Approved { ok: true })
         .outcome_on(&counters())
@@ -112,8 +112,8 @@ fn answering_a_call_no_call_step_checked_fails() {
 #[story]
 fn an_untagged_succeed_with_several_pending_calls_fails() {
     let failed = Story::new()
-        .given(&Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
-        .given(&Counter::at("c-2"), [CounterEvent::Incremented { by: 10, total: 10 }])
+        .given(Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
+        .given(Counter::at("c-2"), [CounterEvent::Incremented { by: 10, total: 10 }])
         .when(Increment { id: "c-1", by: 6 })
         .when(Increment { id: "c-2", by: 6 })
         .succeed::<Check>(Approved { ok: true })
@@ -130,7 +130,7 @@ fn an_untagged_succeed_with_several_pending_calls_fails() {
 #[story]
 fn answering_a_tag_no_call_has_fails() {
     let failed = Story::new()
-        .given(&Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
+        .given(Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
         .when(Increment { id: "c-1", by: 6 })
         .call_as("c1", Check { total: 16 })
         .succeed_as::<Check>("c3", Approved { ok: true })
@@ -144,7 +144,7 @@ fn answering_a_tag_no_call_has_fails() {
 #[story]
 fn fails_on_an_unanswered_external_system_call() {
     let failed = Story::new()
-        .given(&Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
+        .given(Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
         .when(Increment { id: "c-1", by: 9 })
         .outcome_on(&counters())
         .expect_err("the check is not answered");

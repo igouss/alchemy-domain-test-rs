@@ -33,13 +33,13 @@ fn accounts(balance: u32) -> Story<WhiteBox, (), CurrentActor> {
     Story::new()
         .provide(CurrentActor::System("bank"))
         .given(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [
                 opened_by("sam"),
                 AccountEvent::MoneyDeposited { amount, balance_after: amount.get() },
             ],
         )
-        .given(&Account::at("a-2"), [opened_by("kim")])
+        .given(Account::at("a-2"), [opened_by("kim")])
 }
 
 /// Upstream: Telemetry.test.ts.
@@ -50,18 +50,18 @@ fn a_saga_run_starts_its_own_trace_linked_to_the_policy_that_started_it() {
     accounts(500)
         .when(transfer(200))
         .then(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [AccountEvent::TransferDebited { transfer_id: "t-1", amount: 200, balance_after: 300 }],
         )
         .then(
-            &Account::at("a-2"),
+            Account::at("a-2"),
             [AccountEvent::TransferCredited {
                 transfer_id: "t-1",
                 amount: 200,
                 balance_after: 200,
             }],
         )
-        .then(&Transfer::at("t-1"), [requested(200), TransferEvent::Completed])
+        .then(Transfer::at("t-1"), [requested(200), TransferEvent::Completed])
         .saga(ExecuteTransfer, "t-1", SagaStatus::Completed(()))
         .check_on(&story);
 
@@ -116,14 +116,14 @@ fn a_saga_run_a_story_starts_is_its_own_flow() {
     accounts(50)
         .start(ExecuteTransfer, "t-9", input)
         .then(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [AccountEvent::TransferDebited { transfer_id: "t-9", amount: 20, balance_after: 30 }],
         )
         .then(
-            &Account::at("a-2"),
+            Account::at("a-2"),
             [AccountEvent::TransferCredited { transfer_id: "t-9", amount: 20, balance_after: 20 }],
         )
-        .then_nothing(&Transfer::at("t-9"))
+        .then_nothing(Transfer::at("t-9"))
         .saga(ExecuteTransfer, "t-9", SagaStatus::Completed(()))
         .check_on(&story);
 
@@ -145,7 +145,7 @@ fn a_refused_run_counts_its_rejection() {
     accounts(100)
         .when(transfer(600))
         .then(
-            &Transfer::at("t-1"),
+            Transfer::at("t-1"),
             [requested(600), TransferEvent::Failed { reason: "insufficient funds" }],
         )
         .saga(ExecuteTransfer, "t-1", SagaStatus::Rejected(TransferRefused::Debit(short)))
@@ -172,7 +172,7 @@ fn a_run_still_waiting_when_the_story_ends_ends_interrupted() {
     let (story, recorder) = traced();
     accounts(30_000)
         .when(transfer(20_000))
-        .then(&Transfer::at("t-1"), [requested(20_000)])
+        .then(Transfer::at("t-1"), [requested(20_000)])
         .saga(ExecuteTransfer, "t-1", SagaStatus::Running)
         .check_on(&story);
 
@@ -209,14 +209,14 @@ fn a_saga_run_a_story_starts_in_a_span_links_to_it() {
     accounts(50)
         .start(ExecuteTransfer, "t-9", input)
         .then(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [AccountEvent::TransferDebited { transfer_id: "t-9", amount: 20, balance_after: 30 }],
         )
         .then(
-            &Account::at("a-2"),
+            Account::at("a-2"),
             [AccountEvent::TransferCredited { transfer_id: "t-9", amount: 20, balance_after: 20 }],
         )
-        .then_nothing(&Transfer::at("t-9"))
+        .then_nothing(Transfer::at("t-9"))
         .saga(ExecuteTransfer, "t-9", SagaStatus::Completed(()))
         .check_on(&story.continuing(test.clone()));
 

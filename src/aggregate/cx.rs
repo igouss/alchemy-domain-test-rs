@@ -1,7 +1,8 @@
 use crate::Timestamp;
 use crate::context::{Context, ContextKey};
 use crate::model::Services;
-use crate::telemetry::{self, ActiveSpan, AttributeValue, SpanContext};
+use crate::telemetry::{self, ActiveSpan, AttributeKey, AttributeValue, SpanContext};
+use std::borrow::Cow;
 use std::fmt;
 
 /// What a `decide` sees besides the state and the command (upstream's
@@ -11,7 +12,7 @@ use std::fmt;
 /// See [the context module's example](crate::context#examples).
 pub struct Cx<'a, X: Context = ()> {
     now: Timestamp,
-    command_id: String,
+    command_id: Cow<'a, str>,
     version: Option<u64>,
     pub(crate) services: &'a Services,
     context: X::Ref<'a>,
@@ -35,18 +36,29 @@ impl<'a> Cx<'a> {
     /// [`declaring`](Self::declaring) them; an aggregate's `decide` sees its
     /// instance's version too: give it with [`at_version`](Self::at_version).
     #[must_use]
-    pub fn new(now: Timestamp, command_id: impl Into<String>, services: &'a Services) -> Cx<'a> {
+    pub fn new(
+        now: Timestamp,
+        command_id: impl Into<Cow<'a, str>>,
+        services: &'a Services,
+    ) -> Cx<'a> {
         Cx { now, command_id: command_id.into(), version: None, services, context: (), span: None }
     }
 
     /// A context whose annotations go to the decide span `span`.
     pub(crate) fn traced(
         now: Timestamp,
-        command_id: &str,
+        command_id: &'a str,
         services: &'a Services,
         span: Option<&'a ActiveSpan>,
     ) -> Cx<'a> {
-        Cx { span, ..Cx::new(now, command_id, services) }
+        Cx {
+            now,
+            command_id: Cow::Borrowed(command_id),
+            version: None,
+            services,
+            context: (),
+            span,
+        }
     }
 }
 
@@ -110,7 +122,7 @@ impl<'a, X: Context> Cx<'a, X> {
     /// set `key` to `value`, replacing what the key held. Nothing is
     /// recorded, and `value` is never read, unless a tracer records the
     /// span.
-    pub fn annotate(&self, key: &str, value: impl Into<AttributeValue>) {
+    pub fn annotate(&self, key: impl Into<AttributeKey>, value: impl Into<AttributeValue>) {
         telemetry::annotate(self.span, key, value);
     }
 

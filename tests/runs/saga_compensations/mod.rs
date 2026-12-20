@@ -31,7 +31,7 @@ impl Executes<Unwind> for Unwind {
 #[test]
 #[story]
 fn a_saga_whose_compensation_dies_reads_as_died() {
-    let unwound = || Story::new().when(request(40)).then(&t1(), [requested(40)]);
+    let unwound = || Story::new().when(request(40)).then(t1(), [requested(40)]);
     unwound().saga(Unwind, "t-1", SagaExpected::Died).check_on(&transfers(Unwind));
     unwound()
         .saga(Unwind, "t-1", SagaStatus::Died("compensation failed"))
@@ -93,20 +93,20 @@ impl Executes<Hold> for Hold {
 #[story]
 fn an_interrupted_run_undoes_its_steps_last_first_and_ends_interrupted() {
     Story::new()
-        .given(&alice(), [WalletEvent::Opened { balance: 100 }])
+        .given(alice(), [WalletEvent::Opened { balance: 100 }])
         .when(request(40))
-        .then(&t1(), [requested(40)])
-        .then(&alice(), [debited(40), debited(1)])
+        .then(t1(), [requested(40)])
+        .then(alice(), [debited(40), debited(1)])
         .saga(Hold, "t-1", SagaStatus::Running)
         .when(CancelTransfer { id: "t-1" })
-        .then(&t1(), [TransferEvent::Cancelled])
+        .then(t1(), [TransferEvent::Cancelled])
         // The run is interrupted, but none of its compensations' waits is.
         .call(Notify { amount: 1 })
         .succeed::<Notify>(())
-        .then(&alice(), [refunded(1)])
+        .then(alice(), [refunded(1)])
         .call(Notify { amount: 40 })
         .succeed::<Notify>(())
-        .then(&alice(), [refunded(40)])
+        .then(alice(), [refunded(40)])
         .saga(Hold, "t-1", SagaStatus::Interrupted)
         .check_on(&transfers(Hold).stub::<Notify>());
 }
@@ -136,13 +136,13 @@ impl Executes<Ask> for Ask {
 #[story]
 fn a_run_that_dies_undoes_its_steps_and_ends_died_with_its_own_defect() {
     Story::new()
-        .given(&alice(), [WalletEvent::Opened { balance: 100 }])
+        .given(alice(), [WalletEvent::Opened { balance: 100 }])
         .when(request(40))
-        .then(&t1(), [requested(40)])
-        .then(&alice(), [debited(40)])
+        .then(t1(), [requested(40)])
+        .then(alice(), [debited(40)])
         .call(Notify { amount: 40 })
         .die::<Notify>("socket closed")
-        .then(&alice(), [refunded(40)])
+        .then(alice(), [refunded(40)])
         .saga(Ask, "t-1", SagaStatus::Died("socket closed"))
         .check_on(&transfers(Ask).stub::<Notify>());
 }
@@ -198,10 +198,10 @@ impl Executes<Spill> for Spill {
 #[story]
 fn a_compensation_that_dies_does_not_stop_the_ones_registered_before_it() {
     Story::new()
-        .given(&alice(), [WalletEvent::Opened { balance: 100 }])
+        .given(alice(), [WalletEvent::Opened { balance: 100 }])
         .when(request(40))
-        .then(&t1(), [requested(40)])
-        .then(&alice(), [debited(40), refunded(40)])
+        .then(t1(), [requested(40)])
+        .then(alice(), [debited(40), refunded(40)])
         .saga(Spill, "t-1", SagaStatus::Died("compensation failed"))
         .check_on(&transfers(Spill));
 }
@@ -230,10 +230,10 @@ impl Executes<Fumble> for Fumble {
 #[story]
 fn a_run_that_dies_keeps_its_own_defect_over_its_compensations() {
     Story::new()
-        .given(&alice(), [WalletEvent::Opened { balance: 100 }])
+        .given(alice(), [WalletEvent::Opened { balance: 100 }])
         .when(request(40))
-        .then(&t1(), [requested(40)])
-        .then(&alice(), [debited(40)])
+        .then(t1(), [requested(40)])
+        .then(alice(), [debited(40)])
         .call(Notify { amount: 40 })
         .die::<Notify>("socket closed")
         .saga(Fumble, "t-1", SagaStatus::Died("socket closed"))
@@ -266,10 +266,10 @@ impl Executes<Quit> for Quit {
 #[story]
 fn a_run_interrupted_as_it_returns_its_output_undoes_its_steps() {
     Story::new()
-        .given(&alice(), [WalletEvent::Opened { balance: 100 }])
+        .given(alice(), [WalletEvent::Opened { balance: 100 }])
         .when(request(40))
-        .then(&t1(), [requested(40)])
-        .then(&alice(), [debited(40), refunded(40)])
+        .then(t1(), [requested(40)])
+        .then(alice(), [debited(40), refunded(40)])
         .saga(Quit, "t-1", SagaStatus::Interrupted)
         .check_on(&transfers(Quit));
 }
@@ -291,7 +291,7 @@ impl Executes<Balk> for Balk {
 fn a_run_interrupted_as_it_is_refused_ends_rejected() {
     Story::new()
         .when(request(40))
-        .then(&t1(), [requested(40)])
+        .then(t1(), [requested(40)])
         .saga(Balk, "t-1", SagaStatus::Rejected(Refused))
         .check_on(&transfers(Balk));
 }
@@ -323,10 +323,10 @@ impl Executes<Late> for Late {
 #[story]
 fn a_compensation_registered_while_compensations_run_runs_too() {
     Story::new()
-        .given(&alice(), [WalletEvent::Opened { balance: 100 }])
+        .given(alice(), [WalletEvent::Opened { balance: 100 }])
         .when(request(40))
-        .then(&t1(), [requested(40)])
-        .then(&alice(), [debited(40), refunded(40)])
+        .then(t1(), [requested(40)])
+        .then(alice(), [debited(40), refunded(40)])
         .saga(Late, "t-1", SagaStatus::Rejected(Refused))
         .check_on(&transfers(Late));
 }

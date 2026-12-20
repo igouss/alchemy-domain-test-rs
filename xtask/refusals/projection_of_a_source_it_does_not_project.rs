@@ -10,7 +10,7 @@ use bank_domain::{Account, LargeMovements};
 struct Tally;
 
 impl Projects<Account> for Tally {
-    fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&mut self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }

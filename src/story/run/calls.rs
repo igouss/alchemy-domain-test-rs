@@ -1,5 +1,6 @@
 use crate::Exit;
 use crate::dynamic::Val;
+use crate::runtime::CallOutcome;
 use crate::story::{Among, Check, Ended, Ending, Op, StepFailed, named};
 
 use super::{Fail, StoryRun};
@@ -47,7 +48,7 @@ impl StoryRun<'_, '_> {
             let at = (op.find(self.dialect(), Among::Pending, inner.calls.make_contiguous()))
                 .map_err(|not_found| fail(not_found.to_string()))?;
             if let Some(call) = inner.calls.remove(at) {
-                *call.how.slot.borrow_mut() = Some(answer.clone());
+                inner.call_answers.insert(call.how.id, answer.clone());
                 inner.wake(call.how.task);
             }
         }
@@ -72,7 +73,7 @@ impl StoryRun<'_, '_> {
             .map_err(|not_found| fail(not_found.to_string()))?;
         let call = &inner.observed[at];
         let shown = call.shown(&|args| dialect.show(args));
-        let Some(actual) = &call.how.exit else {
+        let CallOutcome::Completed(actual) = &call.how.outcome else {
             return Err(fail(format!("{shown} has not ended")));
         };
         if !expected.matches(actual) {

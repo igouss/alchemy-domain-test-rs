@@ -56,7 +56,7 @@ query!(Named, "AccountSummary");
 struct AlsoCards;
 
 impl Projects<Account> for AlsoCards {
-    fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&mut self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
@@ -67,19 +67,19 @@ impl Projects<Account> for AlsoCards {
 struct Unconsumed;
 
 impl Projects<Account> for Unconsumed {
-    fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&mut self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
 
 impl Projects<Transfer> for Unconsumed {
-    fn project(&self, _: &Fold<'_, Transfer>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&mut self, _: &Fold<'_, Transfer>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
 
 impl Rewrites<Transfer> for Unconsumed {
-    fn rewrite(&self, _: &Rewritten<'_, Transfer>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn rewrite(&mut self, _: &Rewritten<'_, Transfer>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
@@ -257,12 +257,12 @@ fn a_view_s_source_is_the_model_s_block_of_its_type() {
 #[test]
 #[story]
 fn a_command_of_another_type_of_the_model_s_aggregate_name_fails_the_step() {
-    let failed = failure(&Story::new().when(Impersonate).then_nothing(&Impostor::at("a-1")));
+    let failed = failure(&Story::new().when(Impersonate).then_nothing(Impostor::at("a-1")));
     assert_eq!(
         failed.reason(),
         "When: nothing in the model Bank decides Impersonate: list it in its aggregate's commands, or host the decision of it"
     );
-    let failed = failure(&Story::new().given(&Impostor::at("a-1"), [()]));
+    let failed = failure(&Story::new().given(Impostor::at("a-1"), [()]));
     assert_eq!(failed.reason(), "Given: the model Bank has an aggregate Account of another type");
 }
 

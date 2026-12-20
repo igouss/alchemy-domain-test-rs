@@ -22,6 +22,7 @@ impl core::cmp::Eq for alchemy_domain_test::verify::proptest::InductiveFailure
 impl core::cmp::PartialEq for alchemy_domain_test::verify::proptest::InductiveFailure
 pub fn alchemy_domain_test::verify::proptest::InductiveFailure::eq(&self, &Self) -> bool
 impl core::error::Error for alchemy_domain_test::verify::proptest::InductiveFailure
+pub fn alchemy_domain_test::verify::proptest::InductiveFailure::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Debug for alchemy_domain_test::verify::proptest::InductiveFailure
 pub fn alchemy_domain_test::verify::proptest::InductiveFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for alchemy_domain_test::verify::proptest::InductiveFailure
@@ -31,6 +32,7 @@ pub enum alchemy_domain_test::verify::proptest::ProptestFailure
 pub alchemy_domain_test::verify::proptest::ProptestFailure::Aborted(alloc::string::String)
 pub alchemy_domain_test::verify::proptest::ProptestFailure::NotVerified(alloc::boxed::Box<alchemy_domain_test::verify::NotVerified>)
 impl core::error::Error for alchemy_domain_test::verify::proptest::ProptestFailure
+pub fn alchemy_domain_test::verify::proptest::ProptestFailure::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Debug for alchemy_domain_test::verify::proptest::ProptestFailure
 pub fn alchemy_domain_test::verify::proptest::ProptestFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for alchemy_domain_test::verify::proptest::ProptestFailure

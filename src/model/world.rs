@@ -3,7 +3,6 @@ use crate::Timestamp;
 use crate::View;
 use crate::aggregate::Ref;
 use crate::aggregate::state_of;
-use crate::block::Name;
 use crate::dynamic::Key;
 use crate::dynamic::Related;
 use crate::model::{ModelDef, NotInModel};
@@ -13,8 +12,7 @@ use crate::stream::{Entry, Stream};
 use crate::vault::Vault;
 use crate::view::Emission;
 use crate::view::emission;
-use std::any::TypeId;
-use std::cell::Cell;
+use std::cell::OnceCell;
 
 /// The whole model at one moment, as a model's rule or a query's handler reads it. A read of a
 /// block the model does not hold finds nothing, and what read it dies of it once it returns:
@@ -24,8 +22,9 @@ use std::cell::Cell;
 pub struct World<'a> {
     pub(crate) model: &'a ModelDef,
     pub(crate) inner: &'a Inner,
+    now: Timestamp,
     /// The first block a read named that the model does not hold.
-    misread: &'a Cell<Option<NotInModel>>,
+    misread: &'a OnceCell<NotInModel>,
 }
 
 impl std::fmt::Debug for World<'_> {
@@ -38,13 +37,20 @@ impl<'a> World<'a> {
     pub(crate) fn new(
         model: &'a ModelDef,
         inner: &'a Inner,
-        misread: &'a Cell<Option<NotInModel>>,
+        now: Timestamp,
+        misread: &'a OnceCell<NotInModel>,
     ) -> World<'a> {
-        World { model, inner, misread }
+        World { model, inner, now, misread }
     }
 
     pub(super) fn held<T>(&self, found: Result<T, NotInModel>) -> Option<T> {
-        found.map_err(|why| self.misread.set(Some(self.misread.take().unwrap_or(why)))).ok()
+        match found {
+            Ok(value) => Some(value),
+            Err(why) => {
+                let _ = self.misread.set(why);
+                None
+            }
+        }
     }
 
     /// Every instance of an aggregate that recorded something, in the order each first did.
@@ -86,9 +92,9 @@ impl<'a> World<'a> {
 
     /// One instance's state: the initial state when it recorded nothing.
     #[must_use]
-    pub fn state<A: Aggregate>(&self, instance: &Ref<A>) -> A::State {
+    pub fn state<A: Aggregate>(&self, instance: impl std::borrow::Borrow<Ref<A>>) -> A::State {
         self.held(self.model.aggregate_of(&Key::of::<A>()));
-        state_of(self.model, self.inner, instance)
+        state_of(self.model, self.inner, instance.borrow())
     }
 
     /// One key of a view, if any event reached it.
@@ -105,9 +111,9 @@ impl<'a> World<'a> {
             return Vec::new();
         }
         self.inner
-            .emitted
+            .views
             .get(V::NAME, key)
-            .map_or_else(Vec::new, |log| log.iter().filter_map(emission::<V>).collect())
+            .map_or_else(Vec::new, |view| view.emitted.iter().filter_map(emission::<V>).collect())
     }
 
     /// Every key of a view, in key order.
@@ -116,7 +122,7 @@ impl<'a> World<'a> {
         held.then(|| self.inner.views.iter_of(V::NAME))
             .into_iter()
             .flatten()
-            .filter_map(|(key, state)| Some((key, state.downcast_ref::<V::State>()?)))
+            .filter_map(|(key, view)| Some((key, view.state.downcast_ref::<V::State>()?)))
     }
 
     /// Every entry appended to a stream key, in order.
@@ -140,7 +146,7 @@ impl<'a> World<'a> {
     /// The time on the model's clock.
     #[must_use]
     pub fn now(&self) -> Timestamp {
-        self.inner.now
+        self.now
     }
 
     /// Whether `holds` is true of every choice of instances, one of each
@@ -149,13 +155,13 @@ impl<'a> World<'a> {
     /// instances are two, whatever their ids.
     pub(crate) fn every_choice(
         &self,
-        over: &[(Name, Option<TypeId>)],
+        over: &[Key],
         holds: &dyn Fn(&[Related<'_>]) -> bool,
     ) -> bool {
         let lists: Vec<Vec<usize>> = over
             .iter()
-            .map(|(name, ty)| {
-                let aggregate = self.model.aggregate_of(&Key::of_spec(name, *ty)).ok();
+            .map(|key| {
+                let aggregate = self.model.aggregate_of(key).ok();
                 (self.inner.streams.iter().enumerate())
                     .filter(|(_, instance)| Some(instance.aggregate) == aggregate)
                     .map(|(at, _)| at)

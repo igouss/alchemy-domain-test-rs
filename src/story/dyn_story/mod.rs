@@ -15,9 +15,6 @@ use std::rc::Rc;
 use super::render::render;
 use super::{Dialect, Reach, RustDialect, Step};
 
-pub(crate) use reads::{answered, rows_of};
-pub(super) use revisions::RewriteStep;
-
 /// The steps of a story, each naming the system's blocks by name and its
 /// values as [`Val`](crate::dynamic::Val)s: the by-name face of a
 /// [`Story`](crate::Story), and the story a model defined at run time

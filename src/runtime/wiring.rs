@@ -1,9 +1,25 @@
 use crate::dynamic::{OperationAdapter, OperationKey};
-use crate::telemetry::{Instruments, Meter, SpanContext, Tracer};
+use crate::telemetry::{Instruments, Meter, SpanContext, Tracer, Tracing};
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::rc::Rc;
 
 use super::Rules;
+
+/// Builder-order-independent telemetry configuration on [`Wiring`].
+#[derive(Clone)]
+struct TelemetryConfig {
+    tracer: Option<Rc<dyn Tracer>>,
+    meter: Option<Rc<dyn Meter>>,
+    continuing: Option<SpanContext>,
+    trace_views: bool,
+}
+
+impl Default for TelemetryConfig {
+    fn default() -> Self {
+        TelemetryConfig { tracer: None, meter: None, continuing: None, trace_views: true }
+    }
+}
 
 /// How a run is set up around its model. A story and a host builder set it up alike.
 #[derive(Clone, Default)]
@@ -14,7 +30,7 @@ pub(crate) struct Wiring {
     /// Who runs the model, as a call nothing answers says.
     pub runner: Runner,
     pub rules: Rules,
-    pub instruments: Instruments,
+    telemetry: TelemetryConfig,
     pub holding: Holding,
     /// Whether a policy's delivery that called an external system or had a command refused is
     /// delivered again, as delivery at least once may: `Verify`'s `redeliver`.
@@ -82,22 +98,48 @@ impl Wiring {
     /// Each call to the operation runs through this adapter, in place of one given before; a stub
     /// still answers it.
     pub(crate) fn adapt(&mut self, operation: OperationKey, adapter: OperationAdapter) {
-        if !self.stubs(&operation) {
-            self.operations.insert(operation, Wired::Adapted(adapter));
+        match self.operations.entry(operation) {
+            Entry::Occupied(mut entry) => {
+                if !matches!(entry.get(), Wired::Stubbed) {
+                    entry.insert(Wired::Adapted(adapter));
+                }
+            }
+            Entry::Vacant(entry) => {
+                entry.insert(Wired::Adapted(adapter));
+            }
         }
     }
 
+    pub(crate) fn instruments(&self) -> Instruments {
+        Instruments {
+            tracing: self.telemetry.tracer.as_ref().map(|tracer| Tracing {
+                tracer: tracer.clone(),
+                continuing: self.telemetry.continuing.clone(),
+                trace_views: self.telemetry.trace_views,
+            }),
+            meter: self.telemetry.meter.clone(),
+        }
+    }
+
+    pub(crate) fn clear_telemetry(&mut self) {
+        self.telemetry = TelemetryConfig::default();
+    }
+
     pub(crate) fn tracer(&mut self, tracer: impl Tracer + 'static) {
-        self.instruments.tracer = Some(Rc::new(tracer));
+        self.telemetry.tracer = Some(Rc::new(tracer));
     }
 
     pub(crate) fn meter(&mut self, meter: impl Meter + 'static) {
-        self.instruments.meter = Some(Rc::new(meter));
+        self.telemetry.meter = Some(Rc::new(meter));
     }
 
     /// Run in this span: what a step or a call starts continues it.
     pub(crate) fn continuing(&mut self, span: SpanContext) {
-        self.instruments.continuing = Some(span);
+        self.telemetry.continuing = Some(span);
+    }
+
+    pub(crate) fn trace_views(&mut self, traced: bool) {
+        self.telemetry.trace_views = traced;
     }
 
     pub(crate) fn enforce_invariants(&mut self) {

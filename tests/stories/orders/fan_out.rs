@@ -78,9 +78,9 @@ fn policies_that_commit_to_no_common_stream_run_in_one_order() {
 fn too_many_orders_on_one_stream_fail_the_story_instead_of_checking_some() {
     let failed = Story::new()
         .when(start("t-1"))
-        .then(&Trial::at("t-1"), [trial_started("t-1")])
+        .then(Trial::at("t-1"), [trial_started("t-1")])
         .then(
-            &Registry::at("all"),
+            Registry::at("all"),
             [
                 recorded("t-1"),
                 recorded("t-1"),
@@ -96,7 +96,7 @@ fn too_many_orders_on_one_stream_fail_the_story_instead_of_checking_some() {
         failed.reason(),
         "the story has more than 256 orders of concurrent work that commit to the same streams; split it into smaller stories"
     );
-    assert_eq!((failed.step(), failed.steps().len()), (3, 3));
+    assert_eq!((failed.step(), failed.steps().len()), (None, 3));
     assert!((failed.steps().iter()).all(|step| step.status == StepStatus::Passed), "{failed}");
     assert_snapshot!(
         "too_many_orders_on_one_stream_fail_the_story_instead_of_checking_some",

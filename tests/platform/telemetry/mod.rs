@@ -16,7 +16,8 @@ mod schedules;
 use crate::opened::opened_by;
 use alchemy_domain_test::InMemory;
 use alchemy_domain_test::telemetry::{
-    AttributeValue, DomainAttribute, RecordedSpan, Recorder, SpanContext, SpanExit, SpanStatus,
+    AttributeValue, DomainAttribute, RecordedSpan, Recorder, SpanContext, SpanExit, SpanName,
+    SpanStatus,
 };
 use bank_domain::*;
 
@@ -29,7 +30,8 @@ fn traced() -> (InMemory, Recorder) {
 
 /// The one span of a name, or the test fails saying what was recorded.
 fn one(recorder: &Recorder, name: &str) -> RecordedSpan {
-    recorder.one(name).unwrap_or_else(|not_one| panic!("{not_one}"))
+    let name: SpanName = name.parse().unwrap_or_else(|err| panic!("{err}"));
+    recorder.one(&name).unwrap_or_else(|not_one| panic!("{not_one}"))
 }
 
 /// The span a span continues.

@@ -36,10 +36,10 @@ use std::rc::Rc;
 ///         .check_on(&InMemory::new(bank()?).telemetry(recorder.clone()));
 ///
 ///     // Each deposit was decided in a span of its own.
-///     let decided = "Domain.decide Account.DepositMoney";
-///     let twice: NotOne = recorder.one(decided).unwrap_err();
+///     let decided = SpanName::decide::<Account, DepositMoney>();
+///     let twice: NotOne = recorder.one(&decided).unwrap_err();
 ///     assert_eq!(twice.found, 2);
-///     let [accepted, refused]: [RecordedSpan; 2] = recorder.named(decided).try_into().unwrap();
+///     let [accepted, refused]: [RecordedSpan; 2] = recorder.named(&decided).try_into().unwrap();
 ///     let decide = Decider::Aggregate { aggregate: "Account".into(), command: "DepositMoney".into() };
 ///     assert_eq!((&accepted.name, accepted.kind), (&SpanName::Decide(decide), SpanKind::Server));
 ///     // It continues the span of the send, in its trace, and records the event it committed.
@@ -52,7 +52,7 @@ use std::rc::Rc;
 ///     let outcome = refused.attribute(DomainAttribute::Outcome);
 ///     assert_eq!(outcome, Some(&AttributeValue::from("TooLarge")));
 ///     // A projection is not part of the trace whose events it takes: it links to it.
-///     let ledger = recorder.one("Domain.projection Ledger")?;
+///     let ledger = recorder.one(SpanName::projection::<Ledger>())?;
 ///     assert!(matches!(&ledger.links[..], [Link { context, .. }] if *context == accepted.context));
 ///
 ///     let deposits = [(DomainAttribute::Aggregate, "Account"), (DomainAttribute::Command, "DepositMoney")];
@@ -152,11 +152,11 @@ pub enum SpanStatus {
 #[non_exhaustive]
 pub struct NotOne {
     /// The span name asked for: `Domain.decide Wallet.Debit`.
-    pub name: String,
+    pub name: SpanName,
     /// How many spans had the name.
     pub found: usize,
     /// The names of every span recorded.
-    pub recorded: Vec<String>,
+    pub recorded: Vec<SpanName>,
 }
 
 impl fmt::Display for NotOne {
@@ -166,7 +166,7 @@ impl fmt::Display for NotOne {
             if i > 0 {
                 f.write_str(", ")?;
             }
-            f.write_str(name)?;
+            write!(f, "{name}")?;
         }
         f.write_str("]")
     }
@@ -187,29 +187,40 @@ impl Recorder {
         self.0.borrow().spans.clone()
     }
 
-    /// Every span whose name reads `name` (`Domain.decide Wallet.Debit`),
+    /// Every span named `name` (such as [`SpanName::decide`]),
     /// in the order they started.
     #[must_use]
-    pub fn named(&self, name: &str) -> Vec<RecordedSpan> {
-        let Some(name) = SpanName::parse(name) else {
-            return Vec::new();
-        };
-        self.0.borrow().spans.iter().filter(|span| span.name == name).cloned().collect()
+    pub fn named(&self, name: impl std::borrow::Borrow<SpanName>) -> Vec<RecordedSpan> {
+        let name = name.borrow();
+        self.0.borrow().spans.iter().filter(|span| span.name == *name).cloned().collect()
     }
 
-    /// The one span whose name reads `name`.
+    /// The one span named `name`.
     ///
     /// # Errors
     /// None or several have it: [`NotOne`] says how many, and what was recorded.
-    pub fn one(&self, name: &str) -> Result<RecordedSpan, NotOne> {
-        let mut found = self.named(name);
-        if found.len() == 1 {
-            return Ok(found.remove(0));
+    pub fn one(&self, name: impl std::borrow::Borrow<SpanName>) -> Result<RecordedSpan, NotOne> {
+        let name = name.borrow();
+        let recording = self.0.borrow();
+        let mut first = None;
+        let mut found = 0usize;
+        for span in &recording.spans {
+            if span.name == *name {
+                if found == 0 {
+                    first = Some(span);
+                }
+                found += 1;
+            }
+        }
+        if found == 1
+            && let Some(span) = first
+        {
+            return Ok(span.clone());
         }
         Err(NotOne {
-            name: name.to_string(),
-            found: found.len(),
-            recorded: self.0.borrow().spans.iter().map(|span| span.name.to_string()).collect(),
+            name: name.clone(),
+            found,
+            recorded: recording.spans.iter().map(|span| span.name.clone()).collect(),
         })
     }
 

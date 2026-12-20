@@ -35,27 +35,30 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
     let not = verify(&buggy).expect_err("the planted bug is found");
     assert_eq!(
         not.report().rules()[0].breach().map(Breach::sequence).expect("the rule is broken"),
-        &Sequence::Model(vec![
-            ScriptStep::When("StartTrial { id: \"t-1\", email: \"t-1@example.com\" }"),
-            ScriptStep::Then {
-                aggregate: "Trial",
-                target: "t-1",
-                events: vec!["TrialEvent::Started { email: \"t-1@example.com\" }"],
-            },
-            ScriptStep::When("ConvertTrial { id: \"t-1\" }"),
-            ScriptStep::Then {
-                aggregate: "Trial",
-                target: "t-1",
-                events: vec!["TrialEvent::Converted"]
-            },
-            ScriptStep::Clock("2026-01-15T00:00:00.000Z"),
-            ScriptStep::Then {
-                aggregate: "Trial",
-                target: "t-1",
-                events: vec!["TrialEvent::Expired"]
-            },
-            ScriptStep::HoldsRule { owner: "Trial", rule: "AConvertedTrialNeverExpires" },
-        ])
+        &Sequence::Model {
+            steps: vec![
+                ScriptStep::When("StartTrial { id: \"t-1\", email: \"t-1@example.com\" }"),
+                ScriptStep::Then {
+                    aggregate: "Trial",
+                    target: "t-1",
+                    events: vec!["TrialEvent::Started { email: \"t-1@example.com\" }"],
+                },
+                ScriptStep::When("ConvertTrial { id: \"t-1\" }"),
+                ScriptStep::Then {
+                    aggregate: "Trial",
+                    target: "t-1",
+                    events: vec!["TrialEvent::Converted"]
+                },
+                ScriptStep::Clock("2026-01-15T00:00:00.000Z"),
+                ScriptStep::Then {
+                    aggregate: "Trial",
+                    target: "t-1",
+                    events: vec!["TrialEvent::Expired"]
+                },
+                ScriptStep::HoldsRule { owner: "Trial", rule: "AConvertedTrialNeverExpires" },
+            ],
+            out_of_order: false,
+        }
     );
     assert_snapshot!("verify_finds_the_sequence_that_breaks_a_rule", not.message());
     assert_eq!(not.report().rules()[0].standing(), Standing::Broken);
@@ -63,11 +66,11 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
     // break (the planted bug expires the converted trial), and fails on the rule.
     let pasted = Story::new()
         .when(StartTrial { id: "t-1", email: "t-1@example.com" })
-        .then(&Trial::at("t-1"), [TrialEvent::Started { email: "t-1@example.com" }])
+        .then(Trial::at("t-1"), [TrialEvent::Started { email: "t-1@example.com" }])
         .when(ConvertTrial { id: "t-1" })
-        .then(&Trial::at("t-1"), [TrialEvent::Converted])
+        .then(Trial::at("t-1"), [TrialEvent::Converted])
         .clock("2026-01-15T00:00:00.000Z")
-        .then(&Trial::at("t-1"), [TrialEvent::Expired])
+        .then(Trial::at("t-1"), [TrialEvent::Expired])
         .holds_rule("Trial", "AConvertedTrialNeverExpires");
     assert_eq!([pasted.to_string()], printed_stories(not.message()).as_slice());
     let failure = pasted.outcome_on(&buggy).expect_err("the converted trial expires");
@@ -214,11 +217,11 @@ fn the_story_of_a_sequence_shows_each_event_that_stayed_once() {
         .when(Write(1))
         .call(MayErase)
         .succeed::<MayErase>(())
-        .then(&Pad::at("p"), [PadEvent::Wrote(1)])
+        .then(Pad::at("p"), [PadEvent::Wrote(1)])
         .when(Write(1))
         .call(MayErase)
         .succeed::<MayErase>(())
-        .then(&Pad::at("p"), [PadEvent::Scribbled, PadEvent::Wrote(1)])
+        .then(Pad::at("p"), [PadEvent::Scribbled, PadEvent::Wrote(1)])
         .holds_rule("Pad", "WritesOnce");
     assert_eq!([pasted.to_string()], printed_stories(not.message()).as_slice());
     let failure = pasted.outcome_on(&desk).expect_err("the second write is the pad's second");

@@ -43,8 +43,8 @@ fn transfers_sent_at_once_never_overdraw() {
     let host = Host::builder(model).build().unwrap();
     host.send(Deposit { account: "a".into(), amount: 100 }).unwrap();
     settle(&host);
-    assert_eq!(host.state(&Account::at("a")).unwrap(), Balance { balance: 10 });
-    assert_eq!(host.state(&Account::at("b")).unwrap(), Balance { balance: 90 });
+    assert_eq!(host.state(Account::at("a")).unwrap(), Balance { balance: 10 });
+    assert_eq!(host.state(Account::at("b")).unwrap(), Balance { balance: 90 });
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -109,11 +109,11 @@ fn registrations_racing_for_one_username_let_exactly_one_win() {
     settle(&host);
     let registered: Vec<String> = (0..8)
         .map(|i| format!("r-{i}"))
-        .filter(|id| host.state(&Customer::at(id.as_str())).unwrap() != CustomerState::New)
+        .filter(|id| host.state(Customer::at(id.as_str())).unwrap() != CustomerState::New)
         .collect();
     let [winner] = registered.as_slice() else { panic!("{registered:?} registered") };
     assert_eq!(
-        host.state(&UsernameClaim::at("sam")).unwrap(),
+        host.state(UsernameClaim::at("sam")).unwrap(),
         ClaimState::Claimed { customer_id: winner.as_str().into() }
     );
 }

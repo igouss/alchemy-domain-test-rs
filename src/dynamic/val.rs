@@ -18,6 +18,8 @@ trait Erased: Any + fmt::Debug {
     fn clone_rc(&self) -> Rc<dyn Erased>;
     /// A copy of its own with every value still plain sealed ([`Message::seal`]).
     fn sealed(&self, seal: &mut Seal) -> Rc<dyn Erased>;
+    /// Seal every value still plain in place ([`Message::seal`]).
+    fn seal_in_place(&mut self, seal: &mut Seal);
     /// [`Message::unsealed`].
     fn unsealed(&self) -> Option<&str>;
     fn fmt_code(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result;
@@ -43,6 +45,9 @@ impl<T: Message> Erased for T {
         let mut sealed = self.clone();
         Message::seal(&mut sealed, seal);
         Rc::new(sealed)
+    }
+    fn seal_in_place(&mut self, seal: &mut Seal) {
+        Message::seal(self, seal);
     }
     fn unsealed(&self) -> Option<&str> {
         Message::unsealed(self)
@@ -99,10 +104,15 @@ impl Val {
     }
 
     /// Seal every value it holds that is still plain ([`Message::seal`],
-    /// upstream's `settle`): on a copy of its own, made only when one is.
+    /// upstream's `settle`): in place when nothing else shares it, else on a
+    /// copy of its own, made only when one is.
     pub(crate) fn seal(&mut self, seal: &mut Seal) {
         if self.unsealed().is_some() {
-            self.0 = self.0.sealed(seal);
+            if let Some(inner) = Rc::get_mut(&mut self.0) {
+                inner.seal_in_place(seal);
+            } else {
+                self.0 = self.0.sealed(seal);
+            }
         }
     }
 

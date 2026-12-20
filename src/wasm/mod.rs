@@ -107,20 +107,35 @@ pub fn create_host(model: &JsModel, options: &JsValue) -> Result<JsHost, JsValue
     host::create(&model.defined, options)
 }
 
-fn group(order: &str, items: js_sys::Array) -> JsValue {
-    js::object(&[("~order", order.into()), ("items", items.into())])
+#[derive(Clone, Copy)]
+enum GroupOrder {
+    Any,
+    In,
+}
+
+impl GroupOrder {
+    const fn as_str(self) -> &'static str {
+        match self {
+            GroupOrder::Any => "any",
+            GroupOrder::In => "in",
+        }
+    }
+}
+
+fn group(order: GroupOrder, items: js_sys::Array) -> JsValue {
+    js::object(&[("~order", order.as_str().into()), ("items", items.into())])
 }
 
 /// Events a `Then` step expects in any order.
 #[must_use]
 #[wasm_bindgen(js_name = anyOrder)]
 pub fn any_order(items: js_sys::Array) -> JsValue {
-    group("any", items)
+    group(GroupOrder::Any, items)
 }
 
 /// Events a `Then` step expects in this order (inside an `anyOrder`).
 #[must_use]
 #[wasm_bindgen(js_name = inOrder)]
 pub fn in_order(items: js_sys::Array) -> JsValue {
-    group("in", items)
+    group(GroupOrder::In, items)
 }

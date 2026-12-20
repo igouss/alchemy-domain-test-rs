@@ -3,15 +3,16 @@ use crate::dynamic::{Key, StreamSpec, Val};
 use crate::model::Services;
 use crate::query::PageOptions;
 use crate::read::ReadMode;
-use crate::runtime::{Asking, Judging, ReadOf, Runtime, ask, judge};
+use crate::runtime::{Asking, Judging, ReadOf, ReadTarget, Runtime, ask, judge_read};
 use crate::story::report::Compared;
-use crate::story::step::{clip, with_carried};
+use crate::story::step::{clip, listed};
 use crate::story::{
-    Check, CheckEmitted, CheckEntries, CheckResources, ClientRead, ProbeCheck, QueryAnswer,
-    QueryStep, ReadAnswer, ReadStep, Session, StepFailed, StreamId, check_holds,
+    Check, CheckResources, ClientRead, EmittedExpect, ProbeCheck, QueryAnswer, QueryStep,
+    ReadAnswer, ReadStep, Session, StepFailed, StreamId, Unstreamed, ViewExpect, check_holds,
 };
 use crate::telemetry::SpanContext;
 use crate::{Defect, Exit};
+use std::collections::hash_map::Entry;
 use std::future::ready;
 
 use super::{Fail, StoryRun};
@@ -37,25 +38,22 @@ impl StoryRun<'_, '_> {
         &self,
         view: &Key,
         key: &str,
-        check: Option<&Check>,
+        expect: &ViewExpect,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         let dialect = self.dialect();
         let label = format!("{view}({key})");
         self.known(|model| model.view_of(view), fail)?;
         let inner = self.rt.state();
-        match (check, inner.views.get(&view.name, key)) {
-            (None, None) => Ok(()),
-            (None, Some(state)) => {
+        match (expect, inner.views.get(view.name(), key).map(|slot| &slot.state)) {
+            (ViewExpect::Absent, None) => Ok(()),
+            (ViewExpect::Absent, Some(state)) => {
                 Err(fail(format!("expected {label} to not exist, got {}", dialect.show(state)))
                     .compared_about(label, "none", self.brief(state)))
             }
-            (Some(check), Some(state)) => check.verify(dialect, &label, state, fail),
-            (Some(check), None) => Err(fail(format!("{label} does not exist")).compared_about(
-                label,
-                check.expected(dialect),
-                "none",
-            )),
+            (ViewExpect::Exists(check), Some(state)) => check.verify(dialect, &label, state, fail),
+            (ViewExpect::Exists(check), None) => Err(fail(format!("{label} does not exist"))
+                .compared_about(label, check.expected(dialect), "none")),
         }
     }
 
@@ -63,18 +61,41 @@ impl StoryRun<'_, '_> {
         &self,
         view: &Key,
         key: &str,
-        check: &CheckEmitted,
+        expect: &EmittedExpect,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         let label = format!("{view}({key})");
         self.known(|model| model.view_of(view), fail)?;
         let inner = self.rt.state();
-        let log = inner.emitted.get(&view.name, key).map_or(&[][..], Vec::as_slice);
-        if let Err(Compared { expected, actual }) = check(self.dialect(), log) {
-            return Err(fail(format!("{label}\n  expected {expected}\n  actual   {actual}"))
-                .compared_about(label, clip(&expected, 80), clip(&actual, 80)));
-        }
-        Ok(())
+        let log = inner.views.get(view.name(), key).map_or(&[][..], |slot| slot.emitted.as_slice());
+        let dialect = self.dialect();
+        let mismatched = match expect {
+            EmittedExpect::Events(expected) => {
+                if log.len() == expected.len()
+                    && expected.iter().zip(log).all(|(check, emitted)| check.passes(&emitted.event))
+                {
+                    return Ok(());
+                }
+                let actual: Vec<String> = log.iter().map(|e| dialect.show(&e.event)).collect();
+                Compared { expected: listed(dialect, expected), actual: dialect.list(&actual) }
+            }
+            EmittedExpect::Holds(holds) => {
+                if holds(log) {
+                    return Ok(());
+                }
+                let events: Vec<String> = log.iter().map(|e| dialect.show(&e.event)).collect();
+                Compared {
+                    expected: "emissions that pass the check".to_string(),
+                    actual: dialect.list(&events),
+                }
+            }
+        };
+        let Compared { expected, actual } = mismatched;
+        Err(fail(format!("{label}\n  expected {expected}\n  actual   {actual}")).compared_about(
+            label,
+            clip(&expected, 80),
+            clip(&actual, 80),
+        ))
     }
 
     pub(super) fn query(&mut self, step: &QueryStep, fail: impl Fail) -> Result<(), StepFailed> {
@@ -83,12 +104,12 @@ impl StoryRun<'_, '_> {
         let at = (self.model().query_of(query))
             .map_err(|_| fail(format!("{query} is not in the model's `queries`")))?;
         let parent = self.rt.setup.telemetry.story_span().cloned();
-        let services = &with_carried(&self.provided, carried.as_ref());
-        let asking = Asking { query: at, input, page: &page, services, parent };
+        let services = self.services.static_with(carried.as_ref());
+        let asking = Asking { query: at, input, page: &page, services: &services, parent };
         let answer = ask(self.rt, asking).map_err(|fault| fail(fault.halting().to_string()))?;
         let dialect = self.dialect();
         let what = format!("the query {query}");
-        let asked = QueryAnswer { what, query: &query.name, input, answer, expect };
+        let asked = QueryAnswer { what, query: query.name(), input, answer, expect };
         self.replies.asked(dialect, self.step, asked, fail)
     }
 
@@ -103,26 +124,18 @@ impl StoryRun<'_, '_> {
         };
         let read_of = at.map_err(|why| fail(why.to_string()))?;
         let parent = self.rt.setup.telemetry.story_span().cloned();
-        let services = &with_carried(&self.provided, carried.as_ref());
-        let judging = Judging { read: read_of, mode: ReadMode::Get, key, services, parent };
-        let judged = judge(self.rt, judging).map_err(|fault| fail(fault.halting().to_string()))?;
-        let answer = match judged {
-            Exit::Success(()) => {
-                let inner = self.rt.state();
-                Exit::Success(match read {
-                    ClientRead::View(_) => inner.views.get(&of.name, key).cloned(),
-                    ClientRead::Latest(_) => inner
-                        .entries
-                        .get(&of.name, key)
-                        .and_then(|log| log.last())
-                        .map(|entry| entry.event.clone()),
-                })
+        let services = self.services.static_with(carried.as_ref());
+        let judging =
+            Judging { read: read_of, mode: ReadMode::Get, key, services: &services, parent };
+        let answer = judge_read(self.rt, judging, |target| match target {
+            ReadTarget::View(state) => state.cloned(),
+            ReadTarget::Stream(log) => {
+                log.and_then(|entries| entries.last()).map(|stored| stored.entry.event.clone())
             }
-            Exit::Failure(rejection) => Exit::Failure(rejection),
-            Exit::Die(defect) => Exit::Die(defect),
-        };
+        })
+        .map_err(|fault| fail(fault.halting().to_string()))?;
         let what = format!("the read of {of}");
-        let answered = ReadAnswer { what, of: &of.name, key, answer, expect };
+        let answered = ReadAnswer { what, of: of.name(), key, answer, expect };
         self.replies.read(self.dialect(), self.step, answered, fail)
     }
 
@@ -133,36 +146,74 @@ impl StoryRun<'_, '_> {
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         let parent = self.rt.setup.telemetry.story_span().cloned();
-        let mut session = InRun { rt: self.rt, services: &self.provided, parent };
+        let services = self.services.static_services();
+        let mut session = InRun { rt: self.rt, services: &services, parent };
         check_holds(name, check, &mut session).await.map_err(|not_held| fail(not_held.to_string()))
     }
 
     pub(super) fn streamed(
         &mut self,
-        stream: StreamSpec,
+        stream: &StreamSpec,
         key: &str,
-        check: &CheckEntries,
+        expected: &[Check],
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         let model = self.model();
-        if !model.streams.contains(&stream) {
-            let why = if model.streams.iter().any(|known| known.name == stream.name) {
-                "has a stream of that name of another type"
-            } else {
-                "is not a stream of the model"
-            };
-            return Err(fail(format!("{} {why} {}", stream.name, model.name)));
+        match model.streams.iter().find(|known| known.name == stream.name) {
+            Some(known) if known.ty == stream.ty => {}
+            Some(_) => {
+                return Err(fail(format!(
+                    "{} has a stream of that name of another type {}",
+                    stream.name, model.name
+                )));
+            }
+            None => {
+                return Err(fail(format!(
+                    "{} is not a stream of the model {}",
+                    stream.name, model.name
+                )));
+            }
         }
-        let place = (stream.name, key.to_string());
-        let from = self.stream_cursors.get(&place).copied().unwrap_or(0);
+        let dialect = self.dialect();
+        let cursor = self.stream_cursors.entry((stream.name.clone(), key.to_string()));
+        let from = match &cursor {
+            Entry::Occupied(occupied) => *occupied.get(),
+            Entry::Vacant(_) => 0,
+        };
         let next = {
             let inner = self.rt.state();
-            let log = inner.entries.get(&place.0, &place.1).map_or(&[][..], Vec::as_slice);
-            let shown = format!("{}/{key}", place.0);
-            check(self.dialect(), log, from, &shown)
-                .map_err(|unstreamed| fail(unstreamed.to_string()))?
+            let log =
+                inner.entries.get(&stream.name, key).map_or(&[][..], |log| log.entries.as_slice());
+            let actual = &log[from.min(log.len())..];
+            let shown: Vec<String> =
+                actual.iter().map(|stored| dialect.show(&stored.entry.event)).collect();
+            let label = format!("{}/{key}", stream.name);
+            if expected.is_empty() {
+                if !actual.is_empty() {
+                    return Err(fail(
+                        Unstreamed::NotNothing { label, got: dialect.list(&shown) }.to_string(),
+                    ));
+                }
+                from
+            } else if actual.len() >= expected.len()
+                && expected
+                    .iter()
+                    .zip(actual)
+                    .all(|(check, stored)| check.passes(&stored.entry.event))
+            {
+                from + expected.len()
+            } else {
+                return Err(fail(
+                    Unstreamed::Differs {
+                        label,
+                        expected: listed(dialect, expected),
+                        actual: dialect.list(&shown),
+                    }
+                    .to_string(),
+                ));
+            }
         };
-        self.stream_cursors.insert(place, next);
+        *cursor.or_insert(0) = next;
         Ok(())
     }
 
@@ -202,7 +253,7 @@ impl Session for InRun<'_> {
                 let asking = Asking { query: at, input, page, services, parent };
                 ask(self.rt, asking).unwrap_or_else(|fault| {
                     let defect = fault.defect();
-                    self.rt.state_mut().fault(fault);
+                    self.rt.fault(fault);
                     Exit::Die(defect)
                 })
             }

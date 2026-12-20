@@ -59,7 +59,7 @@ fn a_rule_that_reads_what_the_model_does_not_hold_dies_of_it() {
     let rules: [(&str, Rule, &str); 4] = [
         (
             "NoTwinState",
-            rule!(|world| world.state(&Twin::at("a-1")) == AccountState::Unopened),
+            rule!(|world| world.state(Twin::at("a-1")) == AccountState::Unopened),
             "the model Readers has an aggregate Account of another type",
         ),
         (
@@ -125,11 +125,11 @@ fn deposited() -> Story<WhiteBox, After<DepositMoney>, CurrentActor> {
         .provide(CurrentActor::Customer("sam"))
         .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })
         .then(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }],
         )
         .when(DepositMoney { account_id: "a-1", amount: 10 })
-        .then(&Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }])
+        .then(Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }])
 }
 
 #[test]

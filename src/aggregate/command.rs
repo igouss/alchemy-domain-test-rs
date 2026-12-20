@@ -131,7 +131,7 @@ pub trait Handles<C: Command>: Aggregate + GivesReply<C> {
 
 /// What an accepted command returns: upstream's receipt. See [the host's
 /// example](crate::host#examples).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct Receipt<R> {
     /// What the command answered, from the state after its events.
@@ -266,7 +266,14 @@ impl<R: std::fmt::Debug> std::fmt::Display for Refused<R> {
     }
 }
 
-impl<R: std::fmt::Debug> std::error::Error for Refused<R> {}
+impl<R: std::fmt::Debug> std::error::Error for Refused<R> {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Refused::CommandIdReused(reused) => Some(reused),
+            Refused::Rejected(_) => None,
+        }
+    }
+}
 
 /// One stream a command was decided on, and its version after it, in a
 /// [`Receipt`]. See [the host's example](crate::host#examples).

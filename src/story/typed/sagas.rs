@@ -3,7 +3,7 @@ use crate::block::Name;
 use crate::dynamic::{Key, Val};
 use crate::message::value::code;
 use crate::saga::{Saga, SagaExpected, Signal, saga_status};
-use crate::story::{Step, WhiteBox};
+use crate::story::{ModelStep, Step, WhiteBox};
 
 impl<R, L, X> Story<R, L, X> {
     /// Start a saga run from outside the model (a policy starts the ones
@@ -15,11 +15,11 @@ impl<R, L, X> Story<R, L, X> {
         key: &str,
         input: impl Into<S::Input>,
     ) -> Story<WhiteBox, L, X> {
-        let start = Step::Start {
+        let start = Step::Model(ModelStep::Start {
             saga: Key::of::<S>(),
             key: key.to_string(),
             input: Val::new(input.into()),
-        };
+        });
         self.then_do(|steps| steps.step(start))
     }
 

@@ -38,7 +38,7 @@ impl Matches<LedgerRow> for Amount {
 /// Sam's account, opened.
 #[story]
 fn opened_account() -> Story<WhiteBox> {
-    Story::new().given(&Account::at("sam-1"), [opened_by("sam")])
+    Story::new().given(Account::at("sam-1"), [opened_by("sam")])
 }
 
 /// Sam's account, opened, with these deposits (at least one), by Sam.
@@ -99,7 +99,7 @@ fn pages_by_cursor_and_clamps_take_to_the_declared_maximum() {
                 .then_some(())
                 .ok_or_else(|| Violation::new(format!("{page:?}")))
         })
-        .query_page_is(AccountMovements, sam(), PageOptions::new().take(i64::MIN), |page| {
+        .query_page_is(AccountMovements, sam(), PageOptions::new().take(0), |page| {
             (page.entries.len() == 1)
                 .then_some(())
                 .ok_or_else(|| Violation::new(format!("{} rows", page.entries.len())))
@@ -111,10 +111,10 @@ fn pages_by_cursor_and_clamps_take_to_the_declared_maximum() {
             [Amount(5)],
         )
         .check_on(&in_memory());
-    let take = |take: Option<i64>| {
+    let take = |take: Option<u32>| {
         take.map_or_else(PageOptions::new, |take| PageOptions::new().take(take)).request(2, 3).take
     };
-    assert_eq!([take(None), take(Some(0)), take(Some(2)), take(Some(i64::MAX))], [2, 1, 2, 3]);
+    assert_eq!([take(None), take(Some(0)), take(Some(2)), take(Some(u32::MAX))], [2, 1, 2, 3]);
     let upstream = (
         <Owners as AnswersPages<Owners>>::DEFAULT_TAKE,
         <Owners as AnswersPages<Owners>>::MAX_TAKE,
@@ -150,7 +150,7 @@ impl<const DEFAULT: u32, const MAX: u32> AnswersPages<LargeMovementsOf>
         };
         let world = ask.world();
         let owns = |row: &LedgerRow| {
-            let account = world.state(&Account::at(&row.account));
+            let account = world.state(Account::at(&row.account));
             account.as_open().is_some_and(|open| open.customer_id == caller)
         };
         Exit::Success(self.store.page(|row| row.amount >= *min && owns(row), page))
@@ -170,7 +170,7 @@ impl AnswersPages<Owners> for Owners {
         _: &PageRequest,
         ask: &Ask<'_>,
     ) -> Exit<Page<String>, Infallible> {
-        let account = ask.world().state(&Account::at(&input.account));
+        let account = ask.world().state(Account::at(&input.account));
         let owner = account.as_open().map(|open| open.owner.clone());
         Exit::Success(Page { entries: owner.into_iter().collect(), cursor: None })
     }
@@ -185,7 +185,7 @@ fn a_paged_query_that_holds_nothing_answers_itself() {
         .build()
         .unwrap();
     Story::new()
-        .given(&Account::at("sam-1"), [opened_by("sam")])
+        .given(Account::at("sam-1"), [opened_by("sam")])
         .query_rows(Owners, sam(), PageOptions::new(), [String::from("sam")])
         .check_on(&InMemory::new(model));
 }
@@ -323,7 +323,7 @@ fn the_ledger_projection_records_each_movement_its_owner_reads_them_a_page_at_a_
 fn the_ledger_is_as_private_as_the_account_agents_read_it_other_customers_cant() {
     Story::new()
         .given(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [
                 opened_by("sam"),
                 AccountEvent::MoneyDeposited { amount: 10_000, balance_after: 10_000 },
@@ -379,7 +379,7 @@ fn a_story_fails_on_a_query_rejection_no_step_asserts() {
         failure.reason(),
         "the query AccountMovements was rejected with NotYourAccount, which no step asserts"
     );
-    assert_eq!(failure.step(), 3);
+    assert_eq!(failure.step(), Some(3));
 }
 
 /// Upstream: Query.test.ts.
@@ -390,7 +390,7 @@ fn a_story_shows_the_rows_it_expected_and_the_rows_it_got() {
         .query_rows(AccountMovements, sam(), PageOptions::new(), [Amount(11)])
         .outcome_on(&in_memory())
         .unwrap_err();
-    assert_eq!(failure.step(), 5);
+    assert_eq!(failure.step(), Some(5));
     assert_eq!(
         failure.reason(),
         "Query: AccountMovements(ForAccount { account: \"sam-1\" })\n  expected [Amount(11)]\n  actual   [LedgerRow { id: \"Account/sam-1:2\", account: \"sam-1\", kind: MovementKind::Deposit, amount: 10 }]"
@@ -427,11 +427,11 @@ fn a_query_step_says_how_the_answer_differs_from_what_it_expects() {
 #[story]
 fn a_handler_that_dies_fails_the_story_with_its_defect() {
     let failure = Story::new()
-        .given(&Account::at("sam-1"), [opened_by("sam")])
+        .given(Account::at("sam-1"), [opened_by("sam")])
         .provide(CurrentActor::Agent("support-7"))
         .query_rows(LargeMovementsOf, Cents::new(1), PageOptions::new(), [row(2, 500)])
         .outcome_on(&ledgers::<50, 500>())
         .expect_err("no customer asks");
-    assert_eq!(failure.step(), 3);
+    assert_eq!(failure.step(), Some(3));
     assert_eq!(failure.reason(), "Query: LargeMovementsOf died: no customer asks");
 }

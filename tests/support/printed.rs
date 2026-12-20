@@ -21,6 +21,7 @@ pub(crate) fn printed_stories(message: &str) -> Vec<String> {
 
 /// Where a story failed: the failed step's number, its kind, and what it names.
 pub(crate) fn failed_at(failure: &StoryFailure) -> (usize, StepKind, &str) {
-    let failed = &failure.steps()[failure.step() - 1];
+    let step = failure.step().expect("failed at a step");
+    let failed = &failure.steps()[step - 1];
     (failed.step, failed.kind, &failed.summary)
 }

@@ -3,7 +3,7 @@
 
 use super::super::saga::Adapted;
 use super::super::{
-    AggregateSpec, CommandSpec, DecisionSpec, DeliveryVal, Fault, ModelSpec, OperationAdapter,
+    AggregateSpec, CommandSpec, DecisionSpec, DeliveryVal, Fault, Key, ModelSpec, OperationAdapter,
     OperationKey, OperationRef, PolicySourceSpec, PolicySpec, ProjectionSourceSpec, ProjectionSpec,
     QuerySpec, ReadsVal, SagaSpec, StreamSpec, Tags, TriggerVal, Val, Wait,
 };
@@ -70,14 +70,16 @@ impl ReadsVal {
     ///
     /// # Errors
     /// A [`Fault`] when there is no read at `read`.
-    pub(crate) fn record(&self, read: usize, event: Val) -> Result<(), Fault> {
+    pub(crate) fn record(&mut self, read: usize, event: Val) -> Result<(), Fault> {
         if read >= self.reads.len() {
             return Err(Fault::new(format!(
                 "a decision recorded on read {read}, and it read {}",
                 self.reads.len()
             )));
         }
-        self.log.borrow_mut().push((read, event));
+        if self.stray.is_none() {
+            self.events.push((read, event));
+        }
         Ok(())
     }
 
@@ -89,8 +91,9 @@ impl ReadsVal {
     /// Nothing commits. `returned` is how it reads there (upstream's
     /// `String(item._tag ?? item)`).
     pub(crate) fn stray(&mut self, returned: impl Into<String>) {
-        let recorded = self.log.borrow().len();
-        self.stray.get_or_insert_with(|| (recorded, returned.into()));
+        if self.stray.is_none() {
+            self.stray = Some(returned.into());
+        }
     }
 }
 
@@ -124,9 +127,9 @@ impl DecisionSpec {
     /// An aggregate it may read: the model must host it.
     #[must_use]
     pub(crate) fn reads_aggregate(mut self, aggregate: impl Into<Name>) -> DecisionSpec {
-        let aggregate = aggregate.into();
-        if !self.aggregates.iter().any(|(known, _)| *known == aggregate) {
-            self.aggregates.push((aggregate, None));
+        let aggregate = Key::named(aggregate);
+        if !self.aggregates.contains(&aggregate) {
+            self.aggregates.push(aggregate);
         }
         self
     }
@@ -204,7 +207,7 @@ impl QuerySpec {
     /// declaration is checked, and changes no answer.
     #[must_use]
     pub(crate) fn waits_for(mut self, read: Wait) -> QuerySpec {
-        self.waits.push((read, None));
+        self.waits.push(read);
         self
     }
 }
@@ -251,7 +254,7 @@ impl OperationRef {
         let (system, name) = (system.into(), name.into());
         OperationRef {
             shown: Name::new(&format!("{system}.{name}")),
-            key: OperationKey { system, name, ty: None },
+            key: OperationKey { system, operation: Key::Named(name) },
         }
     }
 }

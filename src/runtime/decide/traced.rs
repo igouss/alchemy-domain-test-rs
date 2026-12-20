@@ -5,7 +5,7 @@ use crate::Timestamp;
 use crate::block::{Name, StreamRef};
 use crate::dynamic::Val;
 use crate::model::ModelDef;
-use crate::runtime::{RunTelemetry, millis_between};
+use crate::runtime::{MetricOutcome, RunTelemetry, millis_between};
 use crate::telemetry::{
     ActiveSpan, Attributes, Counter, Decider, DomainAttribute, Histogram, Link, SpanExit, SpanKind,
     SpanName, SpanStart,
@@ -74,9 +74,13 @@ pub(super) fn send_ended(
     now: Timestamp,
 ) {
     match (span, sent) {
-        (Some(span), Ok(Ok(decided))) => span.set(DomainAttribute::Outcome, outcome(decided)),
+        (Some(span), Ok(Ok(decided))) => {
+            span.set(DomainAttribute::Outcome, outcome(decided).as_cow());
+        }
         // Not applied, and answered so: an outcome, as upstream's span records it.
-        (Some(span), Ok(Err(_))) => span.set(DomainAttribute::Outcome, Cow::Borrowed("reused")),
+        (Some(span), Ok(Err(_))) => {
+            span.set(DomainAttribute::Outcome, MetricOutcome::Reused.as_cow());
+        }
         _ => {}
     }
     telemetry.end(span, now, || match sent {
@@ -85,10 +89,10 @@ pub(super) fn send_ended(
     });
 }
 
-fn outcome(decided: &Decided) -> Cow<'static, str> {
+fn outcome(decided: &Decided) -> MetricOutcome {
     match decided {
-        Ok(_) => Cow::Borrowed("accepted"),
-        Err(rejection) => Cow::Owned(rejection.tag().to_string()),
+        Ok(_) => MetricOutcome::Accepted,
+        Err(rejection) => MetricOutcome::Rejected(rejection.tag().to_string()),
     }
 }
 
@@ -165,7 +169,7 @@ pub(super) fn committed(
     now: Timestamp,
 ) {
     if let Some(span) = span {
-        span.set(DomainAttribute::Outcome, Cow::Borrowed("accepted"));
+        span.set(DomainAttribute::Outcome, MetricOutcome::Accepted.as_cow());
         span.set(DomainAttribute::Events, tags.len());
         if let Some(version) = version {
             span.set(DomainAttribute::Version, version);
@@ -198,7 +202,10 @@ pub(super) fn decided(
     now: Timestamp,
 ) {
     if let (Some(span), Ok(Err(rejection))) = (span, decided) {
-        span.set(DomainAttribute::Outcome, rejection.tag());
+        span.set(
+            DomainAttribute::Outcome,
+            MetricOutcome::Rejected(rejection.tag().to_string()).as_cow(),
+        );
     }
     telemetry.end(span, now, || exit(decided));
     let (true, Ok(decided)) = (telemetry.records(), decided) else {
@@ -213,7 +220,7 @@ pub(super) fn decided(
     };
     telemetry.count(Counter::Commands, || {
         let mut attributes = of();
-        attributes.push((DomainAttribute::Outcome, outcome(decided)));
+        attributes.push((DomainAttribute::Outcome, outcome(decided).as_cow()));
         attributes
     });
     let duration = millis_between(started, now);

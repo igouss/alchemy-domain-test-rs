@@ -36,6 +36,7 @@
 //! }
 //! ```
 
+use crate::block::Name;
 use crate::dynamic::Val;
 use std::collections::BTreeSet;
 use std::fmt;
@@ -50,36 +51,26 @@ use std::fmt;
 /// [`Message`](crate::Message) visits them all). An event that holds one
 /// still plain, made any other way, is never stored.
 ///
+/// Two sealed values are equal when they are held alike, for one subject,
+/// and hold equal values; in a command's fingerprint, the subject alone
+/// counts.
+///
 /// See [the module's example](crate::vault#examples).
 ///
 /// [`Ask::open`]: crate::query::Ask::open
 /// [`Effects::open`]: crate::Effects::open
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Sealed<T> {
     subject: String,
-    held: Held,
-    value: T,
+    state: SealedState<T>,
 }
 
-/// Two sealed values are equal when they are held alike, for one subject,
-/// and hold equal values; in a command's fingerprint, the subject alone
-/// counts.
-impl<T: PartialEq> PartialEq for Sealed<T> {
-    fn eq(&self, other: &Self) -> bool {
-        self.subject == other.subject
-            && self.held == other.held
-            && (self.held == Held::Counted || self.value == other.value)
-    }
-}
-
-impl<T: Eq> Eq for Sealed<T> {}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Held {
+#[derive(Clone, PartialEq, Eq)]
+enum SealedState<T> {
     /// Made with [`Sealed::plain`], and not yet through a command.
-    Plain,
+    Plain(T),
     /// Sealed by the story's vault, which encrypts nothing.
-    Clear,
+    Clear(T),
     /// Counted by its subject alone, in the fingerprint of a command sent
     /// under an id of its caller's (upstream's `Vault.withoutSealed`): a
     /// value sealed afresh on each send never tells two sends apart.
@@ -92,15 +83,17 @@ impl<T> Sealed<T> {
     /// is anything that converts into `T`, so a story writes
     /// `Sealed::plain("c-1", "1 Main St")` for a `Sealed<String>`; where nothing
     /// says what `T` is, name it: `Sealed::<i64>::plain("c-1", 1)`.
+    #[must_use]
     pub fn plain(subject: impl Into<String>, value: impl Into<T>) -> Self {
-        Sealed { subject: subject.into(), held: Held::Plain, value: value.into() }
+        Sealed { subject: subject.into(), state: SealedState::Plain(value.into()) }
     }
 
     /// The value as a story's vault seals it for `subject`, for a story to
     /// expect (upstream's `sealedInTest`). The value converts as
     /// [`plain`](Self::plain)'s does.
+    #[must_use]
     pub fn in_test(subject: impl Into<String>, value: impl Into<T>) -> Self {
-        Sealed { subject: subject.into(), held: Held::Clear, value: value.into() }
+        Sealed { subject: subject.into(), state: SealedState::Clear(value.into()) }
     }
 
     /// Whose key it is sealed under, such as a customer's id.
@@ -113,7 +106,7 @@ impl<T> Sealed<T> {
     /// through a command.
     #[must_use]
     pub fn is_plain(&self) -> bool {
-        self.held == Held::Plain
+        matches!(self.state, SealedState::Plain(_))
     }
 }
 
@@ -121,38 +114,50 @@ impl<T> Sealed<T> {
 /// sealed it: that vault encrypts nothing, so a report shows the value.
 impl<T: fmt::Debug> fmt::Debug for Sealed<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.fmt_holding(f, &self.value)
+        self.fmt_holding(f, |out, held, value| {
+            out.field(held, value);
+        })
     }
 }
 
 impl<T> Sealed<T> {
-    fn fmt_holding(&self, f: &mut fmt::Formatter<'_>, value: &dyn fmt::Debug) -> fmt::Result {
-        let held = match self.held {
-            Held::Plain => "plain",
-            Held::Clear => "clear",
-            Held::Counted => {
-                return f.debug_struct("Sealed").field("subject", &self.subject).finish();
-            }
-        };
-        f.debug_struct("Sealed").field("subject", &self.subject).field(held, value).finish()
+    fn fmt_holding(
+        &self,
+        f: &mut fmt::Formatter<'_>,
+        format: impl FnOnce(&mut fmt::DebugStruct<'_, '_>, &str, &T),
+    ) -> fmt::Result {
+        let mut out = f.debug_struct("Sealed");
+        out.field("subject", &self.subject);
+        match &self.state {
+            SealedState::Plain(value) => format(&mut out, "plain", value),
+            SealedState::Clear(value) => format(&mut out, "clear", value),
+            SealedState::Counted => {}
+        }
+        out.finish()
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SealMode {
+    Clear,
+    Counted,
 }
 
 /// What seals the values a command carries to be sealed, as the command
 /// arrives: the runtime hands one to [`Message::seal`](crate::Message::seal),
 /// and nothing else can make one. See [the module's example](crate::vault#examples).
 #[derive(Debug)]
-pub struct Seal(Held);
+pub struct Seal(SealMode);
 
 impl Seal {
     pub(crate) fn new() -> Self {
-        Seal(Held::Clear)
+        Seal(SealMode::Clear)
     }
 
     /// What makes a command's fingerprint: each value it carries sealed
     /// counts by its subject alone.
     pub(crate) fn counting() -> Self {
-        Seal(Held::Counted)
+        Seal(SealMode::Counted)
     }
 }
 
@@ -169,13 +174,13 @@ impl Vault {
     /// still plain opens as it is.
     #[must_use]
     pub fn open<T: Clone>(&self, sealed: &Sealed<T>) -> Option<T> {
-        match sealed.held {
-            Held::Plain => Some(sealed.value.clone()),
-            Held::Clear => {
-                (!self.is_shredded(sealed.subject.as_str())).then(|| sealed.value.clone())
+        match &sealed.state {
+            SealedState::Plain(value) => Some(value.clone()),
+            SealedState::Clear(value) => {
+                (!self.is_shredded(sealed.subject.as_str())).then(|| value.clone())
             }
             // A fingerprint holds nothing to open.
-            Held::Counted => None,
+            SealedState::Counted => None,
         }
     }
 
@@ -200,13 +205,22 @@ impl<T: crate::Message> crate::Message for Sealed<T> {
         "Sealed"
     }
     fn seal(&mut self, seal: &mut Seal) {
-        self.held = seal.0;
+        self.state = match (seal.0, std::mem::replace(&mut self.state, SealedState::Counted)) {
+            (SealMode::Counted, _) | (SealMode::Clear, SealedState::Counted) => {
+                SealedState::Counted
+            }
+            (SealMode::Clear, SealedState::Plain(value) | SealedState::Clear(value)) => {
+                SealedState::Clear(value)
+            }
+        };
     }
     fn unsealed(&self) -> Option<&str> {
         self.is_plain().then_some(self.subject.as_str())
     }
     fn fmt_code(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.fmt_holding(f, &crate::message::value::code(&self.value))
+        self.fmt_holding(f, |out, held, value| {
+            out.field(held, &crate::message::value::code(value));
+        })
     }
 }
 
@@ -216,7 +230,7 @@ impl<T: crate::Message> crate::Message for Sealed<T> {
 /// one that reaches an event any other way is never stored.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Unsealed {
-    event: String,
+    event: Name,
     subject: String,
 }
 
@@ -224,7 +238,7 @@ impl Unsealed {
     pub(crate) fn check(events: &[Val]) -> Result<(), Unsealed> {
         events.iter().try_for_each(|event| match event.unsealed() {
             Some(subject) => {
-                Err(Unsealed { event: event.tag().to_string(), subject: subject.to_string() })
+                Err(Unsealed { event: Name::new(event.tag()), subject: subject.to_string() })
             }
             None => Ok(()),
         })

@@ -2,7 +2,7 @@
 //! binding drives it, by name with `Val`s.
 
 use crate::block::Name;
-use crate::dynamic::{OperationAdapter, RewriteSpec, SagaHandler, SagaSpec, Val};
+use crate::dynamic::{OperationAdapter, RewriteSpec, SagaHandler, SagaSpec, Tags, Val};
 use crate::effects::{Due, UnscheduleError};
 use crate::host::{Caller, Host, HostError, SendOptions, block_on};
 use crate::model::NotInModel;
@@ -18,9 +18,11 @@ use super::{Msg, counter, model, msg, of, score, settle};
 
 /// The counter, its scorer answering 7, with a rewrite that removes notes.
 fn host() -> Host {
-    let model = model().rewrite(RewriteSpec::new("Unnote", "Counter").event(
-        |_: &Val, event: &Val, _: &_| Ok(Ok((event.tag() != "Noted").then(|| event.clone()))),
-    ));
+    let model = model().rewrite(
+        RewriteSpec::new("Unnote", "Counter").event(Tags::Any, |_: &Val, event: &Val, _: &_| {
+            Ok(Ok((event.tag() != "Noted").then(|| event.clone())))
+        }),
+    );
     Host::builder(model.build().expect("the model is well defined"))
         .adapt_operation(
             &score(),

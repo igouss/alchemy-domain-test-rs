@@ -4,7 +4,9 @@
 
 use crate::Story;
 use crate::block::Name;
-use crate::story::{AsProvided, Probe, Step, Violation, WhiteBox, as_provided, probe_check};
+use crate::story::{
+    AsProvided, ClientStep, ModelStep, Probe, Step, Violation, WhiteBox, as_provided, probe_check,
+};
 use crate::verify::RuleId;
 
 impl<R, L, X: 'static> Story<R, L, X> {
@@ -62,11 +64,11 @@ impl<R, L, X: 'static> Story<R, L, X> {
     /// ```
     pub fn holds(
         self,
-        name: &str,
+        name: impl Into<Name>,
         check: impl AsyncFn(&mut Probe<'_, X>) -> Result<(), Violation> + 'static,
     ) -> Story<R, L, X> {
         let check = probe_check(self.carried.clone(), check);
-        let holds = Step::Holds { name: Name::new(name), check };
+        let holds = Step::Client(ClientStep::Holds { name: name.into(), check });
         self.then_do(|steps| steps.step(holds))
     }
 
@@ -78,10 +80,11 @@ impl<R, L, X: 'static> Story<R, L, X> {
     /// check, written once, is pasted into it as it is.
     pub fn holds_as_provided(
         self,
-        name: &str,
+        name: impl Into<Name>,
         check: impl AsyncFn(&mut Probe<'_, AsProvided>) -> Result<(), Violation> + 'static,
     ) -> Story<R, L, X> {
-        let holds = Step::Holds { name: Name::new(name), check: as_provided(check) };
+        let holds =
+            Step::Client(ClientStep::Holds { name: name.into(), check: as_provided(check) });
         self.then_do(|steps| steps.step(holds))
     }
 
@@ -93,8 +96,19 @@ impl<R, L, X: 'static> Story<R, L, X> {
     /// reached, not held: it fails the step, as a rule the model does not have does. The story
     /// `Verify` prints for a rule it breaks ends with this step. See [the crate's
     /// example](crate#examples).
-    pub fn holds_rule(self, owner: &str, rule: &str) -> Story<WhiteBox, L, X> {
-        let rule = RuleId::new(Name::new(owner), Name::new(rule));
-        self.then_do(|steps| steps.step(Step::HoldsRule { rule }))
+    pub fn holds_rule(
+        self,
+        owner: impl Into<Name>,
+        rule: impl Into<Name>,
+    ) -> Story<WhiteBox, L, X> {
+        let rule = RuleId::new(owner, rule);
+        self.then_do(|steps| steps.step(Step::Model(ModelStep::HoldsRule { rule })))
+    }
+
+    /// Typed shorthand for [`holds_rule`](Self::holds_rule) when the owner is a [`Block`](crate::Block)
+    /// (for example, `.holds_rule_of::<Account>("NeverOverdrawn")`).
+    pub fn holds_rule_of<B: crate::Block>(self, rule: impl Into<Name>) -> Story<WhiteBox, L, X> {
+        let rule = RuleId::of::<B>(rule);
+        self.then_do(|steps| steps.step(Step::Model(ModelStep::HoldsRule { rule })))
     }
 }

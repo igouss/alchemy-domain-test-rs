@@ -1,4 +1,4 @@
-use super::{Fault, Val};
+use super::{Fault, Key, Val};
 use crate::Exit;
 use crate::block::Name;
 use crate::resources::Resources;
@@ -7,7 +7,6 @@ use crate::saga::Operation;
 use crate::telemetry::SpanContext;
 use std::any::TypeId;
 use std::future::Future;
-use std::hash::{Hash, Hasher};
 use std::pin::Pin;
 use std::rc::Rc;
 
@@ -45,14 +44,10 @@ impl SagaSpec {
     }
 }
 
-/// How a host runs an external operation for real: given a call's arguments
-/// and the span the call runs in (when a tracer records one), how the call
-/// ends, or the fault of the host's adapter (which halts the run).
-pub(crate) type DynAdapter =
-    Rc<dyn Fn(Val, Option<SpanContext>) -> Pin<Box<dyn Future<Output = Adapted>>>>;
-
 /// How a real call ended, or the fault of the adapter that ran it.
 pub(super) type Adapted = Result<Exit<Val, Val>, Fault>;
+pub(crate) type DynAdapter =
+    Rc<dyn Fn(Val, Option<SpanContext>) -> Pin<Box<dyn Future<Output = Adapted>>>>;
 
 /// The adapter of an external operation: how each call to it runs for real.
 /// A story records each call, and asserts it with `call`, then `returned`,
@@ -93,36 +88,26 @@ impl OperationAdapter {
 /// is matched by: a typed operation by its Rust type, one of a model defined
 /// at run time by its system and name.
 /// A typed key and a named one are never equal, as a [`Key`](super::Key)'s are not.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct OperationKey {
     pub(crate) system: Name,
-    pub(crate) name: Name,
-    pub(crate) ty: Option<TypeId>,
+    pub(crate) operation: Key,
 }
 
 impl OperationKey {
     pub(crate) fn of<O: Operation>() -> OperationKey {
-        let (system, name) = (Name::of_static(O::SYSTEM), Name::of_static(O::NAME));
-        OperationKey { system, name, ty: Some(TypeId::of::<O>()) }
+        OperationKey {
+            system: Name::of_static(O::SYSTEM),
+            operation: Key::Typed { name: Name::of_static(O::NAME), ty: TypeId::of::<O>() },
+        }
     }
 
-    /// What tells it apart: its type, or the system and name of an untyped one.
-    fn identity(&self) -> (Option<TypeId>, Option<(&Name, &Name)>) {
-        (self.ty, self.ty.is_none().then_some((&self.system, &self.name)))
+    pub(crate) fn system(&self) -> &Name {
+        &self.system
     }
-}
 
-impl PartialEq for OperationKey {
-    fn eq(&self, other: &OperationKey) -> bool {
-        self.identity() == other.identity()
-    }
-}
-
-impl Eq for OperationKey {}
-
-impl Hash for OperationKey {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.identity().hash(state);
+    pub(crate) fn name(&self) -> &Name {
+        self.operation.name()
     }
 }
 
@@ -139,6 +124,6 @@ impl OperationRef {
     /// `System.operation`.
     #[must_use]
     pub(crate) fn full_name(&self) -> String {
-        format!("{}.{}", self.key.system, self.key.name)
+        format!("{}.{}", self.key.system(), self.key.name())
     }
 }

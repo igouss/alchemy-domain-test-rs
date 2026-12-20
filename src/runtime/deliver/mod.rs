@@ -7,10 +7,10 @@ mod policies;
 mod projections;
 mod views;
 
-use super::{Cause, Holding, Inner, Setup};
+use super::{Cause, Holding, Inner, Run};
 use crate::aggregate::EnvelopeBuf;
 use crate::block::{Name, StreamRef};
-use crate::dynamic::{DeliveryVal, Fault, ProjectionSourceSpec, Val};
+use crate::dynamic::{DeliveryVal, ProjectionSourceSpec, Val};
 use crate::model::ModelDef;
 use crate::telemetry::{Attributes, DomainAttribute};
 use crate::view::To;
@@ -20,9 +20,16 @@ use std::rc::Rc;
 
 pub(crate) use batches::{Batch, Row};
 pub(crate) use policies::Handling;
-pub(crate) use projections::{Logged, Revision, RouteChange};
-pub(crate) use views::EmissionVal;
-pub(crate) use views::{EmittedLog, FoldMode, Views};
+pub(crate) use projections::{Logged, Revision, RevisionKind, RouteChange};
+pub(crate) use views::{EmissionVal, FoldMode, ViewKeyState};
+
+/// What a rewrite replays to rebuild views and revise projections: every
+/// committed delivery and every projection input logged, in order.
+#[derive(Default)]
+pub(crate) struct RewriteJournal {
+    pub deliveries: Vec<Delivery>,
+    pub inputs: Vec<Logged>,
+}
 
 /// An event on its way to the views, projections and policies of its
 /// source: an aggregate's committed event, or a view's emitted one.
@@ -180,19 +187,6 @@ fn projection_sources<'a>(
 }
 
 impl Inner {
-    /// Note a host callback's fault: the first one halts the run at its next
-    /// check point, and the callback's answer is taken as nothing.
-    pub(crate) fn fault(&mut self, fault: Fault) {
-        if self.fault.is_none() {
-            self.fault = Some(fault);
-        }
-    }
-
-    /// What a host callback answered, or nothing once it faulted.
-    fn answered<T>(&mut self, answer: Result<T, Fault>) -> Option<T> {
-        answer.map_err(|fault| self.fault(fault)).ok()
-    }
-
     /// Hand events to the views, projections and policies of their sources,
     /// upstream's fan-out: each event to its views (in the order they were
     /// declared), then its projections, then its policies; what a view emits
@@ -200,24 +194,25 @@ impl Inner {
     /// never policies. Views and projections are reads: they run here, as the
     /// event commits, and order nothing; a projection's batch that is not
     /// full waits as the run's [`Holding`] says.
-    pub(super) fn deliver(&mut self, setup: &Setup, queue: Vec<Delivery>) {
+    pub(super) fn deliver(&mut self, rt: &Run, queue: Vec<Delivery>) {
+        let setup = &rt.setup;
         let model = &setup.model;
-        if model.keeps_journal() {
-            self.journal.extend(queue.iter().cloned());
+        if let Some(journal) = &mut self.journal {
+            journal.deliveries.extend(queue.iter().cloned());
         }
-        self.cascade(setup, queue, FoldMode::Live, |inner, delivery| {
+        self.cascade(rt, queue, FoldMode::Live, |inner, delivery| {
             for (p, s, _) in projection_sources(model, delivery) {
-                inner.project(setup, p, s, delivery);
+                inner.project(rt, p, s, delivery);
             }
             if delivery.provenance.is_history() {
                 return;
             }
             for &(p, s) in &model.consumers(delivery.source.origin()).policies {
-                inner.react(setup, p, s, delivery);
+                inner.react(rt, p, s, delivery);
             }
         });
         if setup.wiring.holding == Holding::Cascade {
-            self.hand_over(setup);
+            self.hand_over(rt);
         }
     }
 
@@ -226,7 +221,7 @@ impl Inner {
     /// joins the end of the queue.
     fn cascade(
         &mut self,
-        setup: &Setup,
+        rt: &Run,
         mut queue: Vec<Delivery>,
         mode: FoldMode,
         mut then: impl FnMut(&mut Self, &Delivery),
@@ -235,8 +230,8 @@ impl Inner {
         let mut next = 0;
         while next < queue.len() {
             let delivery = &queue[next];
-            for &(v, s) in &setup.model.consumers(delivery.source.origin()).views {
-                self.fold(setup, (v, s), delivery, mode, &mut emitted);
+            for &(v, s) in &rt.setup.model.consumers(delivery.source.origin()).views {
+                self.fold(rt, (v, s), delivery, mode, &mut emitted);
             }
             then(self, delivery);
             queue.append(&mut emitted);
@@ -248,19 +243,23 @@ impl Inner {
     /// the replay would hand over, as (projection, source, key, route, delivery).
     pub(super) fn replay(
         &mut self,
-        setup: &Setup,
+        rt: &Run,
     ) -> Vec<(usize, usize, String, Option<Name>, Delivery)> {
-        let journal = std::mem::take(&mut self.journal);
+        let Some(deliveries) =
+            self.journal.as_mut().map(|journal| std::mem::take(&mut journal.deliveries))
+        else {
+            return Vec::new();
+        };
         self.views.clear();
-        self.folds.clear();
-        self.emitted.clear();
-        self.folded.clear();
+        if let Some(folded) = &mut self.folded {
+            folded.clear();
+        }
         let mut candidates = Vec::new();
-        for committed in &journal {
+        for committed in &deliveries {
             let queue = vec![committed.clone()];
-            self.cascade(setup, queue, FoldMode::Replay, |inner, delivery| {
-                for (p, s, source) in projection_sources(&setup.model, delivery) {
-                    for (key, routes) in inner.routes(source, delivery) {
+            self.cascade(rt, queue, FoldMode::Replay, |_, delivery| {
+                for (p, s, source) in projection_sources(&rt.setup.model, delivery) {
+                    for (key, routes) in projections::routes(rt, source, delivery) {
                         for route in routes {
                             candidates.push((p, s, key.clone(), route, delivery.clone()));
                         }
@@ -268,7 +267,9 @@ impl Inner {
                 }
             });
         }
-        self.journal = journal;
+        if let Some(journal) = &mut self.journal {
+            journal.deliveries = deliveries;
+        }
         candidates
     }
 }

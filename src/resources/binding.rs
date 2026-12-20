@@ -10,6 +10,6 @@ impl Resources {
     /// never ends (a `Verify` sequence, a story that stops exploring, a
     /// panic) releases when it is dropped, where a fault has no run to halt.
     pub(crate) fn on_release(&mut self, release: impl FnOnce() -> Result<(), Fault> + 'static) {
-        self.releases.get_mut().push(Box::new(release));
+        self.releases.push(Box::new(release));
     }
 }

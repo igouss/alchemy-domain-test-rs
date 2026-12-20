@@ -1,25 +1,33 @@
-use crate::block::StreamRef;
 use crate::dynamic::Val;
-use crate::runtime::{Inner, targets};
+use crate::runtime::{Cause, Inner, Instance, targets};
 use crate::story::{
-    Carried, CommitGiven, ExpectedEvents, NotProvided, Outcome, Sending, Sent, StepFailed,
-    StreamId, Term, shown_events, summarize_all,
+    ExpectedEvents, NotProvided, Outcome, Sending, Sent, StepFailed, StreamId, Term, shown_events,
+    summarize_all,
 };
 use std::collections::HashSet;
+use std::collections::hash_map::Entry;
 
+use super::environment::WhenCarried;
 use super::{Fail, StoryRun};
 
 impl StoryRun<'_, '_> {
     pub(super) async fn given(
         &mut self,
         stream: &StreamId,
-        commit: &CommitGiven,
+        events: &[Val],
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         self.touch(stream.stream.clone());
         let aggregate = self.known(|model| model.aggregate_of(&stream.key), fail)?;
-        let length =
-            commit(self.rt, aggregate).map_err(|unstorable| fail(unstorable.to_string()))?;
+        let length = {
+            let mut inner = self.rt.state_mut();
+            let id = stream.stream.key();
+            let given = Cause::untraced("given");
+            inner
+                .commit(self.rt, aggregate, id, events, &given)
+                .map_err(|unstorable| fail(unstorable.to_string()))?;
+            inner.instance(aggregate, id).map_or(0, |instance| instance.events.len())
+        };
         self.cursors.insert(stream.stream.clone(), length);
         self.settle().await
     }
@@ -28,7 +36,7 @@ impl StoryRun<'_, '_> {
         &mut self,
         command: &Sending,
         command_id: Option<&str>,
-        carried: Option<&Carried>,
+        carried: Option<WhenCarried<'_>>,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         let targets = targets(self.rt, &command.key, &command.command)
@@ -36,16 +44,10 @@ impl StoryRun<'_, '_> {
         for stream in &targets {
             self.touch(stream.clone());
         }
-        let mut services = self.provided.clone();
         let sent =
-            Sent { command: &command.key.name, targets: &targets, payload: &command.command };
+            Sent { command: command.key.name(), targets: &targets, payload: &command.command };
         let unprovided = |not_provided: NotProvided| fail(not_provided.to_string());
-        for (key, make) in &self.computed {
-            services.insert(key.clone(), make(&sent).map_err(unprovided)?);
-        }
-        if let Some(carried) = carried {
-            services = services.overlaid(&carried.at(&sent).map_err(unprovided)?);
-        }
+        let services = self.services.resolve_for(&sent, carried).map_err(unprovided)?;
         let command_id = command_id.map_or_else(|| format!("story:{}", self.step), str::to_string);
         // Upstream's client fails a send under a reused id with
         // `CommandIdReused`, and the story takes it as the command's rejection.
@@ -73,9 +75,9 @@ impl StoryRun<'_, '_> {
         self.known(|model| model.aggregate_of(&stream.key), fail)?;
         let rt = self.rt;
         let inner = rt.state();
-        let data = inner.stream(self.model(), &name);
+        let at = inner.stream_at(self.model(), &name);
+        let data = at.map(|at| &inner.streams[at]);
         let length = data.map_or(0, |data| data.events.len());
-        let from = self.cursors.get(&name).copied().unwrap_or(0).min(length);
         let count = expected.count();
         if !expected.is_nothing() && count == 0 {
             return Err(fail(format!(
@@ -84,8 +86,13 @@ impl StoryRun<'_, '_> {
                 dialect.term(Term::ThenNothing)
             )));
         }
-        if expected.matches(data, from, true) && (count > 0 || from == length) {
-            self.cursors.insert(name, from + count);
+        let cursor = self.cursors.entry(name.clone());
+        let from = match &cursor {
+            Entry::Occupied(occupied) => (*occupied.get()).min(length),
+            Entry::Vacant(_) => 0,
+        };
+        if expected.matches_ordered(data, from) && (count > 0 || from == length) {
+            *cursor.or_insert(0) = from + count;
             return Ok(());
         }
         let events: Vec<&Val> =
@@ -102,7 +109,7 @@ impl StoryRun<'_, '_> {
         if count == 0 {
             return Err(failed(format!("Then: expected no new events on {name}, got {got}")));
         }
-        let hint = self.reordered(&inner, &name, expected, from, length.min(from + count));
+        let hint = self.reordered(&inner, at, data, expected, from, length.min(from + count));
         Err(failed(format!(
             "Then: on {name}\n  expected {}\n  actual   {got}{hint}",
             expected.show(dialect)
@@ -115,15 +122,14 @@ impl StoryRun<'_, '_> {
     fn reordered(
         &self,
         inner: &Inner,
-        name: &StreamRef,
+        at: Option<usize>,
+        data: Option<&Instance>,
         expected: &ExpectedEvents,
         from: usize,
         to: usize,
     ) -> String {
-        let data = inner.stream(self.model(), name);
         let writers: HashSet<&str> =
-            (from..to).filter_map(|at| Some(&*data?.events[at].cause.command_id)).collect();
-        let at = inner.stream_at(self.model(), name);
+            (from..to).filter_map(|idx| Some(&*data?.events[idx].cause.command_id)).collect();
         let written_in: HashSet<usize> = (from..to)
             .map(|event| {
                 let seq = data.map(|data| data.events[event].seq);
@@ -136,7 +142,7 @@ impl StoryRun<'_, '_> {
                     .unwrap_or(self.step)
             })
             .collect();
-        if expected.matches(data, from, false) && writers.len() > 1 && written_in.len() == 1 {
+        if expected.matches_unordered(data, from) && writers.len() > 1 && written_in.len() == 1 {
             format!(
                 "\n  The same events, in another order. {} different commands wrote them in step {}; if the model does not order them, wrap them in {}",
                 writers.len(),

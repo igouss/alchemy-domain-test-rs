@@ -10,29 +10,73 @@
 
 use std::future::{Future, poll_fn};
 use std::pin::Pin;
-use std::task::Poll;
+use std::task::{Context, Poll};
+
+enum Branch<F: Future> {
+    Running(Pin<Box<F>>),
+    Done(F::Output),
+}
+
+enum MaybeDone<F: Future> {
+    Running(Pin<Box<F>>),
+    Done(F::Output),
+    Taken,
+}
+
+impl<F: Future> MaybeDone<F> {
+    fn poll(&mut self, context: &mut Context<'_>) -> bool {
+        let MaybeDone::Running(future) = self else {
+            return true;
+        };
+        match future.as_mut().poll(context) {
+            Poll::Ready(value) => {
+                *self = MaybeDone::Done(value);
+                true
+            }
+            Poll::Pending => false,
+        }
+    }
+
+    fn take(&mut self) -> Option<F::Output> {
+        match std::mem::replace(self, MaybeDone::Taken) {
+            MaybeDone::Done(value) => Some(value),
+            other => {
+                *self = other;
+                None
+            }
+        }
+    }
+}
 
 /// Wait for every future, polled together: their outputs, in the order given.
 /// In a policy's `react` or a saga, `all(parties.iter().map(|id| cx.call(..)))`
 /// makes every call at once. See [the module's example](crate::effects#examples).
 pub async fn all<F: Future>(futures: impl IntoIterator<Item = F>) -> Vec<F::Output> {
-    let mut running: Vec<Option<Pin<Box<F>>>> =
-        futures.into_iter().map(|f| Some(Box::pin(f))).collect();
-    let mut outputs: Vec<Option<F::Output>> = running.iter().map(|_| None).collect();
+    let mut branches: Vec<Branch<F>> =
+        futures.into_iter().map(|f| Branch::Running(Box::pin(f))).collect();
     poll_fn(|context| {
         let mut done = true;
-        for (branch, output) in running.iter_mut().zip(&mut outputs) {
-            if let Some(future) = branch {
+        for branch in &mut branches {
+            if let Branch::Running(future) = branch {
                 match future.as_mut().poll(context) {
-                    Poll::Ready(value) => {
-                        *output = Some(value);
-                        *branch = None;
-                    }
+                    Poll::Ready(value) => *branch = Branch::Done(value),
                     Poll::Pending => done = false,
                 }
             }
         }
-        if done { Poll::Ready(outputs.drain(..).flatten().collect()) } else { Poll::Pending }
+        if done {
+            Poll::Ready(
+                branches
+                    .drain(..)
+                    .filter_map(|branch| match branch {
+                        Branch::Done(value) => Some(value),
+                        Branch::Running(_) => None,
+                    })
+                    .collect(),
+            )
+        } else {
+            Poll::Pending
+        }
     })
     .await
 }
@@ -40,26 +84,18 @@ pub async fn all<F: Future>(futures: impl IntoIterator<Item = F>) -> Vec<F::Outp
 /// Wait for two futures of different types, polled together. See [the
 /// module's example](crate::effects#examples).
 pub async fn join<A: Future, B: Future>(a: A, b: B) -> (A::Output, B::Output) {
-    let (mut a, mut b) = (Box::pin(a), Box::pin(b));
-    let (mut first, mut second) = (None, None);
+    let mut a = MaybeDone::Running(Box::pin(a));
+    let mut b = MaybeDone::Running(Box::pin(b));
     poll_fn(|context| {
-        if first.is_none()
-            && let Poll::Ready(value) = a.as_mut().poll(context)
+        let a_done = a.poll(context);
+        let b_done = b.poll(context);
+        if a_done
+            && b_done
+            && let (Some(first), Some(second)) = (a.take(), b.take())
         {
-            first = Some(value);
+            return Poll::Ready((first, second));
         }
-        if second.is_none()
-            && let Poll::Ready(value) = b.as_mut().poll(context)
-        {
-            second = Some(value);
-        }
-        match (first.take(), second.take()) {
-            (Some(a), Some(b)) => Poll::Ready((a, b)),
-            (a, b) => {
-                (first, second) = (a, b);
-                Poll::Pending
-            }
-        }
+        Poll::Pending
     })
     .await
 }

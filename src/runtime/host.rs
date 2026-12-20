@@ -1,19 +1,18 @@
-use crate::Envelope;
-use crate::Timestamp;
 use crate::aggregate::Commit;
 use crate::block::StreamRef;
-use crate::dynamic::{Fault, Val};
-use crate::stream::{EntryLog, EntryMeta};
+use crate::dynamic::{ProjectionHandler, Val};
+use crate::stream::StreamLog;
 use crate::telemetry::SpanContext;
 use crate::vault::Vault;
 use crate::verify::{RepeatedCall, RuleId};
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use crate::{Envelope, Exit, Timestamp};
+use std::collections::{BTreeMap, VecDeque};
 use std::rc::Rc;
 
 use super::{
-    Access, Armed, Batch, Call, Death, Delivery, EmittedLog, Failure, FastMap, KeyedMap, Logged,
-    Note, Ran, RanRewrite, RewriteRecord, RunKey, RunStatus, ScheduleKey, Scheduled, SignalKey,
-    Task, Views, Waiting,
+    Batch, Call, CallId, Death, Failure, FastMap, KeyedMap, Ran, RanRewrite, RewriteJournal,
+    RewriteRecord, RunKey, SagaEntry, ScheduleKey, ScheduleSlot, SignalKey, Task, ViewKeyState,
+    Waiting,
 };
 
 pub(crate) struct Instance {
@@ -145,7 +144,6 @@ pub(crate) struct Violation {
 
 /// A run's state: everything in it that changes as it runs.
 pub(crate) struct Inner {
-    pub now: Timestamp,
     pub streams: Vec<Instance>,
     /// Each instance's place in `streams`, by its aggregate's place in the model and its id.
     pub(super) index: Vec<FastMap<String, usize>>,
@@ -157,27 +155,22 @@ pub(crate) struct Inner {
     pub decided: Vec<FastMap<Rc<str>, StoredDecision>>,
     /// Each rewrite run, by its instance and its id.
     pub rewrites: FastMap<RanRewrite, RewriteRecord>,
-    /// Every event committed to the views and projections, in order (a
-    /// rewrite changes it, a compaction only adds to it): what a rewrite
-    /// replays to rebuild them. Kept only when the model lists a rewrite
-    /// ([`ModelDef::keeps_journal`]).
-    pub journal: Vec<Delivery>,
-    /// Every input each projection was given, in order: kept as the journal is.
-    pub inputs: Vec<Logged>,
-    pub views: Views,
-    /// How many events each view key folded: the last one's position, by
-    /// the view's name and the key.
-    pub folds: KeyedMap<u64>,
-    /// The first `seq` of an aggregate's stream each view key folded, by the
-    /// view (its place in the model), the stream and the key: a roll-up of
-    /// events it holds is skipped. Kept only when the model lists a
-    /// compaction ([`ModelDef::keeps_folds`]).
-    pub folded: FastMap<usize, FastMap<StreamRef, FastMap<String, u64>>>,
-    pub emitted: EmittedLog,
+    /// Every event committed to the views and projections, and every input
+    /// each projection was given, in order: what a rewrite replays to rebuild
+    /// them. Kept only when the model lists a rewrite ([`ModelDef::keeps_journal`]).
+    pub journal: Option<RewriteJournal>,
+    /// Every key of every view: its state, fold count, and emitted events.
+    pub views: KeyedMap<ViewKeyState>,
+    /// The first `seq` of an aggregate's stream each view key folded, by
+    /// `(view_index, stream, key)`: a roll-up of events it holds is skipped.
+    /// Kept only when the model lists a compaction ([`ModelDef::keeps_folds`]).
+    pub folded: Option<FastMap<(usize, StreamRef, String), u64>>,
     /// The story's vault: which subjects' keys are shredded.
     pub vault: Vault,
-    pub entries: EntryLog,
-    pub entry_meta: EntryMeta,
+    /// Every key of every stream: its stored entries and last `seq` given out.
+    pub entries: KeyedMap<StreamLog>,
+    /// The run's projection handlers, at each projection's place in the model.
+    pub projections: Vec<Box<dyn ProjectionHandler>>,
     /// How many inputs each projection key was given: the last one's
     /// position, by the projection's place in the model, then the key.
     pub positions: Vec<FastMap<String, u64>>,
@@ -186,18 +179,14 @@ pub(crate) struct Inner {
     /// Every task, by its id: the order they were queued in.
     pub tasks: BTreeMap<u64, Task>,
     pub(super) counter: u64,
-    pub(crate) polling: Polling,
     pub calls: VecDeque<Call<Waiting>>,
+    /// Answers delivered to stubbed calls, keyed by [`CallId`].
+    pub call_answers: FastMap<CallId, Exit<Val, Val>>,
     pub observed: Vec<Call<Ran>>,
-    pub scheduled: Vec<Scheduled>,
     /// Every command scheduled by id, by the instance's stream and that id.
-    pub armed: FastMap<ScheduleKey, Armed>,
-    pub sagas: BTreeMap<RunKey, RunStatus>,
+    pub schedules: FastMap<ScheduleKey, ScheduleSlot>,
+    pub sagas: BTreeMap<RunKey, SagaEntry>,
     pub signals: FastMap<SignalKey, Val>,
-    /// Tasks waiting for a saga run to end: the run and the task.
-    pub run_waiters: Vec<(RunKey, u64)>,
-    /// The runs interrupted that have not ended yet.
-    pub interrupts: BTreeSet<RunKey>,
     pub deaths: Vec<Death>,
     pub failures: Vec<Failure>,
     /// The rules each commit broke, when they are held ([`Rules::held`]).
@@ -206,17 +195,4 @@ pub(crate) struct Inner {
     pub seen: FastMap<RuleId, usize>,
     /// Each external call a policy made handling its event again, once.
     pub repeated: Vec<RepeatedCall>,
-    /// The first fault of a host callback: the run halts at its next check point.
-    pub fault: Option<Fault>,
-}
-
-/// What the task being polled said and did in its poll. Between polls it
-/// names no task, and what is read and written then is no unit's.
-#[derive(Default)]
-pub(crate) struct Polling {
-    pub task: Option<u64>,
-    pub note: Option<Note>,
-    /// A real call of the task is still in flight.
-    pub external: bool,
-    pub access: Access,
 }

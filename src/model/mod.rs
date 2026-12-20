@@ -75,6 +75,7 @@ pub use crate::resources::Resources;
 pub use builder::ModelBuilder;
 pub use relation::Instance;
 pub(crate) use relation::Over;
+pub use services::Services;
 pub use world::World;
 pub use written::Written;
 
@@ -82,20 +83,22 @@ pub use written::Written;
 mod binding;
 pub(crate) mod builder;
 mod relation;
+mod services;
 mod world;
 mod written;
 
+use crate::Timestamp;
 use crate::block::{Name, Origin};
 use crate::context::ContextKey;
 use crate::dynamic::{
     AggregateSpec, CompactionSpec, DecisionSpec, Key, OperationRef, PolicySpec, ProjectionSpec,
-    QuerySpec, RewriteSpec, SagaSpec, StreamSpec, ViewSpec,
+    QuerySpec, Related, RewriteSpec, SagaSpec, StreamDef, ViewDef,
 };
 use crate::runtime::Inner;
 use crate::verify::{RuleId, RuleKind};
-use std::any::{Any, TypeId};
+use std::any::TypeId;
 use std::borrow::Cow;
-use std::cell::Cell;
+use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::fmt;
 use std::rc::Rc;
@@ -118,14 +121,15 @@ pub(crate) struct Decides {
 }
 
 pub(crate) type WorldRule = Rc<dyn Fn(&World<'_>) -> bool>;
+pub(crate) type RelationRule = Rc<dyn Fn(&[Related<'_>]) -> bool>;
 
 pub(crate) struct ModelDef {
-    pub name: String,
+    pub name: Name,
     pub aggregates: Vec<AggregateSpec>,
-    pub views: Vec<ViewSpec>,
+    pub views: Vec<ViewDef>,
     pub policies: Vec<PolicySpec>,
     pub projections: Vec<ProjectionSpec>,
-    pub streams: Vec<StreamSpec>,
+    pub streams: Vec<StreamDef>,
     pub queries: Vec<QuerySpec>,
     pub decisions: Vec<DecisionSpec>,
     /// What decides each command, by its type or (for one defined at run
@@ -138,9 +142,26 @@ pub(crate) struct ModelDef {
     /// one's type declares it.
     pub operations: Vec<OperationRef>,
     pub rules: Vec<ModelRule>,
-    /// Who consumes each origin's events: indexed once the model is built
-    /// ([`index_consumers`](Self::index_consumers)).
+    /// Who consumes each origin's events, indexed when the model is constructed.
     consumers: crate::runtime::FastMap<Origin, Consumers>,
+}
+
+/// The checked blocks a built [`ModelDef`] is constructed from.
+pub(crate) struct ModelParts {
+    pub name: Name,
+    pub aggregates: Vec<AggregateSpec>,
+    pub views: Vec<ViewDef>,
+    pub policies: Vec<PolicySpec>,
+    pub projections: Vec<ProjectionSpec>,
+    pub streams: Vec<StreamDef>,
+    pub queries: Vec<QuerySpec>,
+    pub decisions: Vec<DecisionSpec>,
+    pub commands: HashMap<Key, Decides>,
+    pub sagas: Vec<SagaSpec>,
+    pub rewrites: Vec<RewriteSpec>,
+    pub compactions: Vec<CompactionSpec>,
+    pub operations: Vec<OperationRef>,
+    pub rules: Vec<ModelRule>,
 }
 
 /// Who consumes one origin's events: each view, projection and policy that
@@ -153,17 +174,21 @@ pub(crate) struct Consumers {
     pub policies: Vec<(usize, usize)>,
 }
 
+/// What kind of model-level rule a [`ModelRule`] is, with its predicate.
+pub(crate) enum ModelRuleKind {
+    Invariant(WorldRule),
+    Eventually(WorldRule),
+    Sometimes(WorldRule),
+    Relation { over: Vec<Key>, holds: RelationRule },
+}
+
 /// A rule that holds across the model.
 pub(crate) struct ModelRule {
     /// As reports name it: `Bank.AnAccountHoldsMoney`.
     pub id: RuleId,
-    pub kind: RuleKind,
-    pub holds: WorldRule,
+    pub kind: ModelRuleKind,
     /// Its text, which a lock keeps.
     pub source: Cow<'static, str>,
-    /// For a relation: the aggregates it is about, by name and type, which
-    /// the model has to have. Empty for the other kinds.
-    pub over: Vec<(Name, Option<TypeId>)>,
 }
 
 /// A rule of the model that read what the model does not hold: a defect of the rule.
@@ -179,11 +204,38 @@ impl fmt::Display for Misread {
 }
 
 impl ModelRule {
+    pub(crate) fn rule_kind(&self) -> RuleKind {
+        match &self.kind {
+            ModelRuleKind::Invariant(_) => RuleKind::ModelInvariant,
+            ModelRuleKind::Eventually(_) => RuleKind::Eventually,
+            ModelRuleKind::Sometimes(_) => RuleKind::Sometimes,
+            ModelRuleKind::Relation { .. } => RuleKind::Relation,
+        }
+    }
+
+    pub(crate) fn over(&self) -> &[Key] {
+        match &self.kind {
+            ModelRuleKind::Relation { over, .. } => over,
+            _ => &[],
+        }
+    }
+
     /// Whether it holds of the model as `inner` stands.
-    pub(crate) fn holds_in(&self, model: &ModelDef, inner: &Inner) -> Result<bool, Misread> {
-        let misread = Cell::new(None);
-        let held = (self.holds)(&inner.world(model, &misread));
-        match misread.take() {
+    pub(crate) fn holds_in(
+        &self,
+        model: &ModelDef,
+        inner: &Inner,
+        now: Timestamp,
+    ) -> Result<bool, Misread> {
+        let misread = OnceCell::new();
+        let world = inner.world(model, now, &misread);
+        let held = match &self.kind {
+            ModelRuleKind::Invariant(holds)
+            | ModelRuleKind::Eventually(holds)
+            | ModelRuleKind::Sometimes(holds) => holds(&world),
+            ModelRuleKind::Relation { over, holds } => world.every_choice(over, holds.as_ref()),
+        };
+        match misread.into_inner() {
             Some(why) => Err(Misread { rule: self.id.clone(), why }),
             None => Ok(held),
         }
@@ -191,7 +243,7 @@ impl ModelRule {
 
     /// What is wrong when it does not hold, as `Verify` says it.
     pub(crate) fn unheld(&self) -> &'static str {
-        if self.kind == RuleKind::Eventually {
+        if matches!(self.kind, ModelRuleKind::Eventually(_)) {
             "it does not hold once everything has run"
         } else {
             "it does not hold with nothing left to react"
@@ -200,49 +252,42 @@ impl ModelRule {
 }
 
 impl ModelDef {
-    pub(crate) fn new(name: String) -> ModelDef {
-        ModelDef {
-            name,
-            aggregates: Vec::new(),
-            views: Vec::new(),
-            policies: Vec::new(),
-            projections: Vec::new(),
-            streams: Vec::new(),
-            queries: Vec::new(),
-            decisions: Vec::new(),
-            commands: HashMap::new(),
-            sagas: Vec::new(),
-            rewrites: Vec::new(),
-            compactions: Vec::new(),
-            operations: Vec::new(),
-            rules: Vec::new(),
-            consumers: crate::runtime::FastMap::default(),
-        }
-    }
-
-    /// Index who consumes each origin's events, once everything is hosted.
-    pub(crate) fn index_consumers(&mut self) {
+    /// Construct a checked model, indexing who consumes each origin's events.
+    pub(crate) fn new(parts: ModelParts) -> ModelDef {
         let mut consumers: crate::runtime::FastMap<Origin, Consumers> =
             crate::runtime::FastMap::default();
-        for (v, view) in self.views.iter().enumerate() {
+        for (v, view) in parts.views.iter().enumerate() {
             for (s, source) in view.sources.iter().enumerate() {
-                let of = consumers.entry(source.origin.clone()).or_default();
-                of.views.push((v, s));
+                consumers.entry(source.origin.clone()).or_default().views.push((v, s));
             }
         }
-        for (p, projection) in self.projections.iter().enumerate() {
+        for (p, projection) in parts.projections.iter().enumerate() {
             for (s, source) in projection.sources.iter().enumerate() {
-                let of = consumers.entry(source.origin.clone()).or_default();
-                of.projections.push((p, s));
+                consumers.entry(source.origin.clone()).or_default().projections.push((p, s));
             }
         }
-        for (p, policy) in self.policies.iter().enumerate() {
+        for (p, policy) in parts.policies.iter().enumerate() {
             for (s, source) in policy.sources.iter().enumerate() {
-                let of = consumers.entry(source.origin.clone()).or_default();
-                of.policies.push((p, s));
+                consumers.entry(source.origin.clone()).or_default().policies.push((p, s));
             }
         }
-        self.consumers = consumers;
+        ModelDef {
+            name: parts.name,
+            aggregates: parts.aggregates,
+            views: parts.views,
+            policies: parts.policies,
+            projections: parts.projections,
+            streams: parts.streams,
+            queries: parts.queries,
+            decisions: parts.decisions,
+            commands: parts.commands,
+            sagas: parts.sagas,
+            rewrites: parts.rewrites,
+            compactions: parts.compactions,
+            operations: parts.operations,
+            rules: parts.rules,
+            consumers,
+        }
     }
 
     pub(crate) fn consumers(&self, origin: &Origin) -> &Consumers {
@@ -251,15 +296,10 @@ impl ModelDef {
         self.consumers.get(origin).unwrap_or(NONE)
     }
 
-    pub(crate) fn aggregate(&self, name: &str) -> Option<&AggregateSpec> {
-        self.aggregates.iter().find(|a| a.name == name)
-    }
     pub(crate) fn aggregate_index(&self, name: &str) -> Option<usize> {
         self.aggregates.iter().position(|a| a.name == name)
     }
-    pub(crate) fn view(&self, name: &str) -> Option<&ViewSpec> {
-        self.views.iter().find(|v| v.name == name)
-    }
+
     /// Whether a run keeps what a rewrite replays: every delivery to the
     /// views and projections, and every input each projection was given.
     /// Only a rewrite the model lists runs, so a model that lists none
@@ -277,7 +317,7 @@ impl ModelDef {
 
     /// The model's rules of one kind, in the order they were declared.
     pub(crate) fn rules(&self, kind: RuleKind) -> impl Iterator<Item = &ModelRule> {
-        self.rules.iter().filter(move |rule| rule.kind == kind)
+        self.rules.iter().filter(move |rule| rule.rule_kind() == kind)
     }
 
     /// Every rule, as it is written: its id, its kind and its text. Each aggregate's
@@ -294,7 +334,7 @@ impl ModelDef {
             (decision.transitions.iter())
                 .map(|rule| (&rule.id, RuleKind::DecisionTransition, &*rule.source))
         });
-        let own = self.rules.iter().map(|rule| (&rule.id, rule.kind, &*rule.source));
+        let own = self.rules.iter().map(|rule| (&rule.id, rule.rule_kind(), &*rule.source));
         aggregates.chain(decisions).chain(own)
     }
 
@@ -308,17 +348,18 @@ impl ModelDef {
         named: fn(&T) -> (&Name, Option<TypeId>),
         key: &Key,
     ) -> Result<usize, NotInModel> {
+        let name = key.name();
         let at = (blocks.iter())
-            .position(|block| *named(block).0 == key.name)
-            .ok_or_else(|| self.absent(kind, &key.name))?;
-        if named(&blocks[at]).1 == key.ty { Ok(at) } else { Err(self.other_type(kind, &key.name)) }
+            .position(|block| *named(block).0 == *name)
+            .ok_or_else(|| self.absent(kind, name))?;
+        if named(&blocks[at]).1 == key.ty() { Ok(at) } else { Err(self.other_type(kind, name)) }
     }
 
     pub(crate) fn aggregate_of(&self, key: &Key) -> Result<usize, NotInModel> {
         self.find(BlockKind::Aggregate, &self.aggregates, |a| (&a.name, a.ty), key)
     }
 
-    pub(crate) fn view_of(&self, key: &Key) -> Result<&ViewSpec, NotInModel> {
+    pub(crate) fn view_of(&self, key: &Key) -> Result<&ViewDef, NotInModel> {
         Ok(&self.views[self.view_at(key)?])
     }
 
@@ -341,7 +382,7 @@ impl ModelDef {
     pub(crate) fn command(&self, key: &Key) -> Result<DecidedBy, NotInModel> {
         self.commands.get(key).map(|decides| decides.by).ok_or_else(|| NotInModel::Undecided {
             model: self.name.clone(),
-            command: key.name.clone(),
+            command: key.name().clone(),
         })
     }
 
@@ -369,51 +410,5 @@ impl ModelDef {
             model: self.name.clone(),
             block: BlockRef::new(kind, &Name::new(name)),
         }
-    }
-}
-
-/// The services provided to commands, each by its key: a typed one by its type.
-/// See [the driver module's example](crate::driver#examples), whose app is given them.
-#[derive(Debug, Clone, Default)]
-pub struct Services(Rc<HashMap<Key, Rc<dyn Any>>>);
-
-impl Services {
-    /// The service of type `T`, if one was provided.
-    #[must_use]
-    pub fn get<T: 'static>(&self) -> Option<&T> {
-        self.service(&Key::service::<T>()).and_then(|value| value.downcast_ref::<T>())
-    }
-
-    #[must_use]
-    pub(crate) fn service(&self, key: &Key) -> Option<&dyn Any> {
-        self.0.get(key).map(|value| &**value)
-    }
-
-    pub(crate) fn only(&self, keep: impl Fn(&Key) -> bool) -> Services {
-        let kept = self.0.iter().filter(|(key, _)| keep(key));
-        Services(Rc::new(kept.map(|(key, value)| (key.clone(), value.clone())).collect()))
-    }
-
-    /// These services, with one more (replacing an earlier one of its type).
-    #[must_use]
-    pub fn with<T: 'static>(self, value: T) -> Self {
-        self.with_shared(Rc::new(value))
-    }
-
-    /// The same, for a value shared with whoever else holds it.
-    #[must_use]
-    pub fn with_shared<T: 'static>(mut self, value: Rc<T>) -> Self {
-        self.insert(Key::service::<T>(), value);
-        self
-    }
-    #[must_use]
-    pub(crate) fn overlaid(mut self, over: &Services) -> Self {
-        for (key, value) in over.0.iter() {
-            self.insert(key.clone(), value.clone());
-        }
-        self
-    }
-    pub(crate) fn insert(&mut self, key: Key, value: Rc<dyn Any>) {
-        Rc::make_mut(&mut self.0).insert(key, value);
     }
 }

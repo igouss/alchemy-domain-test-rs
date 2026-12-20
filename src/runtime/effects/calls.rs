@@ -3,99 +3,108 @@
 
 use crate::block::Name;
 use crate::dynamic::{OperationRef, Val};
-use crate::runtime::{Call, Note, Ran, Shared, Waiting, Wired};
+use crate::runtime::{
+    Call, CallId, CallOutcome, MetricOutcome, Note, Ran, Shared, Wait, Waiting, Wired,
+};
 use crate::saga::Interrupted;
 use crate::telemetry::{
     ActiveSpan, Counter, DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName, SpanStart,
 };
 use crate::{Defect, Exit};
-use std::cell::RefCell;
 use std::future::poll_fn;
-use std::rc::Rc;
 use std::task::Poll;
 
-use super::{die, pause};
+use super::{EffectsOwner, die, pause};
 use crate::Effects;
 
 /// Withdraws a stubbed call its caller stopped waiting for (a branch that lost
 /// a [`race`](crate::effects::race)): no step can answer it any more.
 struct Withdraw<'a> {
     rt: &'a Shared,
-    slot: Rc<RefCell<Option<Exit<Val, Val>>>>,
+    id: CallId,
+    active: bool,
 }
 
 impl Drop for Withdraw<'_> {
     fn drop(&mut self) {
-        if self.slot.borrow().is_some() {
+        if !self.active {
             return;
         }
-        (self.rt.state_mut().calls).retain(|call| !Rc::ptr_eq(&call.how.slot, &self.slot));
+        let mut inner = self.rt.state_mut();
+        inner.calls.retain(|call| call.how.id != self.id);
+        inner.call_answers.remove(&self.id);
+    }
+}
+
+struct ActiveCallSpan<'a> {
+    rt: &'a Shared,
+    system: Name,
+    operation: Name,
+    span: Option<ActiveSpan>,
+}
+
+impl ActiveCallSpan<'_> {
+    fn finish(self, outcome: &MetricOutcome, exit: impl FnOnce() -> SpanExit) {
+        let telemetry = &self.rt.setup.telemetry;
+        // A run being dropped ended the span already; its calls still count.
+        if !telemetry.closed() {
+            telemetry.end(self.span.as_ref(), self.rt.now(), exit);
+        }
+        telemetry.count(Counter::ExternalCalls, || {
+            vec![
+                (DomainAttribute::System, self.system.to_cow()),
+                (DomainAttribute::Operation, self.operation.to_cow()),
+                (DomainAttribute::Outcome, outcome.as_cow()),
+            ]
+        });
     }
 }
 
 /// The span of one call (upstream's `Domain.external`, ExternalSystem.ts),
 /// in the caller's, and its count: ended as the call ends, or as interrupted
 /// when its caller stops waiting for it.
-struct CallSpan<'a> {
-    rt: &'a Shared,
-    system: Name,
-    operation: Name,
-    span: Option<ActiveSpan>,
-    ended: bool,
-}
+struct CallSpan<'a>(Option<ActiveCallSpan<'a>>);
 
 impl<'a> CallSpan<'a> {
     fn start(effects: &'a Effects, operation: &OperationRef) -> CallSpan<'a> {
+        let system = operation.key.system();
+        let name = operation.key.name();
         let span = effects.rt.setup.telemetry.start(|| SpanStart {
-            name: SpanName::External {
-                system: operation.key.system.clone(),
-                operation: operation.key.name.clone(),
-            },
+            name: SpanName::External { system: system.clone(), operation: name.clone() },
             kind: SpanKind::Client,
             parent: effects.parent().cloned(),
             links: Vec::new(),
             attributes: vec![
-                (DomainAttribute::System.into(), operation.key.system.to_cow().into()),
-                (DomainAttribute::Operation.into(), operation.key.name.to_cow().into()),
+                (DomainAttribute::System.into(), system.to_cow().into()),
+                (DomainAttribute::Operation.into(), name.to_cow().into()),
             ],
             at: effects.now(),
         });
-        CallSpan {
+        CallSpan(Some(ActiveCallSpan {
             rt: &effects.rt,
-            system: operation.key.system.clone(),
-            operation: operation.key.name.clone(),
+            system: system.clone(),
+            operation: name.clone(),
             span,
-            ended: false,
-        }
+        }))
     }
 
     fn context(&self) -> Option<SpanContext> {
-        self.span.as_ref().map(|span| span.context().clone())
+        self.0.as_ref()?.span.as_ref().map(|span| span.context().clone())
     }
 
     fn end(mut self, exit: &Exit<Val, Val>) {
-        self.ended = true;
-        let ok = matches!(exit, Exit::Success(_));
-        self.finish(ok, || match exit {
+        let Some(active) = self.0.take() else {
+            return;
+        };
+        let outcome = if matches!(exit, Exit::Success(_)) {
+            MetricOutcome::Ok
+        } else {
+            MetricOutcome::Failed
+        };
+        active.finish(&outcome, || match exit {
             Exit::Success(_) => SpanExit::Success,
             Exit::Failure(error) => SpanExit::Failure(format!("{error:?}")),
             Exit::Die(defect) => SpanExit::Defect(defect.to_string()),
-        });
-    }
-
-    fn finish(&self, ok: bool, exit: impl FnOnce() -> SpanExit) {
-        let telemetry = &self.rt.setup.telemetry;
-        // A run being dropped ended the span already; its calls still count.
-        if !telemetry.closed() {
-            telemetry.end(self.span.as_ref(), self.rt.now(), exit);
-        }
-        let outcome = if ok { "ok" } else { "failed" };
-        telemetry.count(Counter::ExternalCalls, || {
-            vec![
-                (DomainAttribute::System, self.system.to_cow()),
-                (DomainAttribute::Operation, self.operation.to_cow()),
-                (DomainAttribute::Outcome, std::borrow::Cow::Borrowed(outcome)),
-            ]
         });
     }
 }
@@ -104,8 +113,8 @@ impl<'a> CallSpan<'a> {
 /// branch that lost a race.
 impl Drop for CallSpan<'_> {
     fn drop(&mut self) {
-        if !self.ended {
-            self.finish(false, || SpanExit::Interrupted);
+        if let Some(active) = self.0.take() {
+            active.finish(&MetricOutcome::Failed, || SpanExit::Interrupted);
         }
     }
 }
@@ -123,7 +132,7 @@ impl Effects {
         operation: OperationRef,
         args: Val,
     ) -> Result<Result<Val, Val>, Interrupted> {
-        if let Some(handling) = &self.handling {
+        if let EffectsOwner::Policy { handling: Some(handling) } = &self.owner {
             handling.called(&self.rt, &operation);
         }
         let wired = self.rt.setup.wiring.wired(&operation.key);
@@ -147,8 +156,7 @@ impl Effects {
         }
     }
 
-    /// How a call ended: an adapter's runs in the span `within`; one to
-    /// an operation nothing answers dies.
+    /// How a call ended: one to an operation nothing answers dies.
     async fn calling(
         &self,
         operation: OperationRef,
@@ -169,8 +177,12 @@ impl Effects {
         };
         let id = {
             let mut inner = self.rt.state_mut();
-            let id = inner.next();
-            inner.observed.push(Call::new(operation, args.clone(), Ran { id, exit: None }));
+            let id = CallId(inner.next());
+            inner.observed.push(Call::new(
+                operation,
+                args.clone(),
+                Ran { id, outcome: CallOutcome::InFlight },
+            ));
             id
         };
         let mut running = (adapter.call)(args, within);
@@ -180,7 +192,7 @@ impl Effects {
                 if let Err(interrupted) = self.interruption() {
                     return Poll::Ready(Err(interrupted));
                 }
-                self.rt.state_mut().polling.external = true;
+                self.rt.mark_external();
             }
             polled.map(Ok)
         })
@@ -190,12 +202,12 @@ impl Effects {
             Err(fault) => {
                 // The host's adapter failed: the run halts with its fault.
                 let defect = fault.defect();
-                self.rt.state_mut().fault(fault);
+                self.rt.fault(fault);
                 return Ok(Exit::Die(defect));
             }
         };
         if let Some(call) = self.rt.state_mut().observed.iter_mut().find(|call| call.how.id == id) {
-            call.how.exit = Some(exit.clone());
+            call.how.outcome = CallOutcome::Completed(exit.clone());
         }
         Ok(exit)
     }
@@ -207,22 +219,28 @@ impl Effects {
         operation: OperationRef,
         args: Val,
     ) -> Result<Exit<Val, Val>, Interrupted> {
-        let slot = Rc::new(RefCell::new(None));
-        {
+        let id = {
+            let task = self.rt.running_task();
             let mut inner = self.rt.state_mut();
-            let task = inner.running();
-            let waiting = Waiting { slot: slot.clone(), task };
-            inner.calls.push_back(Call::new(operation, args, waiting));
-        }
-        let _withdraw = Withdraw { rt: &self.rt, slot: slot.clone() };
+            let id = CallId(inner.next());
+            inner.calls.push_back(Call::new(operation, args, Waiting { id, task }));
+            id
+        };
+        let mut withdraw = Withdraw { rt: &self.rt, id, active: true };
         loop {
-            let answer = slot.borrow_mut().take();
-            if let Some(answer) = answer {
+            let step = {
+                let mut inner = self.rt.state_mut();
+                if let Some(answer) = inner.call_answers.remove(&id) {
+                    Ok(Some(answer))
+                } else {
+                    self.check_interrupted(&inner).map(|()| None)
+                }
+            };
+            if let Some(answer) = step? {
+                withdraw.active = false;
                 return Ok(answer);
             }
-            self.interruption()?;
-            let parked = Note::Parked { wake_at: None, signal: None };
-            pause(&self.rt, parked).await;
+            pause(&self.rt, Note::Parked(Wait::default())).await;
         }
     }
 }

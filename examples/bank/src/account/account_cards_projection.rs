@@ -40,7 +40,7 @@ impl Projects<Emitted<AccountSummary>> for AccountCards {
     ];
 
     fn project(
-        &self,
+        &mut self,
         input: &Fold<'_, Emitted<AccountSummary>>,
         appends: &mut StreamWrites,
     ) -> Result<(), Defect> {
@@ -53,11 +53,11 @@ impl Projects<Emitted<AccountSummary>> for AccountCards {
 
 impl Rewrites<Emitted<AccountSummary>> for AccountCards {
     fn rewrite(
-        &self,
+        &mut self,
         input: &Rewritten<'_, Emitted<AccountSummary>>,
         entries: &mut StreamWrites,
     ) -> Result<(), Defect> {
-        entries.replace(AccountCard, input.state.and_then(card));
+        entries.replace(AccountCard, input.change.state().and_then(card));
         Ok(())
     }
 }

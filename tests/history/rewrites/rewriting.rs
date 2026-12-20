@@ -216,7 +216,7 @@ fn a_rewrite_that_breaks_an_invariant_fails_the_story() {
         .rewrite(&sam, RestateBalances { balance_after: -1 })
         .outcome_on(&in_memory())
         .expect_err("the rewrite is refused");
-    assert_eq!(failed.step(), 2);
+    assert_eq!(failed.step(), Some(2));
     assert_eq!(
         failed.reason(),
         "Rewrite: RestateBalances would leave Account/sam-1 breaking its invariant 'NeverOverdrawn'"
@@ -267,7 +267,7 @@ struct Deposits;
 impl Projects<Account> for Deposits {
     const ON: Variants<AccountEvent> = variants![AccountEvent::MoneyDeposited];
 
-    fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&mut self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
@@ -281,7 +281,7 @@ impl Projects<Account> for Movements {
     const ON: Variants<AccountEvent> =
         variants![AccountEvent::MoneyDeposited, AccountEvent::AccountFrozen];
 
-    fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&mut self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
@@ -308,7 +308,7 @@ fn a_projection_a_rewrite_reaches_without_a_rewrite_handler_refuses_the_story() 
         .given(&sam, [opened_by("kim")])
         .outcome_on(&InMemory::new(accounts_with::<Movements>()))
         .expect_err("the projection cannot follow the rewrite");
-    assert_eq!(failed.step(), 0);
+    assert_eq!(failed.step(), None);
     assert_eq!(
         failed.reason(),
         "the model Accounts is not well defined:\n  - ClearFreezes changes events Movements is given, and Movements has no rewrite handler: implement Rewrites for it and list its source with `rewrites` (a rewrite that does nothing is still written down)"
@@ -342,14 +342,14 @@ fn a_projection_given_none_of_the_variants_a_rewrite_changes_need_not_follow_it(
 struct Misfiled;
 
 impl Projects<Account> for Misfiled {
-    fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&mut self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
 
 impl Rewrites<Account> for Misfiled {
     fn rewrite(
-        &self,
+        &mut self,
         _: &Rewritten<'_, Account>,
         entries: &mut StreamWrites,
     ) -> Result<(), Defect> {

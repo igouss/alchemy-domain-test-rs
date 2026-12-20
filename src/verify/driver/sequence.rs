@@ -1,69 +1,23 @@
 //! One sequence of commands, run on fresh sessions of the system and its
 //! reference: what it breaks, each with the story that does it again.
 
-use crate::Timestamp;
 use crate::driver::Driver;
 use crate::dynamic::Val;
-use crate::model::Services;
-use crate::story::{InSession, ScriptStep};
-use crate::{Defect, Exit};
-use std::fmt;
+use crate::story::{InSession, ProbeFailure, ScriptStep};
+use crate::{Exit, Timestamp};
 use std::ops::ControlFlow;
 
 use super::super::Answered;
-use super::super::contexts::{Pick, carry};
-use super::super::search::{Done, Finding, FindingOf, Picker, Runs};
-use super::counterexample::{Did, Side, asked, provided, said, same, sent, story_of, unasserted};
-use super::runs::{DriverRuns, Shown};
+use super::super::search::{Done, Finding, Picker, Runs};
+use super::counterexample::{Did, Side, asked, said, same, sent, story_of, unasserted};
+use super::runs::{DriverProperty, DriverRuns, Shown};
+use super::sessions::{CarriedContext, Doing, NoSession, ReferenceSession, Sessions};
 use super::{Claim, Probed};
 
-/// What a sequence is doing, kept while a driver runs it: what a panic in
-/// the driver's code reports. It is said only when it panics.
-#[derive(Clone, Copy)]
-pub(super) enum Doing {
-    Starting(Side),
-    Clock(Side, Timestamp),
-    /// Sending a side the act at this index.
-    Sending(Side, usize),
-    /// Checking the system against the invariant at this index.
-    Checking(usize),
-    /// Asking a side the probe at this index.
-    Probing(Side, usize),
-}
-
-/// A session of a side that did not start: what ends the search.
-pub(super) struct NoSession {
-    side: Side,
-    defect: Defect,
-}
-
-impl fmt::Display for NoSession {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let side = match self.side {
-            Side::System => "system",
-            Side::Reference => "reference",
-        };
-        write!(f, "the {side} could not start a session: {}", self.defect)
-    }
-}
-
-struct Sessions<'r, S, R: Driver> {
-    system: S,
-    /// The reference and its session, while it is compared with: until they diverge.
-    reference: Option<(&'r R, R::Session)>,
-    /// The latest time the sequence set the clock to.
-    clock: Option<Timestamp>,
-    /// The values the story provided last, as one value: what a typed story
-    /// carries; and the services they make, which everything is sent with.
-    carried: Vec<Pick>,
-    services: Services,
-}
-
 impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
-    /// A property, by its place.
-    type Property = usize;
+    type Property = DriverProperty;
     type Shown = Shown;
-    type Looked = usize;
+    type Looked = DriverProperty;
     type Did = Did;
     type Doing = Doing;
     type Stop = NoSession;
@@ -76,7 +30,7 @@ impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
 
     /// Run the acts picked, in order, each picked before the first runs.
     async fn run(
-        &self,
+        &mut self,
         length: usize,
         picks: &mut dyn Picker,
         done: &mut Done<Self>,
@@ -86,7 +40,11 @@ impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
         self.steps(&picks, done).await
     }
 
-    async fn run_trace(&self, _: &mut dyn Picker, done: &mut Done<Self>) -> Result<(), NoSession> {
+    async fn run_trace(
+        &mut self,
+        _: &mut dyn Picker,
+        done: &mut Done<Self>,
+    ) -> Result<(), NoSession> {
         let picks: Vec<usize> = (0..self.actions.len())
             .filter_map(|action| self.acts.iter().position(|act| act.action == action))
             .collect();
@@ -98,8 +56,8 @@ impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
     fn died(&self, done: &mut Done<Self>, why: String) -> Result<(), NoSession> {
         let (side, what, ending) = self.panicked(done.doing.take());
         let (property, whose) = match side {
-            Side::System => (self.never_dies(), ""),
-            Side::Reference => (self.reference_never_dies(), "the reference: "),
+            Side::System => (DriverProperty::SystemNeverDies, ""),
+            Side::Reference => (DriverProperty::ReferenceNeverDies, "the reference: "),
         };
         let detail = format!("{whose}{what} panicked: {why}");
         Self::found(done, property, side, detail, ending);
@@ -116,29 +74,32 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
         if !self.provided.is_empty() {
             done.trace.push(Did::Provided(self.contexts.step(&self.provided)));
         }
-        done.doing = Some(Doing::Starting(Side::System));
-        let system = (self.system.start().await)
-            .map_err(|defect| NoSession { side: Side::System, defect })?;
+        let system = {
+            let _guard = done.enter(Doing::Starting(Side::System));
+            self.system.start().await
+        }
+        .map_err(|defect| NoSession { side: Side::System, defect })?;
         let reference = match self.reference {
-            Some(reference) => {
-                done.doing = Some(Doing::Starting(Side::Reference));
-                match reference.start().await {
-                    Ok(session) => Some((reference, session)),
+            Some(driver) => {
+                let started = {
+                    let _guard = done.enter(Doing::Starting(Side::Reference));
+                    driver.start().await
+                };
+                match started {
+                    Ok(session) => ReferenceSession::Active { driver, session },
                     Err(defect) => {
                         self.system.stop(system).await;
                         return Err(NoSession { side: Side::Reference, defect });
                     }
                 }
             }
-            None => None,
+            None => ReferenceSession::None,
         };
-        done.doing = None;
         let mut sessions = Sessions {
             system,
             reference,
             clock: None,
-            carried: self.provided.clone(),
-            services: self.contexts.services(&self.provided),
+            carried: CarriedContext::new(self.contexts, self.provided.clone()),
         };
         if self.checked(&mut sessions, done).await.is_continue() {
             for &pick in picks {
@@ -160,9 +121,7 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
             }
         }
         self.system.stop(sessions.system).await;
-        if let Some((reference, session)) = sessions.reference {
-            reference.stop(session).await;
-        }
+        sessions.reference.stop().await;
         Ok(())
     }
 
@@ -173,24 +132,34 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
         done: &mut Done<Self>,
     ) -> ControlFlow<()> {
         let step = || vec![ScriptStep::Clock(at)];
-        done.doing = Some(Doing::Clock(Side::System, at));
-        done.look(self.never_dies());
-        if let Err(defect) = self.system.set_clock(&mut sessions.system, at).await {
+        done.look(DriverProperty::SystemNeverDies);
+        let set_sys = {
+            let _guard = done.enter(Doing::Clock(Side::System, at));
+            self.system.set_clock(&mut sessions.system, at).await
+        };
+        if let Err(defect) = set_sys {
             let detail = format!("the clock could not be set to {at}: {defect}");
-            Self::found(done, self.never_dies(), Side::System, detail, step());
+            Self::found(done, DriverProperty::SystemNeverDies, Side::System, detail, step());
             return ControlFlow::Break(());
         }
-        if let Some((reference, session)) = sessions.reference.as_mut() {
-            done.doing = Some(Doing::Clock(Side::Reference, at));
-            done.look(self.reference_never_dies());
-            if let Err(defect) = reference.set_clock(session, at).await {
+        if let Some((reference, session)) = sessions.reference.active_mut() {
+            done.look(DriverProperty::ReferenceNeverDies);
+            let set_ref = {
+                let _guard = done.enter(Doing::Clock(Side::Reference, at));
+                reference.set_clock(session, at).await
+            };
+            if let Err(defect) = set_ref {
                 let detail = format!("the reference's clock could not be set to {at}: {defect}");
-                let property = self.reference_never_dies();
-                Self::found(done, property, Side::Reference, detail, step());
+                Self::found(
+                    done,
+                    DriverProperty::ReferenceNeverDies,
+                    Side::Reference,
+                    detail,
+                    step(),
+                );
                 return ControlFlow::Break(());
             }
         }
-        done.doing = None;
         done.trace.push(Did::Clock(at));
         ControlFlow::Continue(())
     }
@@ -202,42 +171,39 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
         done: &mut Done<Self>,
     ) -> ControlFlow<()> {
         let act = &self.acts[pick];
-        if carry(&mut sessions.carried, &act.picks) {
-            provided(&mut done.trace, self.contexts.step(&act.picks));
-            sessions.services = self.contexts.services(&sessions.carried);
-        }
+        sessions.carried.update(self.contexts, &act.picks, &mut done.trace);
         let action = &self.actions[act.action];
         let command = &action.sending.key;
         let value = &action.sending.command;
         let what = || value.code().to_string();
         let when = || when_step(value);
-        done.doing = Some(Doing::Sending(Side::System, pick));
-        let services = &sessions.services;
-        let system = (self.system).send(&mut sessions.system, command, value, services).await;
-        done.look(self.never_dies());
-        let reference = match sessions.reference.as_mut() {
+        let services = &sessions.carried.services;
+        let system = {
+            let _guard = done.enter(Doing::Sending(Side::System, pick));
+            self.system.send(&mut sessions.system, command, value, services).await
+        };
+        done.look(DriverProperty::SystemNeverDies);
+        let reference = match sessions.reference.active_mut() {
             Some((reference, session)) => {
-                done.doing = Some(Doing::Sending(Side::Reference, pick));
-                done.look(self.reference_never_dies());
+                done.look(DriverProperty::ReferenceNeverDies);
+                let _guard = done.enter(Doing::Sending(Side::Reference, pick));
                 Some(reference.send(session, command, value, services).await)
             }
             None => None,
         };
-        done.doing = None;
         let mut go = ControlFlow::Continue(());
         if let Exit::Die(defect) = &system {
             let detail = format!("{} died: {defect}", what());
-            Self::found(done, self.never_dies(), Side::System, detail, when());
+            Self::found(done, DriverProperty::SystemNeverDies, Side::System, detail, when());
             go = ControlFlow::Break(());
         }
         if let Some(Exit::Die(defect)) = &reference {
             let detail = format!("the reference died on {}: {defect}", what());
-            let property = self.reference_never_dies();
-            Self::found(done, property, Side::Reference, detail, when());
+            Self::found(done, DriverProperty::ReferenceNeverDies, Side::Reference, detail, when());
             go = ControlFlow::Break(());
         }
         if let (ControlFlow::Continue(()), Some(answer)) = (go, &reference) {
-            done.look(self.conforms());
+            done.look(DriverProperty::Conforms);
             if !same(&system, answer) {
                 let asked = what();
                 let detail = format!("they answer {asked} differently");
@@ -246,11 +212,8 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
                     system: said(&system, "replied"),
                     reference: said(answer, "replied"),
                 };
-                let ending = sent(value, answer);
-                let property = self.conforms();
-                Self::found(done, property, Side::Reference, detail, ending).shown.answered =
-                    Some(answered);
-                sessions.reference = None;
+                Self::found_diverged(done, detail, sent(value, answer), answered);
+                sessions.reference.diverge().await;
             }
         }
         done.trace.push(Did::Sent { command: value.clone(), system, reference });
@@ -263,31 +226,36 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
         done: &mut Done<Self>,
     ) -> ControlFlow<()> {
         for (index, claim) in self.invariants.iter().enumerate() {
-            if (done.findings.iter()).any(|finding| finding.property == index) {
+            let property = DriverProperty::Invariant(index);
+            if (done.findings.iter()).any(|finding| finding.property == property) {
                 continue;
             }
             let holds = || holds_step(claim);
-            done.doing = Some(Doing::Checking(index));
-            done.look(self.never_dies());
-            let mut session = InSession {
-                driver: self.system,
-                session: &mut sessions.system,
-                services: &sessions.services,
+            done.look(DriverProperty::SystemNeverDies);
+            let checked = {
+                let _guard = done.enter(Doing::Checking(index));
+                let mut session = InSession {
+                    driver: self.system,
+                    session: &mut sessions.system,
+                    services: &sessions.carried.services,
+                };
+                claim.check.run(&mut session).await
             };
-            let checked = claim.check.run(&mut session).await;
-            done.doing = None;
-            if checked.is_ok() {
-                done.look(index);
-            }
             match checked {
-                Ok(Ok(())) => {}
-                Ok(Err(why)) => {
-                    Self::found(done, index, Side::System, why.to_string(), holds());
+                Ok(()) => done.look(property),
+                Err(ProbeFailure::Violated(why)) => {
+                    done.look(property);
+                    Self::found(done, property, Side::System, why.to_string(), holds());
                 }
-                Err(defect) => {
+                Err(ProbeFailure::Died(defect)) => {
                     let detail = format!("{} asked a query that died: {defect}", claim.name);
-                    let property = self.never_dies();
-                    Self::found(done, property, Side::System, detail, holds());
+                    Self::found(
+                        done,
+                        DriverProperty::SystemNeverDies,
+                        Side::System,
+                        detail,
+                        holds(),
+                    );
                     return ControlFlow::Break(());
                 }
             }
@@ -300,41 +268,52 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
         sessions: &mut Sessions<'s, D::Session, R>,
         done: &mut Done<Self>,
     ) -> ControlFlow<()> {
-        let Some((reference, session)) = sessions.reference.as_mut() else {
-            return ControlFlow::Continue(());
-        };
         for (index, probe) in self.probes.iter().enumerate() {
+            let Some((reference, session)) = sessions.reference.active_mut() else {
+                break;
+            };
             let what = || probe_said(probe);
             let page = probe.page.clone().unwrap_or_default();
-            let services = &sessions.services;
-            done.doing = Some(Doing::Probing(Side::System, index));
-            let system = (self.system)
-                .query(&mut sessions.system, &probe.query, &probe.input, &page, services)
-                .await;
-            done.look(self.never_dies());
-            done.doing = Some(Doing::Probing(Side::Reference, index));
-            let answer =
-                (reference).query(session, &probe.query, &probe.input, &page, services).await;
-            done.look(self.reference_never_dies());
-            done.doing = None;
+            let services = &sessions.carried.services;
+            let system = {
+                let _guard = done.enter(Doing::Probing(Side::System, index));
+                self.system
+                    .query(&mut sessions.system, &probe.query, &probe.input, &page, services)
+                    .await
+            };
+            done.look(DriverProperty::SystemNeverDies);
+            let answer = {
+                let _guard = done.enter(Doing::Probing(Side::Reference, index));
+                reference.query(session, &probe.query, &probe.input, &page, services).await
+            };
+            done.look(DriverProperty::ReferenceNeverDies);
             let mut go = ControlFlow::Continue(());
             if let Exit::Die(defect) = &system {
                 let detail = format!("{} died: {defect}", what());
-                let ending = asked(probe, &answer);
-                Self::found(done, self.never_dies(), Side::System, detail, ending);
+                Self::found(
+                    done,
+                    DriverProperty::SystemNeverDies,
+                    Side::System,
+                    detail,
+                    asked(probe, &answer),
+                );
                 go = ControlFlow::Break(());
             }
             if let Exit::Die(defect) = &answer {
                 let detail = format!("the reference died on {}: {defect}", what());
-                let ending = asked(probe, &system);
-                let property = self.reference_never_dies();
-                Self::found(done, property, Side::Reference, detail, ending);
+                Self::found(
+                    done,
+                    DriverProperty::ReferenceNeverDies,
+                    Side::Reference,
+                    detail,
+                    asked(probe, &system),
+                );
                 go = ControlFlow::Break(());
             }
             if go.is_break() {
                 return go;
             }
-            done.look(self.conforms());
+            done.look(DriverProperty::Conforms);
             if !same(&system, &answer) {
                 let question = what();
                 let detail = format!("they answer {question} differently");
@@ -343,11 +322,8 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
                     system: said(&system, "answered"),
                     reference: said(&answer, "answered"),
                 };
-                let ending = asked(probe, &answer);
-                let property = self.conforms();
-                Self::found(done, property, Side::Reference, detail, ending).shown.answered =
-                    Some(answered);
-                sessions.reference = None;
+                Self::found_diverged(done, detail, asked(probe, &answer), answered);
+                sessions.reference.diverge().await;
                 break;
             }
         }
@@ -366,8 +342,7 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
             Some(Doing::Sending(side, pick)) => {
                 let action = &self.actions[self.acts[pick].action];
                 let value = &action.sending.command;
-                let step = when_step(value);
-                (side, value.code().to_string(), step)
+                (side, value.code().to_string(), when_step(value))
             }
             Some(Doing::Checking(index)) => {
                 let claim = &self.invariants[index];
@@ -382,24 +357,45 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
 
     fn found(
         done: &mut Done<Self>,
-        property: usize,
+        property: DriverProperty,
         side: Side,
         detail: String,
         ending: Vec<ScriptStep>,
-    ) -> &mut FindingOf<Self> {
-        let sends = ending.iter().any(|step| step.command().is_some());
-        let done_sends = (done.trace.iter()).filter(|did| matches!(did, Did::Sent { .. })).count();
-        let commands = done_sends + usize::from(sends);
-        let story = story_of(&done.trace, side, ending);
+    ) {
+        let (commands, steps) = Self::story_parts(done, side, ending);
         done.findings.push(Finding {
             property,
             length: commands,
             detail,
-            shown: Shown { steps: story, answered: None },
+            shown: Shown::Story(steps),
             out_of_order: false,
         });
-        let last = done.findings.len() - 1;
-        &mut done.findings[last]
+    }
+
+    fn found_diverged(
+        done: &mut Done<Self>,
+        detail: String,
+        ending: Vec<ScriptStep>,
+        answered: Answered,
+    ) {
+        let (commands, steps) = Self::story_parts(done, Side::Reference, ending);
+        done.findings.push(Finding {
+            property: DriverProperty::Conforms,
+            length: commands,
+            detail,
+            shown: Shown::Diverged { steps, answered },
+            out_of_order: false,
+        });
+    }
+
+    fn story_parts(
+        done: &Done<Self>,
+        side: Side,
+        ending: Vec<ScriptStep>,
+    ) -> (usize, Vec<ScriptStep>) {
+        let sends = ending.iter().any(|step| step.command().is_some());
+        let done_sends = (done.trace.iter()).filter(|did| matches!(did, Did::Sent { .. })).count();
+        (done_sends + usize::from(sends), story_of(&done.trace, side, ending))
     }
 }
 

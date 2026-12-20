@@ -42,26 +42,33 @@ pub struct StreamRef {
 
 impl StreamRef {
     /// The stream of one key of a source.
-    pub fn new(origin: Origin, key: impl Into<String>) -> StreamRef {
-        StreamRef { origin, key: key.into().into() }
+    #[must_use]
+    pub fn new(origin: Origin, key: impl AsRef<str>) -> StreamRef {
+        StreamRef { origin, key: Arc::from(key.as_ref()) }
     }
 
     /// An aggregate instance's stream.
-    pub fn aggregate(aggregate: impl Into<Name>, id: impl Into<String>) -> StreamRef {
+    #[must_use]
+    pub fn aggregate(aggregate: impl Into<Name>, id: impl AsRef<str>) -> StreamRef {
         StreamRef::new(Origin::Aggregate(aggregate.into()), id)
     }
 
+    /// An aggregate instance's stream, typed by the [`Aggregate`](crate::Aggregate) `A`.
+    #[must_use]
+    pub fn of_aggregate<A: crate::Aggregate>(id: impl AsRef<str>) -> StreamRef {
+        StreamRef::aggregate(Name::of_static(A::NAME), id)
+    }
+
     /// One view key's emitted events.
-    pub fn view(view: impl Into<Name>, key: impl Into<String>) -> StreamRef {
+    #[must_use]
+    pub fn view(view: impl Into<Name>, key: impl AsRef<str>) -> StreamRef {
         StreamRef::new(Origin::View(view.into()), key)
     }
 
-    pub(crate) fn aggregate_str(aggregate: impl Into<Name>, id: &str) -> StreamRef {
-        StreamRef { origin: Origin::Aggregate(aggregate.into()), key: id.into() }
-    }
-
-    pub(crate) fn view_str(view: impl Into<Name>, key: &str) -> StreamRef {
-        StreamRef { origin: Origin::View(view.into()), key: key.into() }
+    /// One view key's emitted events, typed by the [`View`](crate::View) `V`.
+    #[must_use]
+    pub fn of_view<V: crate::View>(key: impl AsRef<str>) -> StreamRef {
+        StreamRef::view(Name::of_static(V::NAME), key)
     }
 
     /// Where its events come from.
@@ -96,5 +103,17 @@ impl fmt::Display for StreamRef {
 impl fmt::Debug for StreamRef {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(self, f)
+    }
+}
+
+impl<A: crate::view::Source> From<&crate::aggregate::Ref<A>> for StreamRef {
+    fn from(instance: &crate::aggregate::Ref<A>) -> Self {
+        instance.stream()
+    }
+}
+
+impl<A: crate::view::Source> From<crate::aggregate::Ref<A>> for StreamRef {
+    fn from(instance: crate::aggregate::Ref<A>) -> Self {
+        instance.stream()
     }
 }

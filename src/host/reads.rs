@@ -10,16 +10,17 @@ use crate::dynamic::{Key, Val};
 use crate::message::typed;
 use crate::query::{Page, PageOptions, PagedQuery, Query};
 use crate::read::ReadMode;
-use crate::runtime::{Asking, Judging, ReadOf, ask, judge};
-use crate::stream::{Entry, Stream};
+use crate::runtime::{Asking, Judging, ReadOf, ReadTarget, ask, judge_read};
+use crate::stream::{Entry, Stream, entries_of, entry_of};
 use crate::{Defect, Exit};
+use std::borrow::Borrow;
 
 use super::{Caller, Host, HostError};
 
 /// One event an instance holds, with its number on its stream. A rewrite
 /// that removed events, or a compaction, leaves gaps in the numbers.
 /// See [the module's example](crate::host#examples).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct StoredEvent<E> {
     /// Its number on the instance's stream, from 1.
@@ -34,18 +35,21 @@ impl Host {
     ///
     /// # Errors
     /// The model holds no aggregate of `A`'s name and type.
-    pub fn state<A: Aggregate>(&self, instance: &Ref<A>) -> Result<A::State, HostError> {
+    pub fn state<A: Aggregate>(
+        &self,
+        instance: impl Borrow<Ref<A>>,
+    ) -> Result<A::State, HostError> {
         self.model().aggregate_of(&Key::of::<A>()).map_err(HostError::NotInModel)?;
-        Ok(state_of(self.model(), &self.rt.state(), instance))
+        Ok(state_of(self.model(), &self.rt.state(), instance.borrow()))
     }
 
     /// The number of an instance's last event: 0 when it recorded nothing.
     ///
     /// # Errors
     /// As [`state`](Self::state).
-    pub fn version<A: Aggregate>(&self, instance: &Ref<A>) -> Result<u64, HostError> {
+    pub fn version<A: Aggregate>(&self, instance: impl Borrow<Ref<A>>) -> Result<u64, HostError> {
         self.model().aggregate_of(&Key::of::<A>()).map_err(HostError::NotInModel)?;
-        Ok(self.version_at(&instance.stream()))
+        Ok(self.version_at(&instance.borrow().stream()))
     }
 
     /// The events an instance holds, oldest first, each with its number.
@@ -54,10 +58,10 @@ impl Host {
     /// As [`state`](Self::state).
     pub fn events<A: Aggregate>(
         &self,
-        instance: &Ref<A>,
+        instance: impl Borrow<Ref<A>>,
     ) -> Result<Vec<StoredEvent<A::Event>>, HostError> {
         self.model().aggregate_of(&Key::of::<A>()).map_err(HostError::NotInModel)?;
-        Ok((self.stored_at(&instance.stream()).into_iter())
+        Ok((self.stored_at(&instance.borrow().stream()).into_iter())
             .filter_map(|stored| {
                 Some(StoredEvent {
                     seq: stored.seq,
@@ -100,8 +104,11 @@ impl Host {
         caller: &Caller,
     ) -> Result<Option<V::State>, HostError<V::Rejection>> {
         let at = self.model().view_at(&Key::of::<V>()).map_err(HostError::NotInModel)?;
-        self.judged(ReadOf::View(at), ReadMode::Get, key, caller).map_err(typed_error)?;
-        Ok(self.rt.state().view_state::<V>(key).cloned())
+        self.judged_read(ReadOf::View(at), ReadMode::Get, key, caller, |target| match target {
+            ReadTarget::View(state) => state.and_then(|s| s.downcast_ref::<V::State>()).cloned(),
+            ReadTarget::Stream(_) => None,
+        })
+        .map_err(typed_error)
     }
 
     /// A stream key's latest entry, read as a client reads it (upstream's
@@ -116,8 +123,13 @@ impl Host {
         caller: &Caller,
     ) -> Result<Option<Entry<St>>, HostError<St::Rejection>> {
         let at = self.model().stream_of(&Key::of::<St>()).map_err(HostError::NotInModel)?;
-        self.judged(ReadOf::Stream(at), ReadMode::Get, key, caller).map_err(typed_error)?;
-        Ok(self.rt.state().entries_at::<St>(key).pop())
+        self.judged_read(ReadOf::Stream(at), ReadMode::Get, key, caller, |target| match target {
+            ReadTarget::Stream(Some(log)) => {
+                log.last().and_then(|stored| entry_of::<St>(&stored.entry))
+            }
+            ReadTarget::Stream(None) | ReadTarget::View(_) => None,
+        })
+        .map_err(typed_error)
     }
 
     /// Every entry of a stream key, read as a client reads it (upstream's
@@ -133,8 +145,11 @@ impl Host {
         caller: &Caller,
     ) -> Result<Vec<Entry<St>>, HostError<St::Rejection>> {
         let at = self.model().stream_of(&Key::of::<St>()).map_err(HostError::NotInModel)?;
-        self.judged(ReadOf::Stream(at), ReadMode::List, key, caller).map_err(typed_error)?;
-        Ok(self.rt.state().entries_at::<St>(key))
+        self.judged_read(ReadOf::Stream(at), ReadMode::List, key, caller, |target| match target {
+            ReadTarget::Stream(Some(log)) => entries_of::<St>(log),
+            ReadTarget::Stream(None) | ReadTarget::View(_) => Vec::new(),
+        })
+        .map_err(typed_error)
     }
 
     /// Ask a query its input (upstream's `Domain.query`): its answer. A
@@ -206,19 +221,20 @@ impl Host {
         }
     }
 
-    pub(crate) fn judged(
+    fn judged_read<T>(
         &self,
         read: ReadOf,
         mode: ReadMode,
         key: &str,
         caller: &Caller,
-    ) -> Result<(), HostError<Val>> {
+        project: impl FnOnce(ReadTarget<'_>) -> T,
+    ) -> Result<T, HostError<Val>> {
         self.halted()?;
         let services = &self.services_of(caller);
         let judging =
             Judging { read, mode, key, services, parent: self.parent_of(caller.parent.as_ref()) };
-        match judge(&self.rt, judging) {
-            Ok(Exit::Success(())) => Ok(()),
+        match judge_read(&self.rt, judging, project) {
+            Ok(Exit::Success(value)) => Ok(value),
             Ok(Exit::Failure(rejection)) => Err(HostError::Rejected(rejection)),
             Ok(Exit::Die(defect)) => Err(HostError::Defect(defect)),
             Err(fault) => Err(HostError::Faulted(fault)),

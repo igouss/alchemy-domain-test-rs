@@ -1,11 +1,90 @@
 use crate::story::{ScriptStep, story_lines};
 use std::fmt;
+use std::num::NonZeroUsize;
 
 use super::super::{Found, RuleId};
 
+/// What kind of named hold rule it is.
+/// See [the module's example](crate::verify#examples).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum NamedRuleKind {
+    /// What no state may be: an aggregate's, or one a driver's system answers its queries with.
+    Invariant,
+    /// What no command may do to an aggregate's state.
+    Transition,
+    /// What no step of a decision may do to the instances it reads, together
+    /// (upstream's decision `transitions`).
+    DecisionTransition,
+    /// True whenever nothing is left to react.
+    ModelInvariant,
+    /// True of every choice of a few instances, one for each aggregate it
+    /// names, no two the same, whenever nothing is left to react (upstream's
+    /// `Domain.Relation`).
+    Relation,
+    /// True once every reaction and scheduled command has run.
+    Eventually,
+}
+
+impl From<NamedRuleKind> for RuleKind {
+    fn from(kind: NamedRuleKind) -> Self {
+        match kind {
+            NamedRuleKind::Invariant => RuleKind::Invariant,
+            NamedRuleKind::Transition => RuleKind::Transition,
+            NamedRuleKind::DecisionTransition => RuleKind::DecisionTransition,
+            NamedRuleKind::ModelInvariant => RuleKind::ModelInvariant,
+            NamedRuleKind::Relation => RuleKind::Relation,
+            NamedRuleKind::Eventually => RuleKind::Eventually,
+        }
+    }
+}
+
+/// A built-in property every model or driver verification holds the system to.
+/// See [the module's example](crate::verify#examples).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum BuiltinRule {
+    /// Every model: what each command sets off runs to an end, and no reaction, call or host
+    /// callback goes on for ever or fails the run.
+    Settles,
+    /// Every model: it stops scheduling work, so the clock does not have to move for ever.
+    ComesToRest,
+    /// Every model: each command sent is one it decides.
+    DefinesEveryCommand,
+    /// Every model: each call to a stubbed operation has an answer to try.
+    AnswersEveryCall,
+    /// Every model: no saga run ends in a defect.
+    NoSagaDies,
+    /// Every model: its code never panics.
+    NeverDies,
+    /// A driver's system: no command, query or clock move it is given ends in a defect, and no
+    /// handler of its driver panics.
+    SystemNeverDies,
+    /// A driver's system answers every command and probe query as its reference does.
+    Conforms,
+    /// A driver's reference never dies: a reference that does is not one.
+    ReferenceNeverDies,
+}
+
+impl From<BuiltinRule> for RuleKind {
+    fn from(rule: BuiltinRule) -> Self {
+        match rule {
+            BuiltinRule::Settles => RuleKind::Settles,
+            BuiltinRule::ComesToRest => RuleKind::ComesToRest,
+            BuiltinRule::DefinesEveryCommand => RuleKind::DefinesEveryCommand,
+            BuiltinRule::AnswersEveryCall => RuleKind::AnswersEveryCall,
+            BuiltinRule::NoSagaDies => RuleKind::NoSagaDies,
+            BuiltinRule::NeverDies => RuleKind::NeverDies,
+            BuiltinRule::SystemNeverDies => RuleKind::SystemNeverDies,
+            BuiltinRule::Conforms => RuleKind::Conforms,
+            BuiltinRule::ReferenceNeverDies => RuleKind::ReferenceNeverDies,
+        }
+    }
+}
+
 /// What kind of rule it is.
 /// See [the module's example](crate::verify#examples).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum RuleKind {
     /// What no state may be: an aggregate's, or one a driver's system answers its queries with.
@@ -70,7 +149,7 @@ impl fmt::Display for RuleKind {
 }
 
 /// How far a rule is known to hold. See [the module's example](crate::verify#examples).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Standing {
     /// No sequence run breaks it.
@@ -97,52 +176,173 @@ impl Standing {
     }
 }
 
-/// One rule, and how far it is known to hold. See [the module's example](crate::verify#examples).
-#[derive(Clone, Debug)]
-pub struct Rule {
-    pub(in crate::verify) id: Option<RuleId>,
-    pub(in crate::verify) kind: RuleKind,
-    pub(in crate::verify) standing: Standing,
-    pub(in crate::verify) seen: usize,
-    pub(in crate::verify) breach: Option<Breach>,
+/// Which hold rule a [`Rule::Hold`] reports on.
+/// See [the module's example](crate::verify#examples).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum RuleSubject {
+    /// A named rule declared by the domain or verification.
+    Named {
+        /// `Account.NeverOverdrawn`, `Bank.NoTransferLeftPending`, or a driver's invariant by its name.
+        id: RuleId,
+        /// Which kind of named hold rule it is.
+        kind: NamedRuleKind,
+    },
+    /// A built-in property every model or driver is held to.
+    Builtin(BuiltinRule),
 }
 
-impl Rule {
-    /// `Account.NeverOverdrawn`, `Bank.NoTransferLeftPending`, or a driver's invariant by its
-    /// name; none for what every model or system keeps, which its kind names.
+impl RuleSubject {
+    /// The rule's id, if it is a named rule.
     #[must_use]
     pub fn id(&self) -> Option<&RuleId> {
-        self.id.as_ref()
+        match self {
+            RuleSubject::Named { id, .. } => Some(id),
+            RuleSubject::Builtin(_) => None,
+        }
     }
 
     /// What kind of rule it is.
     #[must_use]
     pub fn kind(&self) -> RuleKind {
-        self.kind
+        match self {
+            RuleSubject::Named { kind, .. } => RuleKind::from(*kind),
+            RuleSubject::Builtin(rule) => RuleKind::from(*rule),
+        }
+    }
+}
+
+/// How a hold rule stood across the verification run.
+/// See [the module's example](crate::verify#examples).
+#[derive(Clone, Debug)]
+pub enum HoldOutcome {
+    /// Checked at least once, and no sequence broke it.
+    Checked {
+        /// How many states, steps, sequences or answers it was looked at in.
+        seen: NonZeroUsize,
+    },
+    /// No sequence run looked at it.
+    Unseen,
+    /// A sequence broke it.
+    Broken {
+        /// How many states, steps, sequences or answers it was looked at in.
+        seen: usize,
+        /// The shortest sequence found that breaks it.
+        breach: Box<Breach>,
+    },
+}
+
+impl HoldOutcome {
+    pub(in crate::verify) fn from_parts(seen: usize, breach: Option<Breach>) -> Self {
+        match (breach, NonZeroUsize::new(seen)) {
+            (Some(breach), _) => HoldOutcome::Broken { seen, breach: Box::new(breach) },
+            (None, Some(seen)) => HoldOutcome::Checked { seen },
+            (None, None) => HoldOutcome::Unseen,
+        }
+    }
+}
+
+/// One rule, and how far it is known to hold. See [the module's example](crate::verify#examples).
+#[derive(Clone, Debug)]
+pub enum Rule {
+    /// A rule that must always hold (named or built-in).
+    Hold {
+        /// Which rule was checked.
+        subject: RuleSubject,
+        /// Whether it held, was unseen, or broke.
+        outcome: HoldOutcome,
+    },
+    /// A `sometimes` rule that at least one sequence must reach.
+    Sometimes {
+        /// The rule's id.
+        id: RuleId,
+        /// How many times a sequence reached it.
+        reached: usize,
+    },
+}
+
+impl Rule {
+    pub(in crate::verify) fn named(
+        id: RuleId,
+        kind: NamedRuleKind,
+        seen: usize,
+        breach: Option<Breach>,
+    ) -> Self {
+        Rule::Hold {
+            subject: RuleSubject::Named { id, kind },
+            outcome: HoldOutcome::from_parts(seen, breach),
+        }
+    }
+
+    pub(in crate::verify) fn builtin(
+        rule: BuiltinRule,
+        seen: usize,
+        breach: Option<Breach>,
+    ) -> Self {
+        Rule::Hold {
+            subject: RuleSubject::Builtin(rule),
+            outcome: HoldOutcome::from_parts(seen, breach),
+        }
+    }
+
+    pub(in crate::verify) fn sometimes(id: RuleId, reached: usize) -> Self {
+        Rule::Sometimes { id, reached }
+    }
+
+    /// `Account.NeverOverdrawn`, `Bank.NoTransferLeftPending`, or a driver's invariant by its
+    /// name; none for what every model or system keeps, which its kind names.
+    #[must_use]
+    pub fn id(&self) -> Option<&RuleId> {
+        match self {
+            Rule::Hold { subject, .. } => subject.id(),
+            Rule::Sometimes { id, .. } => Some(id),
+        }
+    }
+
+    /// What kind of rule it is.
+    #[must_use]
+    pub fn kind(&self) -> RuleKind {
+        match self {
+            Rule::Hold { subject, .. } => subject.kind(),
+            Rule::Sometimes { .. } => RuleKind::Sometimes,
+        }
     }
 
     /// How far it is known to hold.
     #[must_use]
     pub fn standing(&self) -> Standing {
-        self.standing
+        match self {
+            Rule::Hold { outcome: HoldOutcome::Checked { .. }, .. } => Standing::Checked,
+            Rule::Hold { outcome: HoldOutcome::Unseen, .. } => Standing::Unseen,
+            Rule::Hold { outcome: HoldOutcome::Broken { .. }, .. } => Standing::Broken,
+            Rule::Sometimes { reached: 0, .. } => Standing::Unreached,
+            Rule::Sometimes { .. } => Standing::Reached,
+        }
     }
 
     /// How many states, steps, sequences or answers it was looked at in.
     #[must_use]
     pub fn seen(&self) -> usize {
-        self.seen
+        match self {
+            Rule::Hold { outcome: HoldOutcome::Checked { seen }, .. } => seen.get(),
+            Rule::Hold { outcome: HoldOutcome::Unseen, .. } => 0,
+            Rule::Hold { outcome: HoldOutcome::Broken { seen, .. }, .. } => *seen,
+            Rule::Sometimes { reached, .. } => *reached,
+        }
     }
 
     /// For a rule a sequence breaks: the shortest sequence found that does.
     #[must_use]
     pub fn breach(&self) -> Option<&Breach> {
-        self.breach.as_ref()
+        match self {
+            Rule::Hold { outcome: HoldOutcome::Broken { breach, .. }, .. } => Some(breach),
+            _ => None,
+        }
     }
 
     pub(in crate::verify) fn title(&self) -> String {
-        match &self.id {
-            Some(id) => format!("{id} ({})", self.kind),
-            None => self.kind.to_string(),
+        match self.id() {
+            Some(id) => format!("{id} ({})", self.kind()),
+            None => self.kind().to_string(),
         }
     }
 }
@@ -154,11 +354,7 @@ pub struct Breach {
     detail: String,
     commands: usize,
     found: Found,
-    answered: Option<Answered>,
     sequence: Sequence,
-    /// Whether the sequence ran a reaction behind one that was ready before
-    /// it, which its story, pasted, does not.
-    out_of_order: bool,
 }
 
 impl Breach {
@@ -167,23 +363,13 @@ impl Breach {
         commands: usize,
         found: Found,
         steps: Vec<ScriptStep>,
+        out_of_order: bool,
     ) -> Breach {
-        Breach {
-            detail,
-            commands,
-            found,
-            answered: None,
-            sequence: Sequence::Model(steps),
-            out_of_order: false,
-        }
-    }
-
-    pub(in crate::verify) fn out_of_order(self, out_of_order: bool) -> Breach {
-        Breach { out_of_order, ..self }
+        Breach { detail, commands, found, sequence: Sequence::Model { steps, out_of_order } }
     }
 
     pub(in crate::verify) fn ran_out_of_order(&self) -> bool {
-        self.out_of_order
+        self.sequence.out_of_order()
     }
 
     /// Whether a policy handled its event again in the sequence, which its story, pasted, does not.
@@ -198,14 +384,7 @@ impl Breach {
         answered: Option<Answered>,
         steps: Vec<ScriptStep>,
     ) -> Breach {
-        Breach {
-            detail,
-            commands,
-            found,
-            answered,
-            sequence: Sequence::Driver(steps),
-            out_of_order: false,
-        }
+        Breach { detail, commands, found, sequence: Sequence::Driver { steps, answered } }
     }
 
     /// What was wrong when it broke: the rule's `Err`, the defect.
@@ -229,7 +408,7 @@ impl Breach {
     /// For a divergence of a driver's system from its reference: what each answered.
     #[must_use]
     pub fn answered(&self) -> Option<&Answered> {
-        self.answered.as_ref()
+        self.sequence.answered()
     }
 
     /// The sequence, as the steps of a story that does it again.
@@ -246,12 +425,23 @@ impl Breach {
 pub enum Sequence {
     /// A model's: on the model in memory, it sends each command, answers each call, and asserts
     /// what each set off, up to where the rule breaks.
-    Model(Vec<ScriptStep>),
+    Model {
+        /// The steps of the story, in order.
+        steps: Vec<ScriptStep>,
+        /// Whether the sequence ran a reaction behind one that was ready before
+        /// it, which its story, pasted, does not.
+        out_of_order: bool,
+    },
     /// A driver's: it provides what the verification provided, sends each command and asserts
     /// what the system answered (for a divergence, what the reference answered), and ends with
     /// the step that fails against the system: the invariant's `holds_as_provided`, the command
     /// or query that died or diverged.
-    Driver(Vec<ScriptStep>),
+    Driver {
+        /// The steps of the story, in order.
+        steps: Vec<ScriptStep>,
+        /// For a divergence of a driver's system from its reference: what each answered.
+        answered: Option<Answered>,
+    },
 }
 
 impl Sequence {
@@ -259,14 +449,38 @@ impl Sequence {
     #[must_use]
     pub fn steps(&self) -> &[ScriptStep] {
         match self {
-            Sequence::Model(steps) | Sequence::Driver(steps) => steps,
+            Sequence::Model { steps, .. } | Sequence::Driver { steps, .. } => steps,
+        }
+    }
+
+    /// Whether a model sequence ran a reaction behind one that was ready before it.
+    #[must_use]
+    pub fn out_of_order(&self) -> bool {
+        match self {
+            Sequence::Model { out_of_order, .. } => *out_of_order,
+            Sequence::Driver { .. } => false,
+        }
+    }
+
+    /// For a divergence of a driver's system from its reference: what each answered.
+    #[must_use]
+    pub fn answered(&self) -> Option<&Answered> {
+        match self {
+            Sequence::Driver { answered, .. } => answered.as_ref(),
+            Sequence::Model { .. } => None,
         }
     }
 }
 
 impl fmt::Display for Sequence {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&story_lines(self.steps(), "").collect::<Vec<_>>().join("\n"))
+        for (i, line) in story_lines(self.steps(), "").enumerate() {
+            if i > 0 {
+                f.write_str("\n")?;
+            }
+            f.write_str(&line)?;
+        }
+        Ok(())
     }
 }
 

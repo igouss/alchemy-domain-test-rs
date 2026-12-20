@@ -8,7 +8,7 @@ use std::time::Duration;
 
 /// What a `holds` step's probe asks the system's queries with. See [the verify module's
 /// example](crate::verify#examples).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Probing {
     /// `.holds`: what the story carries.
     Carried,
@@ -68,8 +68,6 @@ pub enum ScriptStep {
         query: String,
         /// The query's input, as it is written.
         input: String,
-        /// The page it reads, if it reads one.
-        page: Option<PageOptions>,
         /// What it expects.
         expects: Expects,
     },
@@ -163,9 +161,7 @@ impl fmt::Display for ScriptStep {
             }
             ScriptStep::Rejection(rejection) => write!(f, ".rejected({rejection})"),
             ScriptStep::Replied(reply) => write!(f, ".replied({reply})"),
-            ScriptStep::Query { query: name, input, page, expects } => {
-                query(f, name, input, page.as_ref(), expects)
-            }
+            ScriptStep::Query { query: name, input, expects } => query(f, name, input, expects),
             ScriptStep::ClockText(text) => write!(f, ".clock({text:?})"),
             ScriptStep::Advance(by) => write!(f, ".advance({})", duration(*by)),
             ScriptStep::Holds { name, probing } => {
@@ -205,55 +201,67 @@ impl fmt::Display for ScriptStep {
     }
 }
 
-/// What a query step expects: each value as it is written, or `None` for a check only code
-/// can say (a comment). See [`Story`'s example](crate::Story#examples).
+/// A value written in a [`ScriptStep`]: its Rust code, or a placeholder for a check only code can say.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WrittenValue {
+    /// The value, written as Rust code.
+    Code(String),
+    /// A check that only Rust code can say, rendered as a placeholder comment.
+    Check,
+}
+
+impl WrittenValue {
+    fn as_code(&self) -> &str {
+        match self {
+            WrittenValue::Code(code) => code,
+            WrittenValue::Check => "/* a check */",
+        }
+    }
+}
+
+/// What a query step expects, together with the page options it reads.
+/// See [`Story`'s example](crate::Story#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Expects {
-    /// An answer: `.query`.
-    Answer(Option<String>),
+    /// An answer: `.query` or `.query_page`.
+    Answer {
+        /// The page it reads, if it reads one.
+        page: Option<PageOptions>,
+        /// The expected answer, or a check only code can say.
+        expected: WrittenValue,
+    },
     /// Rows of type `row`, one each: `.query_rows`.
     Rows {
+        /// The page it reads.
+        page: PageOptions,
         /// The row's type.
         row: String,
         /// The rows, in order.
-        rows: Vec<Option<String>>,
+        rows: Vec<WrittenValue>,
     },
-    /// An answer a check holds: `.query_is`.
-    Holds,
-    /// A rejection, which the next step holds: `.query_rejected`.
-    Rejection,
+    /// An answer a check holds: `.query_is` or `.query_page_is`.
+    Holds {
+        /// The page it reads, if it reads one.
+        page: Option<PageOptions>,
+    },
+    /// A rejection, which the next step holds: `.query_rejected` or `.query_page_rejected`.
+    Rejection {
+        /// The page it reads, if it reads one.
+        page: Option<PageOptions>,
+    },
 }
 
-fn query(
-    f: &mut fmt::Formatter<'_>,
-    name: &str,
-    input: &str,
-    page: Option<&PageOptions>,
-    expects: &Expects,
-) -> fmt::Result {
-    let paged = page.is_some();
-    let method = match expects {
-        Expects::Answer(_) => {
-            if paged {
-                "query_page"
-            } else {
-                "query"
-            }
+fn query(f: &mut fmt::Formatter<'_>, name: &str, input: &str, expects: &Expects) -> fmt::Result {
+    let (method, page) = match expects {
+        Expects::Answer { page, .. } => {
+            (if page.is_some() { "query_page" } else { "query" }, page.as_ref())
         }
-        Expects::Rows { .. } => "query_rows",
-        Expects::Holds => {
-            if paged {
-                "query_page_is"
-            } else {
-                "query_is"
-            }
+        Expects::Rows { page, .. } => ("query_rows", Some(page)),
+        Expects::Holds { page } => {
+            (if page.is_some() { "query_page_is" } else { "query_is" }, page.as_ref())
         }
-        Expects::Rejection => {
-            if paged {
-                "query_page_rejected"
-            } else {
-                "query_rejected"
-            }
+        Expects::Rejection { page } => {
+            (if page.is_some() { "query_page_rejected" } else { "query_rejected" }, page.as_ref())
         }
     };
     write!(f, ".{method}({name}, {input}")?;
@@ -267,10 +275,10 @@ fn query(
         }
     }
     match expects {
-        Expects::Answer(value) => {
-            write!(f, ", {})", value.as_deref().unwrap_or("/* a check */"))
+        Expects::Answer { expected, .. } => {
+            write!(f, ", {})", expected.as_code())
         }
-        Expects::Rows { row, rows } if rows.is_empty() => {
+        Expects::Rows { row, rows, .. } if rows.is_empty() => {
             write!(f, ", [] as [{row}; 0])")
         }
         Expects::Rows { rows, .. } => {
@@ -279,12 +287,12 @@ fn query(
                 if i > 0 {
                     f.write_str(", ")?;
                 }
-                f.write_str(value.as_deref().unwrap_or("/* a check */"))?;
+                f.write_str(value.as_code())?;
             }
             f.write_str("])")
         }
-        Expects::Holds => f.write_str(", /* a check */)"),
-        Expects::Rejection => f.write_str(")"),
+        Expects::Holds { .. } => f.write_str(", /* a check */)"),
+        Expects::Rejection { .. } => f.write_str(")"),
     }
 }
 

@@ -4,6 +4,7 @@ use crate::Defect;
 use crate::Timestamp;
 use crate::block::{Name, StreamRef};
 use crate::runtime::{InOrder, Unsettled, drive};
+use std::cell::Cell;
 use std::future::poll_fn;
 use std::task::Poll;
 use std::time::Duration;
@@ -12,7 +13,7 @@ use super::{Failure, Host, HostError};
 
 /// A saga run that died (upstream's `Control.deaths`).
 /// See [the module's example](crate::host#examples).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SagaDeath {
     /// The saga the run is of.
@@ -34,6 +35,15 @@ pub struct Committed {
     pub seq: u64,
 }
 
+/// Resets [`Host::driving`] when a poll exits, including on panic unwind.
+struct DriveGuard<'a>(&'a Cell<bool>);
+
+impl Drop for DriveGuard<'_> {
+    fn drop(&mut self) {
+        self.0.set(false);
+    }
+}
+
 impl Host {
     /// The time on its clock.
     #[must_use]
@@ -46,17 +56,17 @@ impl Host {
     /// # Errors
     /// `at` is earlier than now: the clock only moves forward.
     pub fn set_clock(&self, at: Timestamp) -> Result<(), HostError> {
-        let mut inner = self.rt.state_mut();
-        if at < inner.now {
-            return Err(HostError::ClockMovedBack { now: inner.now, at });
+        let now = self.rt.now();
+        if at < now {
+            return Err(HostError::ClockMovedBack { now, at });
         }
-        inner.set_clock(&self.rt.setup, at);
+        self.rt.state_mut().set_clock(&self.rt, at);
         Ok(())
     }
 
     /// Move the clock forward. Nothing falls due until the host settles.
     pub fn advance(&self, by: Duration) {
-        self.rt.state_mut().advance(&self.rt.setup, by);
+        self.rt.state_mut().advance(&self.rt, by);
     }
 
     /// When the next thing falls due: the earliest scheduled command, a
@@ -84,13 +94,33 @@ impl Host {
             if self.driving.replace(true) {
                 return Poll::Ready(Err(HostError::Reentered));
             }
-            let polled = drive(&self.rt, &mut scheduler, cx);
-            self.driving.set(false);
-            polled.map_err(Unsettled::host)
+            let _guard = DriveGuard(&self.driving);
+            drive(&self.rt, &mut scheduler, cx).map_err(Unsettled::host)
         })
         .await;
         self.wake();
         settled
+    }
+
+    /// Current counts of recorded failures and saga deaths, in a single borrow.
+    pub(crate) fn failure_and_death_counts(&self) -> (usize, usize) {
+        let inner = self.rt.state();
+        (inner.failures.len(), inner.deaths.len())
+    }
+
+    /// The first failure or saga death recorded after the given counts, if any.
+    pub(crate) fn first_new_fault(&self, failures: usize, deaths: usize) -> Option<Defect> {
+        let inner = self.rt.state();
+        if let Some(failure) = inner.failures.get(failures) {
+            return Some(Defect::new(format!("what it set off failed: {failure}")));
+        }
+        if let Some(death) = inner.deaths.get(deaths) {
+            return Some(Defect::new(format!(
+                "what it set off failed: saga {} run {} died with {}",
+                death.run.saga, death.run.key, death.defect
+            )));
+        }
+        None
     }
 
     /// Every failure of the run so far, oldest first: a policy's reaction,

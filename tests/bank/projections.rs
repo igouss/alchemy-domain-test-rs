@@ -25,7 +25,7 @@ fn routes_inputs_to_keys_and_writes_a_store_you_own() {
         .when(DepositMoney { account_id: "sam-1", amount: 50 })
         .then(&sam, [AccountEvent::MoneyDeposited { amount: 50, balance_after: 50 }])
         .given(
-            &Transfer::at("t-1"),
+            Transfer::at("t-1"),
             [TransferEvent::Requested {
                 from: "sam-1",
                 to: "kim-1",
@@ -66,7 +66,7 @@ fn routes_inputs_to_keys_and_writes_a_store_you_own() {
 fn history_reaches_projections() {
     Story::new()
         .given(
-            &Account::at("sam-1"),
+            Account::at("sam-1"),
             [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }],
         )
         .resource::<LedgerStore>(|ledger| {
@@ -206,7 +206,7 @@ fn a_rule_reads_a_stream() {
         .unwrap();
     Story::new()
         .given(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [opened_by("ann"), AccountEvent::MoneyDeposited { amount: 7, balance_after: 7 }],
         )
         .streamed(
@@ -272,7 +272,7 @@ fn a_stream_step_shows_what_it_expected_and_what_was_appended() {
         )
         .outcome_on(&in_memory())
         .unwrap_err();
-    assert_eq!(failure.step(), 2);
+    assert_eq!(failure.step(), Some(2));
     assert_eq!(
         failure.reason(),
         "Streamed: on BalanceCard/sam-1\n  expected [BalanceCardEvent::BalanceChanged { balance: 6, movements: 1 }]\n  actual   [BalanceCardEvent::BalanceChanged { balance: 5, movements: 1 }]"
@@ -313,7 +313,7 @@ struct LargeMovementLog {
 
 impl Projects<Emitted<LargeMovements>> for LargeMovementLog {
     fn project(
-        &self,
+        &mut self,
         input: &Fold<'_, Emitted<LargeMovements>>,
         _: &mut StreamWrites,
     ) -> Result<(), Defect> {
@@ -373,7 +373,7 @@ impl Projects<Emitted<LargeMovements>> for AllLargeMovements {
     }
 
     fn project(
-        &self,
+        &mut self,
         input: &Fold<'_, Emitted<LargeMovements>>,
         _: &mut StreamWrites,
     ) -> Result<(), Defect> {
@@ -397,7 +397,7 @@ fn a_views_event_carries_its_number_among_its_keys_emissions() {
         .unwrap();
     Story::new()
         .given(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [
                 opened_by("ann"),
                 AccountEvent::MoneyDeposited { amount: 2000, balance_after: 2000 },
@@ -405,7 +405,7 @@ fn a_views_event_carries_its_number_among_its_keys_emissions() {
             ],
         )
         .given(
-            &Account::at("a-2"),
+            Account::at("a-2"),
             [opened_by("bob"), AccountEvent::MoneyDeposited { amount: 4000, balance_after: 4000 }],
         )
         .resource::<Emissions>(|emissions| {

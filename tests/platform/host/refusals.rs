@@ -15,7 +15,7 @@ use std::rc::Rc;
 struct DirectoryWithout;
 
 impl Projects<Customer> for DirectoryWithout {
-    fn project(&self, _: &Fold<'_, Customer>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&mut self, _: &Fold<'_, Customer>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }

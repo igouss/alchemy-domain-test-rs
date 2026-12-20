@@ -71,7 +71,7 @@ pub struct PageRequest {
 }
 
 /// A page of a paged query's rows. See [the module's example](crate::query#examples).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Page<Row> {
     /// The page's rows, in the store's order: at most the `take` asked for.
@@ -81,13 +81,19 @@ pub struct Page<Row> {
     pub cursor: Option<String>,
 }
 
+impl<Row> Default for Page<Row> {
+    fn default() -> Self {
+        Page { entries: Vec::new(), cursor: None }
+    }
+}
+
 /// How a story asks a paged query: from which cursor, and how many rows.
 /// See [the module's example](crate::query#examples).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct PageOptions {
     pub(crate) after: Option<String>,
-    pub(crate) take: Option<i64>,
+    pub(crate) take: Option<u32>,
 }
 
 impl PageOptions {
@@ -104,9 +110,9 @@ impl PageOptions {
         self
     }
 
-    /// This many rows, clamped to the query's limits.
+    /// This many rows, clamped to the query's limits (at least 1).
     #[must_use]
-    pub fn take(mut self, take: i64) -> Self {
+    pub fn take(mut self, take: u32) -> Self {
         self.take = Some(take);
         self
     }
@@ -118,7 +124,7 @@ impl PageOptions {
         let max = max_take.max(1);
         let take = match self.take {
             None => default_take.clamp(1, max),
-            Some(take) => u32::try_from(take.clamp(1, i64::from(max))).unwrap_or(max),
+            Some(take) => take.clamp(1, max),
         };
         PageRequest { after: self.after.clone(), take }
     }

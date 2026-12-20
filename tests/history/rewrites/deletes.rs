@@ -72,7 +72,7 @@ fn a_delete_breaks_no_invariant_where_a_rewrite_leaving_the_same_state_is_refuse
         .rewrite(&tally, Uncount)
         .outcome_on(&tallies())
         .expect_err("the rewrite is refused");
-    assert_eq!(failed.step(), 2);
+    assert_eq!(failed.step(), Some(2));
     assert_eq!(
         failed.reason(),
         "Rewrite: Uncount would leave Tally/t-1 breaking its invariant 'CountedOnce'"

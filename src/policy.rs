@@ -234,10 +234,7 @@ pub(crate) mod sealed {
     /// The sources a policy `P` reacts to, as its `Sources` lists them, and
     /// how it reacts to each.
     #[derive(Debug)]
-    pub struct PolicySources<P> {
-        pub(super) sources: Vec<PolicySourceSpec>,
-        pub(super) on: Vec<ReactOn<P>>,
-    }
+    pub struct PolicySources<P>(pub(super) Vec<(PolicySourceSpec, ReactOn<P>)>);
 }
 
 fn policy_source<P: Reacts<S>, S: Source>() -> PolicySourceSpec {
@@ -251,10 +248,7 @@ macro_rules! reacted_to_by {
     ($($s:ident)*) => {
         impl<P: $(Reacts<$s> +)*, $($s: Source),*> sealed::ReactedToBy<P> for ($($s,)*) {
             fn sources() -> sealed::PolicySources<P> {
-                sealed::PolicySources {
-                    sources: vec![$(policy_source::<P, $s>()),*],
-                    on: vec![$(react_on::<P, $s>),*],
-                }
+                sealed::PolicySources(vec![$((policy_source::<P, $s>(), react_on::<P, $s>)),*])
             }
         }
     };
@@ -264,10 +258,11 @@ tuples!(reacted_to_by);
 
 /// A source listed twice is the model's problem, as hosting finds it in any policy.
 pub(crate) fn policy_spec<P: Policy>(make: impl Fn(&mut Resources) -> P + 'static) -> PolicySpec {
-    let sources = <P::Sources as sealed::ReactedToBy<P>>::sources();
-    let on: Rc<[ReactOn<P>]> = sources.on.into();
+    let (sources, on): (Vec<_>, Vec<_>) =
+        <P::Sources as sealed::ReactedToBy<P>>::sources().0.into_iter().unzip();
+    let on: Rc<[ReactOn<P>]> = on.into();
     PolicySpec {
-        sources: sources.sources,
+        sources,
         ..PolicySpec::new(Name::of_static(P::NAME), move |resources| {
             let policy = Rc::new(make(resources));
             let on = on.clone();

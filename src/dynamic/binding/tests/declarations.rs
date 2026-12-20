@@ -9,7 +9,7 @@ use crate::block::{Name, Origin, StreamRef};
 use crate::dynamic::{
     AggregateSpec, BatchVal, CompactionHandler, CompactionSpec, DecisionSpec, Fault, Halt,
     ModelSpec, OperationRef, PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec, SagaHandler,
-    SagaSpec, StepVal, Val, ViewSourceSpec, ViewSpec,
+    SagaSpec, StepVal, Tags, Val, ViewSourceSpec, ViewSpec,
 };
 use crate::model::{BlockRef, Consumer, DefinitionProblem};
 use crate::rewrite::RewriteOptions;
@@ -144,8 +144,9 @@ fn declaring() -> AggregateSpec {
 
 /// A rewrite of `Counter` that turns each event into a `Loud`.
 fn louder() -> RewriteSpec {
-    RewriteSpec::new("Louder", "Counter")
-        .event(|_: &Val, event: &Val, _: &_| Ok(Ok(Some(msg("Loud", "c-1", of(event).n)))))
+    RewriteSpec::new("Louder", "Counter").event(Tags::Any, |_: &Val, event: &Val, _: &_| {
+        Ok(Ok(Some(msg("Loud", "c-1", of(event).n))))
+    })
 }
 
 /// Rolls an instance up into one `Loud`, which `Counter` does not declare.

@@ -22,7 +22,11 @@ fn balance_of(event: &AccountEvent) -> Option<i64> {
 struct Redrafted;
 
 impl Projects<Account> for Redrafted {
-    fn project(&self, input: &Fold<'_, Account>, writes: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(
+        &mut self,
+        input: &Fold<'_, Account>,
+        writes: &mut StreamWrites,
+    ) -> Result<(), Defect> {
         if let Some(balance) = balance_of(input.event) {
             writes
                 .append(BalanceCard, BalanceCardEvent::BalanceChanged { balance, movements: 0 })
@@ -34,11 +38,11 @@ impl Projects<Account> for Redrafted {
 
 impl Rewrites<Account> for Redrafted {
     fn rewrite(
-        &self,
+        &mut self,
         input: &Rewritten<'_, Account>,
         writes: &mut StreamWrites,
     ) -> Result<(), Defect> {
-        if let Some(balance) = input.after.and_then(balance_of) {
+        if let Some(balance) = input.change.after().and_then(balance_of) {
             writes
                 .replace(BalanceCard, [BalanceCardEvent::BalanceChanged { balance, movements: 2 }])
                 .append(BalanceCard, BalanceCardEvent::BalanceChanged { balance, movements: 3 });

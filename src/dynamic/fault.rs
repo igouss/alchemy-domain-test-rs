@@ -55,6 +55,12 @@ impl fmt::Debug for Fault {
     }
 }
 
+impl AsRef<str> for Fault {
+    fn as_ref(&self) -> &str {
+        &self.message
+    }
+}
+
 impl fmt::Display for Fault {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.message)

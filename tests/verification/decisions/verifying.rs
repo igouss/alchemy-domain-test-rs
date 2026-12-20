@@ -41,8 +41,7 @@ fn transfers_locked(file: &Path, mode: LockMode) -> Result<Report, NotVerified> 
     Verify::new(&in_memory())
         .commands([act(Deposit { account: "a", amount: 10 }), act(transfer(10))])
         .walks(0, 0)
-        .lock(file)
-        .lock_mode(mode)
+        .lock_with(file, mode)
         .run()
 }
 
@@ -144,8 +143,8 @@ fn a_story_holds_no_step_to_a_decisions_rule() {
     let model = Model::builder("Fees").aggregate(Purse).decision(Fee).build().unwrap();
     Story::new()
         .when(PayWithFee { from: "a", to: "b", amount: 1 })
-        .then(&Purse::at("a"), [PurseEvent::Paid { amount: 2 }])
-        .then(&Purse::at("b"), [PurseEvent::Got { amount: 1 }])
+        .then(Purse::at("a"), [PurseEvent::Paid { amount: 2 }])
+        .then(Purse::at("b"), [PurseEvent::Got { amount: 1 }])
         .check_on(&InMemory::new(model));
 }
 

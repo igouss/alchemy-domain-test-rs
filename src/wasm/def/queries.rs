@@ -1,5 +1,5 @@
 use crate::block::Name;
-use crate::dynamic::Wait;
+use crate::dynamic::{Key, Wait};
 use crate::wasm::js::{self, get, invalid};
 use js_sys::Function;
 use wasm_bindgen::JsValue;
@@ -27,9 +27,9 @@ fn wait(read: &JsValue, what: &str) -> Result<Wait, JsValue> {
         Ok(Some(Name::from(js::string(&name, &format!("{what}.{kind}"))?)))
     };
     match (named("projection")?, named("view")?, named("stream")?) {
-        (Some(name), None, None) => Ok(Wait::Projection(name)),
-        (None, Some(name), None) => Ok(Wait::View(name)),
-        (None, None, Some(name)) => Ok(Wait::Stream(name)),
+        (Some(name), None, None) => Ok(Wait::projection(Key::named(name))),
+        (None, Some(name), None) => Ok(Wait::view(Key::named(name))),
+        (None, None, Some(name)) => Ok(Wait::stream(Key::named(name))),
         _ => Err(invalid(format!(
             "{what} must be one of {{projection}}, {{view}} or {{stream}}, not {}",
             js::describe(read)

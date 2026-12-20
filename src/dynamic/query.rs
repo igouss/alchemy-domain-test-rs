@@ -1,6 +1,6 @@
 //! Queries: a question a client asks across keys, answered from a store.
 
-use super::{Fault, Val};
+use super::{Fault, Key, Val};
 use crate::Exit;
 use crate::Message;
 use crate::block::Name;
@@ -88,24 +88,43 @@ pub(crate) enum BuiltQuery {
     Paged(PagedQueryHandler),
 }
 
+/// What kind of read a query waits for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum WaitKind {
+    Projection,
+    View,
+    Stream,
+}
+
 /// A read a query waits for (upstream's `waitsFor`): one of the model's
-/// projections, views or streams, by name.
+/// projections, views or streams.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum Wait {
-    Projection(Name),
-    View(Name),
-    Stream(Name),
+pub(crate) struct Wait {
+    pub(crate) kind: WaitKind,
+    pub(crate) target: Key,
 }
 
 impl Wait {
+    pub(crate) fn projection(target: Key) -> Wait {
+        Wait { kind: WaitKind::Projection, target }
+    }
+
+    pub(crate) fn view(target: Key) -> Wait {
+        Wait { kind: WaitKind::View, target }
+    }
+
+    pub(crate) fn stream(target: Key) -> Wait {
+        Wait { kind: WaitKind::Stream, target }
+    }
+
     /// What it waits for, as a definition problem names it.
     pub(crate) fn block(&self) -> BlockRef {
-        let (kind, name) = match self {
-            Wait::Projection(name) => (BlockKind::Projection, name),
-            Wait::View(name) => (BlockKind::View, name),
-            Wait::Stream(name) => (BlockKind::Stream, name),
+        let kind = match self.kind {
+            WaitKind::Projection => BlockKind::Projection,
+            WaitKind::View => BlockKind::View,
+            WaitKind::Stream => BlockKind::Stream,
         };
-        BlockRef::new(kind, name)
+        BlockRef::new(kind, self.target.name())
     }
 }
 
@@ -114,8 +133,8 @@ pub(crate) struct QuerySpec {
     pub(crate) name: Name,
     /// The Rust type it was lowered from.
     pub(crate) ty: Option<TypeId>,
-    /// What it waits for, each with the Rust type it was declared by.
-    pub(crate) waits: Vec<(Wait, Option<TypeId>)>,
+    /// What it waits for.
+    pub(crate) waits: Vec<Wait>,
     pub(crate) context: Vec<ContextKey>,
     pub(crate) build: QueryBuild,
 }

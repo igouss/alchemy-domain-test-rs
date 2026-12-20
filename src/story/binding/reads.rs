@@ -4,8 +4,8 @@ use crate::dynamic::{EmissionVal, Key, StreamSpec, Val};
 use crate::message::short_type_name;
 use crate::query::PageOptions;
 use crate::story::{
-    Check, DynStory, Expecting, QueryExpect, QueryStep, StepFailed, StreamId, Violation, answered,
-    rows_of,
+    Check, DynStory, QueryExpect, QueryStep, StepFailed, StreamId, ViewExpect, Violation,
+    rows_extract,
 };
 use std::rc::Rc;
 
@@ -17,12 +17,12 @@ impl DynStory {
 
     /// A view key's state passes `check`.
     pub(crate) fn view(self, view: impl Into<Name>, key: &str, check: Check) -> Self {
-        self.view_on(Key::named(view), key, Some(check))
+        self.view_on(Key::named(view), key, ViewExpect::Exists(check))
     }
 
     /// No event has reached this view key.
     pub(crate) fn view_none(self, view: impl Into<Name>, key: &str) -> Self {
-        self.view_on(Key::named(view), key, None)
+        self.view_on(Key::named(view), key, ViewExpect::Absent)
     }
 
     /// Every event a view key has emitted, in order: each passes the check
@@ -73,14 +73,11 @@ impl DynStory {
         page: PageOptions,
         check: Check,
     ) -> Self {
-        let (shown, expect) = answered(check.clone());
         self.asking(QueryStep {
             query: Key::named(query),
             input,
             page: Some(page),
-            expecting: Expecting::Answer(check),
-            shown,
-            expect,
+            expect: QueryExpect::Answer(check),
             carried: None,
         })
     }
@@ -95,15 +92,15 @@ impl DynStory {
         page: PageOptions,
         rows: impl IntoIterator<Item = Check>,
     ) -> Self {
-        let checks: Vec<Check> = rows.into_iter().collect();
-        let (shown, expect) = rows_of::<Row>(checks.clone());
         self.asking(QueryStep {
             query: Key::named(query),
             input,
             page: Some(page),
-            expecting: Expecting::Rows { row: short_type_name::<Row>(), checks },
-            shown: Some(shown),
-            expect,
+            expect: QueryExpect::Rows {
+                row: short_type_name::<Row>(),
+                checks: rows.into_iter().collect(),
+                extract: rows_extract::<Row>(),
+            },
             carried: None,
         })
     }
@@ -120,8 +117,6 @@ impl DynStory {
             query: Key::named(query),
             input,
             page: Some(page),
-            expecting: Expecting::Holds,
-            shown: None,
             expect: checked(check),
             carried: None,
         })
@@ -139,8 +134,6 @@ impl DynStory {
             query: Key::named(query),
             input,
             page: Some(page),
-            expecting: Expecting::Rejection,
-            shown: None,
             expect: QueryExpect::Rejection,
             carried: None,
         })
@@ -148,7 +141,7 @@ impl DynStory {
 }
 
 fn checked(check: impl Fn(&Val) -> Result<(), Violation> + 'static) -> QueryExpect {
-    QueryExpect::Answer(Rc::new(move |_, actual, _, fail: &dyn Fn(String) -> StepFailed| {
+    QueryExpect::Holds(Rc::new(move |_, actual, _, fail: &dyn Fn(String) -> StepFailed| {
         check(actual).map_err(|why| fail(why.to_string()))
     }))
 }

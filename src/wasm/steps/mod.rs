@@ -102,12 +102,12 @@ fn partial(expected: JsVal) -> Check {
 
 /// The check a step gives: `expected` (equal), `partial`, or `check` (a predicate).
 fn check(step: &JsValue) -> Result<Check, JsValue> {
-    let given: Vec<&str> =
-        ["expected", "partial", "check"].into_iter().filter(|key| has(step, key)).collect();
-    match given.as_slice() {
-        ["expected"] => value(step, "expected").map(|expected| Check::equals(Val::new(expected))),
-        ["partial"] => value(step, "partial").map(partial),
-        ["check"] => {
+    match (has(step, "expected"), has(step, "partial"), has(step, "check")) {
+        (true, false, false) => {
+            value(step, "expected").map(|expected| Check::equals(Val::new(expected)))
+        }
+        (false, true, false) => value(step, "partial").map(partial),
+        (false, false, true) => {
             js::function(&get(step, "check"), "check").map(|check| Check::holds(predicate(check)))
         }
         _ => Err(invalid("give one of expected, partial or check")),

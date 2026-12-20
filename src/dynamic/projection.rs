@@ -2,16 +2,26 @@
 
 use super::declared::Tags;
 use super::view::{DeliveryVal, KeysOf, by_source_id};
-use super::{Fault, ReadGuard, Val};
+use super::{Fault, ReadGuard, Val, ValidatedRead};
 use crate::Defect;
 use crate::Envelope;
 use crate::Timestamp;
 use crate::block::{Name, Origin, StreamRef};
+use crate::projection::RewriteChange;
 use crate::resources::Resources;
 use crate::stream::StreamWrites;
 use crate::view::To;
 use std::any::TypeId;
 use std::rc::Rc;
+
+/// A checked stream in a built model: its read guard, if any, is validated.
+#[derive(Clone, Debug)]
+pub(crate) struct StreamDef {
+    pub(crate) name: Name,
+    pub(crate) ty: Option<TypeId>,
+    /// Who may read it, judged on a key's latest entry.
+    pub(crate) guard: Option<ValidatedRead<EntryVal>>,
+}
 
 /// A keyed, append-only log a projection writes. Two are the same stream
 /// when their names and types are.
@@ -72,12 +82,8 @@ pub(crate) struct RewrittenVal<'a> {
     pub source: &'a StreamRef,
     /// Where the event was recorded, as the projection was given it.
     pub envelope: Envelope<'a>,
-    /// The event as it was given; `None`: the rewrite moved it to this route.
-    pub before: Option<&'a Val>,
-    /// The event as it is now; `None`: the key is no longer given it on this route.
-    pub after: Option<&'a Val>,
-    /// The source's state after the event as it is now; `None` when the event is gone.
-    pub state: Option<&'a Val>,
+    /// What changed for this route: added to it, replaced on it, or removed from it.
+    pub change: RewriteChange<'a, Val, Val>,
     /// The row's place in its key's input log, from 1: after every input the
     /// key was given before the rewrite.
     pub position: u64,
@@ -100,14 +106,14 @@ pub(crate) trait ProjectionHandler {
     ///
     /// # Errors
     /// The host's fault, which halts the run.
-    fn project(&self, run: &mut [Handed<InputVal<'_>>]) -> Handled;
+    fn project(&mut self, run: &mut [Handed<InputVal<'_>>]) -> Handled;
 
     /// Follow a run of rewritten inputs, each of a source it follows, in
     /// order, then end the run.
     ///
     /// # Errors
     /// The host's fault, which halts the run.
-    fn rewrite(&self, run: &mut [Handed<RewrittenVal<'_>>]) -> Handled;
+    fn rewrite(&mut self, run: &mut [Handed<RewrittenVal<'_>>]) -> Handled;
 }
 
 /// One input of a run, of the source at `source`, with what its handler
@@ -144,7 +150,7 @@ pub(crate) fn each<I>(
 
 /// Builds a projection's handler for one run, over the run's resources.
 pub(crate) type BuildProjection =
-    Rc<dyn Fn(&mut Resources) -> Result<Rc<dyn ProjectionHandler>, Fault>>;
+    Rc<dyn Fn(&mut Resources) -> Result<Box<dyn ProjectionHandler>, Fault>>;
 
 #[derive(Clone)]
 pub(crate) struct ProjectionSourceSpec {
@@ -214,7 +220,7 @@ impl std::fmt::Debug for ProjectionSpec {
 impl ProjectionSpec {
     pub(crate) fn new(
         name: impl Into<Name>,
-        build: impl Fn(&mut Resources) -> Result<Rc<dyn ProjectionHandler>, Fault> + 'static,
+        build: impl Fn(&mut Resources) -> Result<Box<dyn ProjectionHandler>, Fault> + 'static,
     ) -> ProjectionSpec {
         ProjectionSpec {
             name: name.into(),

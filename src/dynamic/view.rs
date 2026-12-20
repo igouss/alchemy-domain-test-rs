@@ -2,7 +2,7 @@
 //! aggregates and of other views, and emitting events of their own.
 
 use super::declared::Tags;
-use super::{Fault, ReadGuard, Val};
+use super::{Fault, ReadGuard, Val, ValidatedRead};
 use crate::Envelope;
 use crate::block::{Name, Origin, StreamRef};
 use crate::view::To;
@@ -128,6 +128,20 @@ impl ViewSourceSpec {
         self.emit = Rc::new(emit);
         self
     }
+}
+
+/// A checked view in a built model: its read guard, if any, is validated.
+#[derive(Debug, Clone)]
+pub(crate) struct ViewDef {
+    pub(crate) name: Name,
+    /// The Rust type it was lowered from.
+    pub(crate) ty: Option<TypeId>,
+    /// The state of a new key; `None`: it keeps none (each key's state is `()`).
+    pub(crate) initial: Option<Val>,
+    pub(crate) declares: Tags,
+    pub(crate) sources: Vec<ViewSourceSpec>,
+    /// Who may read it, judged on a key's state.
+    pub(crate) guard: Option<ValidatedRead<Val>>,
 }
 
 /// A view, as the dynamic layer holds it.

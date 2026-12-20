@@ -12,7 +12,7 @@ fn a_customer_opens_an_account_for_themselves() {
     Story::new()
         .provide(CurrentActor::Customer("c-1"))
         .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })
-        .then(&Account::at("a-1"), [opened("c-1")])
+        .then(Account::at("a-1"), [opened("c-1")])
         .view_is(AccountSummary, "a-1", |summary| {
             summary.customer_id == Some(String::from("c-1"))
                 && summary.owner == Some(String::from("sam"))
@@ -26,7 +26,7 @@ fn a_customer_opens_an_account_for_themselves() {
 #[story]
 fn an_account_id_is_opened_once() {
     Story::new()
-        .given(&Account::at("a-1"), [opened("c-1")])
+        .given(Account::at("a-1"), [opened("c-1")])
         .provide(CurrentActor::Customer("c-2"))
         .when(OpenAccount { account_id: "a-1", owner: "alex", tax_id: "tax-alex" })
         .rejected(OpenRejection::AlreadyOpen)
@@ -74,7 +74,7 @@ fn deposits_and_withdrawals_reply_with_the_new_balance() {
 fn an_overdraft_is_rejected_with_the_balance() {
     Story::new()
         .given(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [opened("c-1"), AccountEvent::MoneyDeposited { amount: 50, balance_after: 50 }],
         )
         .provide(CurrentActor::Customer("c-1"))
@@ -115,7 +115,7 @@ fn withdraw_replies_with_the_new_balance_and_updates_projections() {
 fn an_unasserted_rejection_fails_the_story() {
     let failed = Story::new()
         .given(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [opened("c-1"), AccountEvent::MoneyDeposited { amount: 1, balance_after: 1 }],
         )
         .provide(CurrentActor::Customer("c-1"))
@@ -133,7 +133,7 @@ fn an_unasserted_rejection_fails_the_story() {
 #[story]
 fn a_customer_cant_touch_someone_elses_account() {
     Story::new()
-        .given(&Account::at("a-1"), [opened("c-1")])
+        .given(Account::at("a-1"), [opened("c-1")])
         .provide(CurrentActor::Customer("c-2"))
         .when(DepositMoney { account_id: "a-1", amount: 10 })
         .rejected(DepositRejection::NotOwner)
@@ -146,7 +146,7 @@ fn a_customer_cant_touch_someone_elses_account() {
 fn a_customer_cant_withdraw_from_someone_elses_account() {
     Story::new()
         .given(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [opened("c-1"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
         )
         .provide(CurrentActor::Customer("c-2"))
@@ -162,7 +162,7 @@ fn the_daily_limit_uses_the_story_clock() {
     Story::new()
         .clock("2026-10-09T09:00:00Z")
         .given(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [
                 opened("c-1"),
                 AccountEvent::MoneyDeposited { amount: 300_000, balance_after: 300_000 },
@@ -178,7 +178,7 @@ fn the_daily_limit_uses_the_story_clock() {
         .clock("2026-10-10T00:00:01Z")
         .when(WithdrawMoney { account_id: "a-1", amount: 30_000 })
         .then(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [
                 AccountEvent::MoneyWithdrawn { amount: 40_000, balance_after: 260_000 },
                 AccountEvent::MoneyWithdrawn { amount: 40_000, balance_after: 220_000 },

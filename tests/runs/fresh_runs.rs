@@ -103,7 +103,7 @@ pub(crate) struct Notes {
     pub rows: Rc<Rows>,
 }
 impl Projects<Book> for Notes {
-    fn project(&self, input: &Fold<'_, Book>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&mut self, input: &Fold<'_, Book>, _: &mut StreamWrites) -> Result<(), Defect> {
         let row = format!("{}#{}", input.envelope.stream, input.envelope.seq);
         let mut rows = self.rows.0.borrow_mut();
         if rows.contains(&row) {
@@ -157,9 +157,9 @@ fn each_order_a_story_explores_writes_a_store_of_its_own() {
     assert_eq!(builds.get(), 0, "declaring the projection built none");
     Story::new()
         .when(Open { id: "d-1" })
-        .then(&Desk::at("d-1"), [DeskEvent::Opened])
+        .then(Desk::at("d-1"), [DeskEvent::Opened])
         .then(
-            &Book::at("all"),
+            Book::at("all"),
             [any_order([BookEvent::Noted { by: "First" }, BookEvent::Noted { by: "Second" }])],
         )
         .query(NoteCount, (), 2)
@@ -207,8 +207,8 @@ fn a_policy_is_built_afresh_for_each_run_and_never_to_declare_it() {
     // Two writers to the book: the story runs both orders, and in each the
     // policy has seen exactly one opening, the run's own.
     let scenario = || {
-        Story::new().when(Open { id: "d-1" }).then(&Desk::at("d-1"), [DeskEvent::Opened]).then(
-            &Book::at("all"),
+        Story::new().when(Open { id: "d-1" }).then(Desk::at("d-1"), [DeskEvent::Opened]).then(
+            Book::at("all"),
             [any_order([
                 BookEvent::Noted { by: "First" },
                 BookEvent::Noted { by: "Counting, opening 1" },
@@ -321,7 +321,7 @@ fn a_run_that_ends_with_a_saga_still_waiting_lets_go_of_what_it_built() {
     let live = Rc::new(Cell::new(0));
     Story::new()
         .when(Open { id: "d-1" })
-        .then(&Desk::at("d-1"), [DeskEvent::Opened])
+        .then(Desk::at("d-1"), [DeskEvent::Opened])
         .saga(Waits, "d-1", SagaStatus::Running)
         .check_on(&waiting(&live));
     assert_eq!(live.get(), 0, "the run's resources are dropped with it");

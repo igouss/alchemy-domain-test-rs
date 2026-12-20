@@ -309,5 +309,5 @@ fn a_session_that_cannot_start_fails_before_any_step() {
         .outcome_on(&app)
         .expect_err("no session");
     assert_eq!(failed.reason(), "the driver could not start a session: the database is down");
-    assert_eq!((failed.step(), failed.steps().len()), (0, 0));
+    assert_eq!((failed.step(), failed.steps().len()), (None, 0));
 }

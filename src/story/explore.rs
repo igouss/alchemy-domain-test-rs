@@ -1,61 +1,126 @@
 use crate::block::StreamRef;
 use crate::runtime::{
-    self, Access, Accesses, Ready, Runtime, RuntimeFailure, Scheduler, Unbuilt, Unit, new_runtime,
+    self, AccessSet, Accesses, Ready, Runtime, RuntimeFailure, Scheduler, Unbuilt, Unit,
+    new_runtime,
 };
 use std::collections::VecDeque;
 
 use super::{Config, Halt, MAX_ORDERS, START, Step, StepFailed, StoryFailure, report, run_steps};
 
-pub(super) struct Choice {
-    pub(super) ready: Vec<Ready>,
-    pub(super) chosen: Unit,
-    /// Units already tried first here, and those still to try.
-    pub(super) done: Vec<Unit>,
-    pub(super) todo: VecDeque<Unit>,
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BranchState {
+    Untried,
+    Queued,
+    Done,
 }
 
-impl Choice {
-    fn label(&self, unit: &Unit) -> Option<&crate::runtime::TaskLabel> {
-        self.ready.iter().find(|ready| ready.unit == *unit).map(|ready| &ready.label)
-    }
+struct Choice {
+    ready: Vec<(Ready, BranchState)>,
+    chosen: usize,
+    /// Indexes into `ready` still to try first here.
+    todo: VecDeque<usize>,
 }
 
-pub(super) struct Explorer {
-    pub(super) path: Vec<Choice>,
-    pub(super) depth: usize,
-    pub(super) accessed: Accesses,
+struct Explorer {
+    path: Vec<Choice>,
+    depth: usize,
+    accessed: Accesses,
 }
 
 impl Scheduler for Explorer {
     fn choose(&mut self, ready: &[Ready]) -> usize {
-        let known = self.path.get(self.depth);
-        let index = known
-            .and_then(|known| ready.iter().position(|ready| ready.unit == known.chosen))
-            .unwrap_or(0);
         let same = |known: &Choice| {
             known.ready.len() == ready.len()
-                && known.ready.iter().zip(ready).all(|(a, b)| a.unit == b.unit)
+                && known.ready.iter().zip(ready).all(|((a, _), b)| a.unit == b.unit)
         };
-        if known.is_none_or(|known| !same(known)) {
+        let index = if let Some(known) = self.path.get(self.depth).filter(|known| same(known)) {
+            known.chosen
+        } else {
             // A different queue than the replayed prefix had: start a fresh choice here.
+            let index = self
+                .path
+                .get(self.depth)
+                .and_then(|known| {
+                    let chosen = &known.ready[known.chosen].0.unit;
+                    ready.iter().position(|r| r.unit == *chosen)
+                })
+                .unwrap_or(0);
             self.path.truncate(self.depth);
-            self.path.push(Choice {
-                ready: ready.to_vec(),
-                chosen: ready[index].unit.clone(),
-                done: vec![ready[index].unit.clone()],
-                todo: VecDeque::new(),
-            });
-        }
+            let entries = ready
+                .iter()
+                .enumerate()
+                .map(|(i, r)| {
+                    let state = if i == index { BranchState::Done } else { BranchState::Untried };
+                    (r.clone(), state)
+                })
+                .collect();
+            self.path.push(Choice { ready: entries, chosen: index, todo: VecDeque::new() });
+            index
+        };
         self.depth += 1;
         index
     }
 
-    fn ran(&mut self, ran: &Unit, access: Access) {
+    fn ran(&mut self, ran: &Unit, access: AccessSet) {
         self.accessed.ran(ran, access);
     }
 
     fn tracks_access(&self) -> bool {
         true
+    }
+}
+
+enum NextOrder {
+    Continue,
+    Done,
+    TooMany,
+}
+
+struct Exploration {
+    path: Vec<Choice>,
+    order: usize,
+}
+
+impl Exploration {
+    fn new() -> Self {
+        Self { path: Vec::new(), order: 1 }
+    }
+
+    fn swaps(&self) -> Vec<String> {
+        self.path
+            .iter()
+            .filter(|c| c.chosen != 0)
+            .map(|c| format!("{} ran before {}", c.ready[c.chosen].0.label, c.ready[0].0.label))
+            .collect()
+    }
+
+    /// Record any ready unit that conflicted with what ran ahead of it, then pick the deepest
+    /// queued alternative to explore next.
+    fn advance(&mut self, accessed: &Accesses) -> NextOrder {
+        for choice in &mut self.path {
+            let chosen = choice.chosen;
+            for i in 0..choice.ready.len() {
+                if choice.ready[i].1 == BranchState::Untried
+                    && accessed.conflict(&choice.ready[chosen].0.unit, &choice.ready[i].0.unit)
+                {
+                    choice.ready[i].1 = BranchState::Queued;
+                    choice.todo.push_back(i);
+                }
+            }
+        }
+        while let Some(choice) = self.path.last_mut() {
+            if let Some(next) = choice.todo.pop_front() {
+                if self.order >= MAX_ORDERS {
+                    return NextOrder::TooMany;
+                }
+                self.order += 1;
+                choice.ready[next].1 = BranchState::Done;
+                choice.chosen = next;
+                return NextOrder::Continue;
+            }
+            self.path.pop();
+        }
+        NextOrder::Done
     }
 }
 
@@ -66,60 +131,38 @@ impl Scheduler for Explorer {
 /// Units that do not conflict commute, so one order covers them. Depth first,
 /// replaying the story from a fresh runtime each time. Every run must pass.
 pub(super) async fn explore(config: &Config, steps: &[Step]) -> Result<(), Halt> {
-    let mut path: Vec<Choice> = Vec::new();
-    let mut order = 1;
+    let mut exploration = Exploration::new();
     loop {
-        let mut explorer = Explorer { path, depth: 0, accessed: Accesses::default() };
+        let mut explorer = Explorer {
+            path: std::mem::take(&mut exploration.path),
+            depth: 0,
+            accessed: Accesses::default(),
+        };
         let result = run_once(config, steps, &mut explorer).await;
-        let Explorer { path: ran, depth, accessed } = explorer;
-        path = ran;
+        let Explorer { mut path, depth, accessed } = explorer;
         path.truncate(depth);
+        exploration.path = path;
         if let Err(halt) = result {
             let Halt::Failed(failure) = halt else {
                 return Err(halt);
             };
-            let swaps: Vec<String> = path
-                .iter()
-                .filter(|c| c.chosen != c.ready[0].unit)
-                .map(|c| match c.label(&c.chosen) {
-                    Some(chosen) => format!("{chosen} ran before {}", c.ready[0].label),
-                    None => format!(" ran before {}", c.ready[0].label),
-                })
-                .collect();
-            if swaps.is_empty() {
-                return Err(Halt::Failed(failure));
-            }
-            return Err(Halt::Failed(failure.in_order(swaps)));
+            let swaps = exploration.swaps();
+            return Err(Halt::Failed(if swaps.is_empty() {
+                failure
+            } else {
+                failure.in_order(swaps)
+            }));
         }
-        // A unit let wait behind one it conflicts with is tried first there.
-        for choice in &mut path {
-            for other in &choice.ready {
-                let other = &other.unit;
-                if !choice.done.contains(other)
-                    && !choice.todo.contains(other)
-                    && accessed.conflict(&choice.chosen, other)
-                {
-                    choice.todo.push_back(other.clone());
-                }
+        match exploration.advance(&accessed) {
+            NextOrder::Continue => {}
+            NextOrder::Done => return Ok(()),
+            NextOrder::TooMany => {
+                let failed = StepFailed::at_end(format!(
+                    "the story has more than {MAX_ORDERS} orders of concurrent work that commit to the same streams; split it into smaller stories"
+                ));
+                return Err(Halt::Failed(StoryFailure::of_steps(failed, steps, &*config.dialect)));
             }
         }
-        let Some(last) = path.iter().rposition(|choice| !choice.todo.is_empty()) else {
-            return Ok(());
-        };
-        if order >= MAX_ORDERS {
-            let failed = StepFailed::at_end(format!(
-                "the story has more than {MAX_ORDERS} orders of concurrent work that commit to the same streams; split it into smaller stories"
-            ));
-            return Err(Halt::Failed(StoryFailure::of_steps(failed, steps, &*config.dialect)));
-        }
-        order += 1;
-        path.truncate(last + 1);
-        let choice = &mut path[last];
-        let Some(next) = choice.todo.pop_front() else {
-            return Ok(());
-        };
-        choice.done.push(next.clone());
-        choice.chosen = next;
     }
 }
 
@@ -156,11 +199,9 @@ pub(super) async fn run_once(
     let result = run_steps(&rt, config, steps, scheduler, &mut touched).await;
     // The run has ended: what its handlers hold is released, and a fault
     // doing it halts the run as any host callback's does.
-    if let Err(fault) = rt.setup.handlers.resources.borrow().release() {
-        rt.state_mut().fault(fault);
-    }
+    let release_fault = rt.setup.handlers.resources.borrow_mut().release().err();
     // A fault halted the run where it stood: it, not the step it stopped, is the outcome.
-    if let Some(fault) = rt.state_mut().fault.take() {
+    if let Some(fault) = rt.take_fault().or(release_fault) {
         return Err(Halt::Faulted(fault));
     }
     result.map_err(|failure| {

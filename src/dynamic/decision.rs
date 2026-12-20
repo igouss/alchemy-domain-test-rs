@@ -1,13 +1,12 @@
 //! Decisions: a command decided against several aggregate instances at once.
 
 use super::declared::Declares;
-use super::{Fault, StepVal, TransitionSpec, Val};
+use super::{Fault, Key, StepVal, TransitionSpec, Val};
 use crate::Cx;
 use crate::block::{Name, StreamRef};
 use crate::context::ContextKey;
 use crate::model::Written;
 use std::any::TypeId;
-use std::cell::RefCell;
 use std::rc::Rc;
 
 /// The instances a command involves, one per read, by aggregate and id; one
@@ -47,8 +46,14 @@ impl SlotVal {
     }
 }
 
-/// What a decision recorded, in order: each event, with the place of the read it is recorded on.
-pub(crate) type Log = Rc<RefCell<Vec<(usize, Val)>>>;
+/// What a decision recorded while deciding: either every event it recorded on
+/// instances it read, or the first non-recorded item it returned together with
+/// the events recorded before it.
+#[derive(Debug)]
+pub(crate) enum RecordedOutcome {
+    Events(Vec<(usize, Val)>),
+    Stray { before: Vec<(usize, Val)>, returned: String },
+}
 
 /// What a decision decides over: every instance it read, one per read, and
 /// what it records on them. It can record only on a read: an instance it
@@ -56,17 +61,32 @@ pub(crate) type Log = Rc<RefCell<Vec<(usize, Val)>>>;
 #[derive(Debug)]
 pub(crate) struct ReadsVal {
     pub(crate) reads: Vec<SlotVal>,
-    pub(crate) log: Log,
-    /// The first thing it answered that is not an event recorded on an instance it read, as
-    /// upstream names it, with how many events it had recorded before it: then nothing commits.
-    pub(crate) stray: Option<(usize, String)>,
+    pub(crate) events: Vec<(usize, Val)>,
+    pub(crate) stray: Option<String>,
 }
 
 impl ReadsVal {
+    pub(crate) fn new(reads: Vec<SlotVal>) -> ReadsVal {
+        ReadsVal { reads, events: Vec::new(), stray: None }
+    }
+
     /// Each read, in the order the decision named them.
     #[must_use]
     pub(crate) fn reads(&self) -> &[SlotVal] {
         &self.reads
+    }
+
+    pub(crate) fn extend(&mut self, recorded: impl IntoIterator<Item = (usize, Val)>) {
+        if self.stray.is_none() {
+            self.events.extend(recorded);
+        }
+    }
+
+    pub(crate) fn into_outcome(self) -> RecordedOutcome {
+        match self.stray {
+            Some(returned) => RecordedOutcome::Stray { before: self.events, returned },
+            None => RecordedOutcome::Events(self.events),
+        }
     }
 }
 
@@ -77,8 +97,8 @@ impl ReadsVal {
 pub(crate) struct DecisionSpec {
     pub(crate) command: Name,
     pub(crate) command_ty: Option<TypeId>,
-    /// Every aggregate it may read, by name and the Rust type of the one it means.
-    pub(crate) aggregates: Vec<(Name, Option<TypeId>)>,
+    /// Every aggregate it may read.
+    pub(crate) aggregates: Vec<Key>,
     pub(crate) reads: ReadsOf,
     pub(crate) decide: DecideAcross,
     pub(crate) reply: ReplyAcross,

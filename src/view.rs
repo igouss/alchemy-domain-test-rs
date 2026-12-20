@@ -137,6 +137,7 @@ pub struct Emitted<V>(PhantomData<fn() -> V>);
 
 impl<V: View> Emitted<V> {
     /// The view key whose emitted events these are.
+    #[must_use]
     pub fn at(key: impl Into<String>) -> Ref<Emitted<V>> {
         Ref::new(key)
     }
@@ -171,10 +172,12 @@ pub struct To {
 
 impl To {
     /// A key, through no named route.
+    #[must_use]
     pub fn key(key: impl Into<String>) -> To {
         To { key: key.into(), route: None }
     }
     /// A key, through the route named `route`.
+    #[must_use]
     pub fn route(route: impl Into<Name>, key: impl Into<String>) -> To {
         To { key: key.into(), route: Some(route.into()) }
     }
@@ -217,6 +220,12 @@ impl<V: View> PartialEq for Emission<V> {
     fn eq(&self, other: &Self) -> bool {
         self.event == other.event && self.state == other.state
     }
+}
+impl<V: View> Eq for Emission<V>
+where
+    V::Event: Eq,
+    V::State: Eq,
+{
 }
 
 pub(crate) fn parts<'v, S: Source>(

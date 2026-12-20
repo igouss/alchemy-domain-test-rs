@@ -4,7 +4,7 @@
 //! with the command whose sending did, and a relation is held true of every
 //! choice of its instances.
 
-use crate::dynamic::{AggregateSpec, CommandSpec, Fault, ModelSpec, Related, Val};
+use crate::dynamic::{AggregateSpec, CommandSpec, Fault, Key, ModelSpec, Related, Val};
 use crate::snapshot::assert_snapshot;
 use crate::story::DynStory;
 use crate::story::Sending;
@@ -127,7 +127,7 @@ fn a_relation_over_one_aggregate_twice_is_given_two_instances() {
         .aggregate(parities())
         .relation_over(
             "NoTwoAlike",
-            vec![("Counter".into(), None), ("Counter".into(), None)],
+            vec![Key::named("Counter"), Key::named("Counter")],
             rule!(|chosen: &[Related<'_>]| {
                 chosen[0].state.downcast_ref::<i64>() != chosen[1].state.downcast_ref::<i64>()
             }),

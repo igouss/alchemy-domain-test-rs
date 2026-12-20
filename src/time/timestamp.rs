@@ -1,5 +1,7 @@
+use super::ParseTimestampError;
 use std::fmt;
-use std::ops::{Add, Sub};
+use std::ops::{Add, AddAssign, Sub, SubAssign};
+use std::str::FromStr;
 use std::time::Duration;
 
 /// A moment, in milliseconds since the Unix epoch.
@@ -8,12 +10,16 @@ use std::time::Duration;
 ///
 /// ```
 /// use alchemy_domain_test::Timestamp;
+/// use alchemy_domain_test::time::ParseTimestampError;
 /// use std::time::Duration;
 ///
-/// let noon = Timestamp::parse("2024-03-01T12:00:00.000Z");
-/// let later = noon.map(|noon| noon + Duration::from_secs(90 * 60));
-/// assert_eq!(later.map(Timestamp::to_iso).as_deref(), Some("2024-03-01T13:30:00.000Z"));
+/// let noon: Timestamp = "2024-03-01T12:00:00.000Z".parse()?;
+/// let later = noon + Duration::from_secs(90 * 60);
+/// assert_eq!(later.to_iso(), "2024-03-01T13:30:00.000Z");
 /// assert!(noon < later);
+/// let bad: Result<Timestamp, ParseTimestampError> = "soon".parse();
+/// assert!(bad.is_err());
+/// # Ok::<(), ParseTimestampError>(())
 /// ```
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Timestamp(i64);
@@ -75,6 +81,7 @@ impl Timestamp {
 
     /// Parse an RFC 3339 time (`2026-01-02T09:00:00Z`, with optional seconds,
     /// fraction and offset) or a date (`2026-01-02`, midnight UTC).
+    #[must_use]
     pub fn parse(text: &str) -> Option<Timestamp> {
         let bytes = text.trim().as_bytes();
         let (year, month, day) = (digits(bytes, 0, 4)?, digits(bytes, 5, 2)?, digits(bytes, 8, 2)?);
@@ -151,7 +158,21 @@ impl Timestamp {
     /// The time in ISO 8601, UTC, to the millisecond.
     #[must_use]
     pub fn to_iso(self) -> String {
-        iso(self.0)
+        self.to_string()
+    }
+
+    /// The moment `by` later, or `None` if adding overflows `i64` milliseconds.
+    #[must_use]
+    pub fn checked_add(self, by: Duration) -> Option<Timestamp> {
+        let by = i64::try_from(by.as_millis()).ok()?;
+        self.0.checked_add(by).map(Timestamp)
+    }
+
+    /// The moment `by` earlier, or `None` if subtracting overflows `i64` milliseconds.
+    #[must_use]
+    pub fn checked_sub(self, by: Duration) -> Option<Timestamp> {
+        let by = i64::try_from(by.as_millis()).ok()?;
+        self.0.checked_sub(by).map(Timestamp)
     }
 
     /// The moment `by` later: held at the last millisecond rather than past it.
@@ -159,16 +180,19 @@ impl Timestamp {
         Timestamp(self.0.saturating_add(millis(by)))
     }
 
-    pub(crate) fn duration_since(self, earlier: Timestamp) -> Duration {
+    /// The duration elapsed since `earlier`, saturating at zero if `self < earlier`.
+    #[must_use]
+    pub fn duration_since(self, earlier: Timestamp) -> Duration {
         Duration::from_millis(u64::try_from(self.0.saturating_sub(earlier.0)).unwrap_or(0))
     }
 }
 
-fn iso(millis: i64) -> String {
+fn fmt_iso(millis: i64, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     let days = millis.div_euclid(DAY);
     let rest = millis.rem_euclid(DAY);
     let (y, m, d) = civil_from_days(days);
-    format!(
+    write!(
+        f,
         "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.{:03}Z",
         rest / 3_600_000,
         rest / 60_000 % 60,
@@ -185,7 +209,9 @@ fn iso(millis: i64) -> String {
 impl fmt::Debug for Timestamp {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if (FIRST..=LAST).contains(&self.0) {
-            write!(f, "{:?}", iso(self.0))
+            f.write_str("\"")?;
+            fmt_iso(self.0, f)?;
+            f.write_str("\"")
         } else {
             write!(f, "Timestamp::from_millis({})", self.0)
         }
@@ -194,7 +220,15 @@ impl fmt::Debug for Timestamp {
 
 impl fmt::Display for Timestamp {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&iso(self.0))
+        fmt_iso(self.0, f)
+    }
+}
+
+impl FromStr for Timestamp {
+    type Err = ParseTimestampError;
+
+    fn from_str(text: &str) -> Result<Timestamp, ParseTimestampError> {
+        Timestamp::parse(text).ok_or_else(|| ParseTimestampError::new(text))
     }
 }
 
@@ -211,6 +245,14 @@ impl Add<Duration> for Timestamp {
     }
 }
 
+/// Advance this timestamp by `by`. Panics if the milliseconds overflow an `i64`.
+impl AddAssign<Duration> for Timestamp {
+    #[track_caller]
+    fn add_assign(&mut self, by: Duration) {
+        *self = *self + by;
+    }
+}
+
 /// The time `by` earlier. Panics if the milliseconds overflow an `i64`.
 impl Sub<Duration> for Timestamp {
     type Output = Timestamp;
@@ -223,6 +265,14 @@ impl Sub<Duration> for Timestamp {
             panic!("a Timestamp minus {by:?} overflows")
         };
         Timestamp(diff)
+    }
+}
+
+/// Rewind this timestamp by `by`. Panics if the milliseconds overflow an `i64`.
+impl SubAssign<Duration> for Timestamp {
+    #[track_caller]
+    fn sub_assign(&mut self, by: Duration) {
+        *self = *self - by;
     }
 }
 

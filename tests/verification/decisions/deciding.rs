@@ -34,16 +34,16 @@ fn a_decisions_command_records_on_each_instance_replies_and_rejects() {
 #[story]
 fn history_on_one_instance_decides_a_command_about_another() {
     Story::new()
-        .given(&UsernameClaim::at("sam"), [ClaimEvent::UsernameClaimed { customer: "c-1" }])
+        .given(UsernameClaim::at("sam"), [ClaimEvent::UsernameClaimed { customer: "c-1" }])
         .when(RegisterCustomer { customer: "c-2", name: "Alex", username: "sam" })
         .rejected(RegistrationRejection::UsernameTaken)
-        .then_nothing(&Customer::at("c-2"))
+        .then_nothing(Customer::at("c-2"))
         .when(RegisterCustomer { customer: "c-2", name: "Alex", username: "alex" })
         .then(
-            &Customer::at("c-2"),
+            Customer::at("c-2"),
             [CustomerEvent::CustomerRegistered { name: "Alex", username: "alex" }],
         )
-        .then(&UsernameClaim::at("alex"), [ClaimEvent::UsernameClaimed { customer: "c-2" }])
+        .then(UsernameClaim::at("alex"), [ClaimEvent::UsernameClaimed { customer: "c-2" }])
         .check_on(&in_memory());
 }
 
@@ -53,13 +53,13 @@ fn history_on_one_instance_decides_a_command_about_another() {
 fn a_registered_customer_cannot_register_again_and_claims_no_other_username() {
     Story::new()
         .given(
-            &Customer::at("c-1"),
+            Customer::at("c-1"),
             [CustomerEvent::CustomerRegistered { name: "Sam", username: "sam" }],
         )
         .when(RegisterCustomer { customer: "c-1", name: "Sam", username: "sam2" })
         .rejected(RegistrationRejection::AlreadyRegistered)
-        .then_nothing(&UsernameClaim::at("sam2"))
-        .then_nothing(&Customer::at("c-1"))
+        .then_nothing(UsernameClaim::at("sam2"))
+        .then_nothing(Customer::at("c-1"))
         .check_on(&in_memory());
 }
 
@@ -68,14 +68,14 @@ fn a_registered_customer_cannot_register_again_and_claims_no_other_username() {
 fn a_decisions_decide_reads_what_the_story_provides() {
     let refund = || RefundMoney { from: "a", to: "b", amount: 10 };
     Story::new()
-        .given(&Account::at("a"), [deposited(100)])
+        .given(Account::at("a"), [deposited(100)])
         .provide(CurrentActor { account: "b" })
         .when(refund())
         .rejected(NotOwner)
         .provide(CurrentActor { account: "a" })
         .when(refund())
-        .then(&Account::at("a"), [AccountEvent::TransferSent { to: "b", amount: 10 }])
-        .then(&Account::at("b"), [AccountEvent::TransferReceived { from: "a", amount: 10 }])
+        .then(Account::at("a"), [AccountEvent::TransferSent { to: "b", amount: 10 }])
+        .then(Account::at("b"), [AccountEvent::TransferReceived { from: "a", amount: 10 }])
         .check_on(&in_memory());
 }
 
@@ -94,8 +94,8 @@ fn reads_several_instances_under_one_name_and_commits_them_in_order() {
                 AccountEvent::TransferSent { to: "c", amount: 20 },
             ],
         )
-        .then(&Account::at("b"), [AccountEvent::TransferReceived { from: "a", amount: 20 }])
-        .then(&Account::at("c"), [AccountEvent::TransferReceived { from: "a", amount: 20 }])
+        .then(Account::at("b"), [AccountEvent::TransferReceived { from: "a", amount: 20 }])
+        .then(Account::at("c"), [AccountEvent::TransferReceived { from: "a", amount: 20 }])
         .when(PayOut { from: "a", to: vec!["b", "c", "d"], amount: 30 })
         .rejected(InsufficientFunds { balance: 60 })
         .then_nothing(&a)
@@ -127,7 +127,11 @@ pub(super) struct Ledger;
 pub(super) struct Ledgers;
 
 impl Projects<Account> for Ledgers {
-    fn project(&self, input: &Fold<'_, Account>, writes: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(
+        &mut self,
+        input: &Fold<'_, Account>,
+        writes: &mut StreamWrites,
+    ) -> Result<(), Defect> {
         let amount = match input.event {
             AccountEvent::Deposited { .. } => return Ok(()),
             AccountEvent::TransferSent { amount, .. } => -amount,
@@ -149,10 +153,10 @@ fn a_projection_follows_what_a_decision_records() {
         .build()
         .unwrap();
     Story::new()
-        .given(&Account::at("a"), [deposited(100)])
+        .given(Account::at("a"), [deposited(100)])
         .when(transfer(30))
-        .then(&Account::at("a"), [AccountEvent::TransferSent { to: "b", amount: 30 }])
-        .then(&Account::at("b"), [AccountEvent::TransferReceived { from: "a", amount: 30 }])
+        .then(Account::at("a"), [AccountEvent::TransferSent { to: "b", amount: 30 }])
+        .then(Account::at("b"), [AccountEvent::TransferReceived { from: "a", amount: 30 }])
         .streamed(Ledger, "a", [LedgerEvent::Moved { amount: -30 }])
         .streamed(Ledger, "b", [LedgerEvent::Moved { amount: 30 }])
         .check_on(&InMemory::new(model));
@@ -164,6 +168,6 @@ fn a_decision_that_records_nothing_accepts_its_command() {
     Story::new()
         .when(PayOut { from: "a", to: vec![], amount: 5 })
         .replied(PaidOut { balance: 0, paid: vec![] })
-        .then_nothing(&Account::at("a"))
+        .then_nothing(Account::at("a"))
         .check_on(&in_memory());
 }

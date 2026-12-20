@@ -34,29 +34,35 @@
 
 mod attribute;
 mod instruments;
+mod name;
 mod recorder;
 mod span;
 
 pub use attribute::{AttributeKey, AttributeValue, Attributes, DomainAttribute, MetricAttributes};
 pub use instruments::{Counter, Histogram, Meter, Tracer};
+pub use name::{Decider, ParseSpanNameError, SpanName};
 pub use recorder::{NotOne, RecordedSpan, Recorder, SpanEvent, SpanStatus};
-pub use span::{
-    Decider, Link, SpanContext, SpanExit, SpanId, SpanKind, SpanName, SpanStart, TraceId,
-};
+pub use span::{Link, SpanContext, SpanExit, SpanId, SpanKind, SpanStart, TraceId};
 
 use crate::Timestamp;
 use std::rc::Rc;
 
-#[derive(Clone, Default)]
-pub(crate) struct Instruments {
-    pub tracer: Option<Rc<dyn Tracer>>,
-    pub meter: Option<Rc<dyn Meter>>,
+/// Tracing configuration for a run that records spans.
+#[derive(Clone)]
+pub(crate) struct Tracing {
+    pub tracer: Rc<dyn Tracer>,
     /// The span the story runs in: what its steps start continues it.
     /// `None`: each starts a trace of its own.
     pub continuing: Option<SpanContext>,
-    /// A view's fold of an event is not traced (upstream's `telemetry: {
-    /// views: false }` where a model is hosted, Telemetry.ts).
-    pub untraced_views: bool,
+    /// Whether a view's fold of an event is traced (upstream's `telemetry: {
+    /// views }` where a model is hosted, Telemetry.ts).
+    pub trace_views: bool,
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct Instruments {
+    pub tracing: Option<Tracing>,
+    pub meter: Option<Rc<dyn Meter>>,
 }
 
 /// A span the runtime started and has not ended: where a handler's

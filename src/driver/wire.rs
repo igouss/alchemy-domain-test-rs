@@ -61,12 +61,30 @@ pub trait WireContext: Context {
 }
 
 /// Why reading or serializing a request context for the wire failed.
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ContextEncodeError {
     /// A declared request context was not present in [`Services`].
     Missing(ContextKey),
     /// Serializing the context to JSON failed.
     Encode(Defect),
+}
+
+impl fmt::Display for ContextEncodeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ContextEncodeError::Missing(key) => key.fmt(f),
+            ContextEncodeError::Encode(defect) => defect.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for ContextEncodeError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            ContextEncodeError::Missing(key) => Some(key),
+            ContextEncodeError::Encode(defect) => Some(defect),
+        }
+    }
 }
 
 impl WireContext for () {
@@ -179,17 +197,29 @@ enum WireStatus {
 }
 
 #[derive(Deserialize)]
-struct WireResponse {
+struct RawWireResponse {
     status: WireStatus,
     #[serde(default)]
     value: Value,
 }
 
-impl WireResponse {
-    fn defect_message(self) -> String {
-        match self.value {
-            Value::String(message) => message,
-            other => other.to_string(),
+#[derive(Deserialize)]
+#[serde(from = "RawWireResponse")]
+enum WireResponse {
+    Ok(Value),
+    Rejected(Value),
+    Defect(String),
+}
+
+impl From<RawWireResponse> for WireResponse {
+    fn from(raw: RawWireResponse) -> Self {
+        match raw.status {
+            WireStatus::Ok => Self::Ok(raw.value),
+            WireStatus::Rejected => Self::Rejected(raw.value),
+            WireStatus::Defect => Self::Defect(match raw.value {
+                Value::String(message) => message,
+                other => other.to_string(),
+            }),
         }
     }
 }
@@ -217,21 +247,15 @@ where
 {
     match exchange(transport, request).await {
         Err(defect) => Exit::Die(defect),
-        Ok(resp @ WireResponse { status: WireStatus::Defect, .. }) => {
-            Exit::Die(Defect::new(resp.defect_message()))
-        }
-        Ok(WireResponse { status: WireStatus::Ok, value }) => {
-            match serde_json::from_value::<OkVal>(value) {
-                Ok(decoded) => Exit::Success(Val::new(decoded)),
-                Err(err) => Exit::Die(Defect::new(format!("decode ok payload for {op}: {err}"))),
-            }
-        }
-        Ok(WireResponse { status: WireStatus::Rejected, value }) => {
-            match ErrVal::decode_wire(op, value) {
-                Ok(decoded) => Exit::Failure(decoded),
-                Err(defect) => Exit::Die(defect),
-            }
-        }
+        Ok(WireResponse::Defect(message)) => Exit::Die(Defect::new(message)),
+        Ok(WireResponse::Ok(value)) => match serde_json::from_value::<OkVal>(value) {
+            Ok(decoded) => Exit::Success(Val::new(decoded)),
+            Err(err) => Exit::Die(Defect::new(format!("decode ok payload for {op}: {err}"))),
+        },
+        Ok(WireResponse::Rejected(value)) => match ErrVal::decode_wire(op, value) {
+            Ok(decoded) => Exit::Failure(decoded),
+            Err(defect) => Exit::Die(defect),
+        },
     }
 }
 
@@ -432,7 +456,7 @@ impl<T: WireTransport> Drives for WireDriver<T> {
             Some(entry) => (entry.send)(session, value, services),
             None => Box::pin(std::future::ready(Exit::Die(Defect::new(format!(
                 "the wire driver does not take command {}",
-                command.name
+                command.name()
             ))))),
         }
     }
@@ -449,7 +473,7 @@ impl<T: WireTransport> Drives for WireDriver<T> {
             Some(ask) => ask(session, input, page, services),
             None => Box::pin(std::future::ready(Exit::Die(Defect::new(format!(
                 "the wire driver does not answer query {}",
-                query.name
+                query.name()
             ))))),
         }
     }
@@ -488,11 +512,9 @@ async fn exchange_ok<T: WireTransport>(
     request: &WireRequest<'_>,
 ) -> Result<(), Defect> {
     match exchange(session, request).await? {
-        WireResponse { status: WireStatus::Ok, .. } => Ok(()),
-        resp @ WireResponse { status: WireStatus::Defect, .. } => {
-            Err(Defect::new(resp.defect_message()))
-        }
-        WireResponse { status: WireStatus::Rejected, value } => {
+        WireResponse::Ok(_) => Ok(()),
+        WireResponse::Defect(message) => Err(Defect::new(message)),
+        WireResponse::Rejected(value) => {
             Err(Defect::new(format!("unexpected rejection for {op}: {value}")))
         }
     }

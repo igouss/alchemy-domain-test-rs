@@ -3,7 +3,7 @@
 
 use crate::Exit;
 use crate::dynamic::{OperationRef, Val};
-use crate::runtime::Call;
+use crate::runtime::{Call, CallMatch};
 use crate::saga::{Operation, operation_ref};
 use crate::story::{Check, Dialect, Term};
 use std::fmt;
@@ -66,10 +66,9 @@ impl Op {
     ) -> Result<(), Unmatched> {
         let found = calls
             .iter_mut()
-            .find(|call| self.is(call) && !call.expected && check.passes(&call.args));
+            .find(|call| self.is(call) && !call.matched.is_matched() && check.passes(&call.args));
         if let Some(call) = found {
-            call.expected = true;
-            call.tag.clone_from(&self.tag);
+            call.matched = CallMatch::Matched { tag: self.tag.clone() };
             return Ok(());
         }
         let made: Vec<String> = calls
@@ -90,10 +89,11 @@ impl Op {
     ) -> Result<usize, NotFound> {
         let name = self.name();
         let at = if let Some(tag) = &self.tag {
-            let Some(at) = calls.iter().position(|call| call.tag.as_ref() == Some(tag)) else {
+            let Some(at) = calls.iter().position(|call| call.matched.tag() == Some(tag.as_str()))
+            else {
                 let tags: Vec<String> = calls
                     .iter()
-                    .filter_map(|call| call.tag.as_ref().map(|tag| format!("\"{tag}\"")))
+                    .filter_map(|call| call.matched.tag().map(|tag| format!("\"{tag}\"")))
                     .collect();
                 let named = super::one_line(&tags, "none");
                 return Err(NotFound::NoTag { among, tag: tag.clone(), named });
@@ -115,7 +115,7 @@ impl Op {
                 }
             }
         };
-        if calls[at].expected {
+        if calls[at].matched.is_matched() {
             Ok(at)
         } else {
             Err(NotFound::NotChecked { among, call: calls[at].shown(&|args| dialect.show(args)) })
@@ -230,7 +230,7 @@ pub(in crate::story) fn named<'a, T: 'a>(
     calls: impl IntoIterator<Item = &'a Call<T>>,
     tag: &str,
 ) -> bool {
-    calls.into_iter().any(|call| call.tag.as_deref() == Some(tag))
+    calls.into_iter().any(|call| call.matched.tag() == Some(tag))
 }
 
 pub(in crate::story) fn shown<'a, T: 'a>(

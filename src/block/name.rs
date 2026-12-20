@@ -1,8 +1,10 @@
 use std::borrow::{Borrow, Cow};
 use std::cmp::Ordering;
+use std::convert::Infallible;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::ops::Deref;
+use std::str::FromStr;
 use std::sync::Arc;
 
 /// Implements [`Block`](trait@Block): the block is named after its type,
@@ -76,8 +78,9 @@ impl Name {
         Name(Repr::Static(name))
     }
 
+    /// A name created from borrowed text.
     #[must_use]
-    pub(crate) fn new(name: &str) -> Name {
+    pub fn new(name: &str) -> Name {
         Name(Repr::Shared(name.into()))
     }
 
@@ -144,6 +147,12 @@ impl PartialEq<&str> for Name {
     }
 }
 
+impl PartialEq<String> for Name {
+    fn eq(&self, other: &String) -> bool {
+        self.as_str() == other.as_str()
+    }
+}
+
 impl PartialOrd for Name {
     fn partial_cmp(&self, other: &Name) -> Option<Ordering> {
         Some(self.cmp(other))
@@ -183,6 +192,29 @@ impl From<&'static str> for Name {
 impl From<String> for Name {
     fn from(name: String) -> Name {
         Name(Repr::Shared(name.into()))
+    }
+}
+
+impl From<Arc<str>> for Name {
+    fn from(name: Arc<str>) -> Name {
+        Name(Repr::Shared(name))
+    }
+}
+
+impl From<Cow<'static, str>> for Name {
+    fn from(name: Cow<'static, str>) -> Name {
+        match name {
+            Cow::Borrowed(text) => Name::of_static(text),
+            Cow::Owned(text) => Name::from(text),
+        }
+    }
+}
+
+impl FromStr for Name {
+    type Err = Infallible;
+
+    fn from_str(name: &str) -> Result<Name, Infallible> {
+        Ok(Name::new(name))
     }
 }
 

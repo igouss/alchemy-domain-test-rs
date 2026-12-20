@@ -34,7 +34,7 @@ fn a_wrong_reply() {
             .replied(Balance { balance: 999 }),
     );
     assert_snapshot!("a_wrong_reply", failed.to_string());
-    assert_eq!(failed.step(), 4);
+    assert_eq!(failed.step(), Some(4));
     assert_eq!(
         failed.steps().iter().map(|step| step.status).collect::<Vec<_>>(),
         [StepStatus::Passed, StepStatus::Passed, StepStatus::Passed, StepStatus::Failed]
@@ -54,7 +54,7 @@ fn a_rejection_no_step_asserts() {
     assert_snapshot!("a_rejection_no_step_asserts", failed.to_string());
     // As the last step too.
     let failed = failure(&sams_account().when(WithdrawMoney { account_id: "a-1", amount: 50 }));
-    assert_eq!(failed.step(), 3);
+    assert_eq!(failed.step(), Some(3));
     // And a rejection the step expects that is another.
     let failed = failure(
         &sams_account()
@@ -249,7 +249,7 @@ fn a_story_written_back_pastes_and_fails_the_same_way() {
     assert_eq!(pasted.to_string(), written.to_string());
     let model = InMemory::new(bank().unwrap());
     let failed = written.outcome_on(&model).expect_err("no account is open");
-    assert_eq!(failed.step(), 4);
+    assert_eq!(failed.step(), Some(4));
     assert_eq!(pasted.outcome_on(&model).expect_err("the same").to_string(), failed.to_string());
 }
 
@@ -278,7 +278,7 @@ fn a_step_verify_prints_is_code_and_one_it_does_not_is_a_comment() {
         .provide(CurrentActor::Customer("sam"))
         .when(DepositMoney { account_id: "a-1", amount: 10 })
         .then(&account, [AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }])
-        .then_nothing(&Account::at("a-2"))
+        .then_nothing(Account::at("a-2"))
         .then(
             &account,
             [any_order([AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }])],

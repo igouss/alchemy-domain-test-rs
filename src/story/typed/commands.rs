@@ -49,11 +49,11 @@ impl<R, L, X> Story<R, L, X> {
     /// never trigger policies.
     pub fn given<A: Aggregate>(
         self,
-        instance: &Ref<A>,
+        instance: impl std::borrow::Borrow<Ref<A>>,
         events: impl IntoIterator<Item = A::Event>,
     ) -> Story<WhiteBox, L, X> {
         let events = events.into_iter().map(Val::new).collect();
-        self.then_do(|steps| steps.given_on(StreamId::of(instance), events))
+        self.then_do(|steps| steps.given_on(StreamId::of(instance.borrow()), events))
     }
 
     /// Send a command, then let everything it sets off run (in memory,
@@ -93,17 +93,23 @@ impl<R, L, X> Story<R, L, X> {
     /// and list them beside other events in a tuple.
     pub fn then<A: Aggregate>(
         self,
-        instance: &Ref<A>,
+        instance: impl std::borrow::Borrow<Ref<A>>,
         events: impl IntoExpected<A::Event>,
     ) -> Story<WhiteBox, L, X> {
-        let events =
-            events.into_expected().into_iter().map(|expected| expected.map(&Val::new)).collect();
-        self.then_do(|steps| steps.then_on(StreamId::of(instance), events))
+        let events = events
+            .into_expected()
+            .into_iter()
+            .map(|expected| expected.map(&mut Val::new))
+            .collect();
+        self.then_do(|steps| steps.then_on(StreamId::of(instance.borrow()), events))
     }
 
     /// Nothing new was committed on a stream.
-    pub fn then_nothing<A: Aggregate>(self, instance: &Ref<A>) -> Story<WhiteBox, L, X> {
-        self.then_do(|steps| steps.then_on(StreamId::of(instance), Vec::new()))
+    pub fn then_nothing<A: Aggregate>(
+        self,
+        instance: impl std::borrow::Borrow<Ref<A>>,
+    ) -> Story<WhiteBox, L, X> {
+        self.then_do(|steps| steps.then_on(StreamId::of(instance.borrow()), Vec::new()))
     }
 }
 

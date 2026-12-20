@@ -5,8 +5,8 @@ use crate::Defect;
 use crate::Timestamp;
 use crate::block::Name;
 use crate::dynamic::{EntryVal, ProjectionSourceSpec, ProjectionSpec, Val};
-use crate::runtime::{Failure, Inner, Resource, Setup};
-use crate::stream::{StreamWrites, Write};
+use crate::runtime::{Failure, Inner, Resource, Run};
+use crate::stream::{StoredEntry, StreamWrites, Write};
 use crate::vault::Unsealed;
 use std::rc::Rc;
 
@@ -25,14 +25,18 @@ pub(crate) struct Logged {
 }
 
 /// A row of a key's input log a rewrite added, for a projection's `rewrite`
-/// handler: the delivery as the key was given it, and as it would be given
-/// now (none: no longer), with each route it took or takes. Its routes share
-/// its position.
+/// handler: the delivery as the key was given it, and how it changed (removed
+/// or updated), with each route it took or takes. Its routes share its position.
 pub(crate) struct Revision {
     pub position: u64,
-    pub routes: Vec<RouteChange>,
     pub before: Delivery,
-    pub after: Option<Delivery>,
+    pub kind: RevisionKind,
+}
+
+/// How a rewrite changed a previously delivered projection input.
+pub(crate) enum RevisionKind {
+    Removed { routes: Vec<Option<Name>> },
+    Updated { after: Delivery, routes: Vec<RouteChange> },
 }
 
 pub(crate) enum RouteChange {
@@ -41,26 +45,26 @@ pub(crate) enum RouteChange {
     Added(Option<Name>),
 }
 
-impl Inner {
-    /// The keys and routes a projection's source hands a delivery to: none
-    /// when it does not consume it.
-    pub(super) fn routes(
-        &mut self,
-        source: &ProjectionSourceSpec,
-        delivery: &Delivery,
-    ) -> Vec<(String, Vec<Option<Name>>)> {
-        if !source.on.holds(delivery.event.tag()) {
-            return Vec::new();
-        }
-        self.answered((source.keys)(&delivery.delivered())).map_or_else(Vec::new, by_key)
+/// The keys and routes a projection's source hands a delivery to: none
+/// when it does not consume it.
+pub(super) fn routes(
+    rt: &Run,
+    source: &ProjectionSourceSpec,
+    delivery: &Delivery,
+) -> Vec<(String, Vec<Option<Name>>)> {
+    if !source.on.holds(delivery.event.tag()) {
+        return Vec::new();
     }
+    rt.answered((source.keys)(&delivery.delivered())).map_or_else(Vec::new, by_key)
+}
 
+impl Inner {
     /// Take one delivery into a projection, upstream's `projectionInputs`:
     /// per key, a row of its input log (one position), an input per route.
-    pub(super) fn project(&mut self, setup: &Setup, p: usize, s: usize, delivery: &Delivery) {
-        let projection = &setup.model.projections[p];
-        for (key, routes) in self.routes(&projection.sources[s], delivery) {
-            if !self.give(setup, p, s, delivery, &key, routes) {
+    pub(super) fn project(&mut self, rt: &Run, p: usize, s: usize, delivery: &Delivery) {
+        let projection = &rt.setup.model.projections[p];
+        for (key, routes) in routes(rt, &projection.sources[s], delivery) {
+            if !self.give(rt, p, s, delivery, &key, routes) {
                 return;
             }
         }
@@ -71,7 +75,7 @@ impl Inner {
     /// whether every batch handed over as it was taken was handled.
     pub(in crate::runtime) fn give(
         &mut self,
-        setup: &Setup,
+        rt: &Run,
         p: usize,
         s: usize,
         delivery: &Delivery,
@@ -79,8 +83,8 @@ impl Inner {
         routes: Vec<Option<Name>>,
     ) -> bool {
         let position = self.next_position(p, key);
-        if setup.model.keeps_journal() {
-            self.inputs.extend(routes.iter().map(|route| Logged {
+        if let Some(journal) = &mut self.journal {
+            journal.inputs.extend(routes.iter().map(|route| Logged {
                 projection: p,
                 source: s,
                 key: key.to_string(),
@@ -90,7 +94,7 @@ impl Inner {
             }));
         }
         let delivery = delivery.clone();
-        self.take_in(setup, p, key, Row::Input { source: s, position, routes, delivery })
+        self.take_in(rt, p, key, Row::Input { source: s, position, routes, delivery })
     }
 
     /// Apply what a projection's handler wrote for the input `given` on
@@ -103,6 +107,7 @@ impl Inner {
     /// (`UnsealedAppend`); what it wrote before stays.
     pub(super) fn apply_writes(
         &mut self,
+        rt: &Run,
         projection: &ProjectionSpec,
         key: &str,
         given: &Delivery,
@@ -135,7 +140,7 @@ impl Inner {
                     self.replace_entries(&stream, key, &given.id, events, given.at);
                 }
             }
-            self.polling.access.write_with(|| Resource::Entries { stream, key: key.into() });
+            rt.write_access_with(|| Resource::Entries { stream, key: key.into() });
         }
         Ok(())
     }
@@ -149,13 +154,11 @@ impl Inner {
         event: Val,
         at: Timestamp,
     ) {
-        let seq = self.entry_meta.with_default(stream, key, |meta| {
-            meta.top += 1;
-            meta.from.push(from.clone());
-            meta.top
-        });
-        self.entries.with_default(stream, key, |entries| {
-            entries.push(EntryVal { event, seq, at });
+        self.entries.with_default(stream, key, |log| {
+            log.top += 1;
+            let seq = log.top;
+            log.entries
+                .push(StoredEntry { entry: EntryVal { event, seq, at }, from: from.clone() });
         });
     }
 
@@ -171,31 +174,25 @@ impl Inner {
         events: Vec<Val>,
         at: Timestamp,
     ) {
-        let Self { entries, entry_meta, .. } = self;
-        entries.with_default(stream, key, |entries| {
-            entry_meta.with_default(stream, key, |keyed| {
-                let mut events = events.into_iter();
-                let old: Vec<(EntryVal, Rc<DeliveryId>)> = std::mem::take(entries)
-                    .into_iter()
-                    .zip(std::mem::take(&mut keyed.from))
-                    .collect();
-                for (entry, source) in old {
-                    if source == *from {
-                        let Some(event) = events.next() else {
-                            continue;
-                        };
-                        entries.push(EntryVal { event, ..entry });
-                    } else {
-                        entries.push(entry);
-                    }
-                    keyed.from.push(source);
+        self.entries.with_default(stream, key, |log| {
+            let mut events = events.into_iter();
+            log.entries.retain_mut(|stored| {
+                if stored.from != *from {
+                    return true;
                 }
-                for event in events {
-                    keyed.top += 1;
-                    entries.push(EntryVal { event, seq: keyed.top, at });
-                    keyed.from.push(from.clone());
+                if let Some(event) = events.next() {
+                    stored.entry.event = event;
+                    true
+                } else {
+                    false
                 }
             });
+            for event in events {
+                log.top += 1;
+                let seq = log.top;
+                log.entries
+                    .push(StoredEntry { entry: EntryVal { event, seq, at }, from: from.clone() });
+            }
         });
     }
 }

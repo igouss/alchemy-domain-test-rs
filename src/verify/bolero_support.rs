@@ -31,6 +31,7 @@ use super::{
 };
 use crate::context::Context;
 use crate::decision::{Decision, DecisionStates};
+use crate::message::value::code;
 use crate::model::Services;
 use crate::rewrite::{Compaction, Rewrite};
 use crate::vault::Sealed;
@@ -340,8 +341,10 @@ where
     type Output = StepOutcome;
 
     fn generate<D: Driver>(&self, driver: &mut D) -> Option<Self::Output> {
-        if let Err(violation) = check_invariants::<A>(&A::State::default()) {
-            return Some(StepOutcome(Err(violation)));
+        let default = A::State::default();
+        if let Err(violation) = check_invariants::<A>(&default) {
+            let story = format!("Story::new()\n    // initial state {}", code(&default));
+            return Some(StepOutcome(Err(violation.into_step(story))));
         }
         let state = self.state.generate(driver)?;
         if check_invariants::<A>(&state).is_err() {

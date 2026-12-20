@@ -101,8 +101,8 @@ fn in_memory() -> InMemory {
 fn a_trigger_and_a_fold_carry_the_command_and_the_flow_of_their_event() {
     Story::new()
         .when(Deposit { id: "a-1", note: "first" })
-        .then(&Account::at("a-1"), [AccountEvent::Deposited { note: "first" }])
-        .then(&Account::at("mirror"), [AccountEvent::Deposited { note: "story:1 in story:1" }])
+        .then(Account::at("a-1"), [AccountEvent::Deposited { note: "first" }])
+        .then(Account::at("mirror"), [AccountEvent::Deposited { note: "story:1 in story:1" }])
         .view(Folded, "a-1", LastFolded { command_id: "story:1", correlation_id: "story:1" })
         // What the policy sent has an id of its own, in the flow it reacted to.
         .view(
@@ -120,7 +120,7 @@ fn a_trigger_and_a_fold_carry_the_command_and_the_flow_of_their_event() {
 #[story]
 fn history_is_a_flow_of_its_own() {
     Story::new()
-        .given(&Account::at("a-2"), [AccountEvent::Deposited { note: "before" }])
+        .given(Account::at("a-2"), [AccountEvent::Deposited { note: "before" }])
         .view(Folded, "a-2", LastFolded { command_id: "given", correlation_id: "given" })
         .check_on(&in_memory());
 }
@@ -159,10 +159,10 @@ fn a_fold_carries_its_key_source_sequence_number_and_commit_time() {
     Story::new()
         .clock("2026-01-01T23:00:00Z")
         .when(Deposit { id: "a-1", note: "first" })
-        .then(&Account::at("a-1"), [AccountEvent::Deposited { note: "first" }])
+        .then(Account::at("a-1"), [AccountEvent::Deposited { note: "first" }])
         .advance(Duration::from_hours(2))
         .when(Deposit { id: "a-1", note: "second" })
-        .then(&Account::at("a-1"), [AccountEvent::Deposited { note: "second" }])
+        .then(Account::at("a-1"), [AccountEvent::Deposited { note: "second" }])
         .view(
             Stamped,
             "all",
@@ -196,12 +196,12 @@ fn a_trigger_carries_its_events_sequence_number_and_commit_time() {
     Story::new()
         .clock("2026-01-01T23:00:00Z")
         .when(Deposit { id: "a-1", note: "first" })
-        .then(&Account::at("a-1"), [AccountEvent::Deposited { note: "first" }])
+        .then(Account::at("a-1"), [AccountEvent::Deposited { note: "first" }])
         .advance(Duration::from_hours(2))
         .when(Deposit { id: "a-1", note: "second" })
-        .then(&Account::at("a-1"), [AccountEvent::Deposited { note: "second" }])
+        .then(Account::at("a-1"), [AccountEvent::Deposited { note: "second" }])
         .then(
-            &Account::at("stamps"),
+            Account::at("stamps"),
             [
                 AccountEvent::Deposited { note: "#1 on 2026-01-01" },
                 AccountEvent::Deposited { note: "#2 on 2026-01-02" },
@@ -249,10 +249,10 @@ fn a_trigger_a_view_emitted_carries_the_command_and_the_flow_its_key_folded() {
         .unwrap();
     Story::new()
         .when(Deposit { id: "a-1", note: "first" })
-        .then(&Account::at("a-1"), [AccountEvent::Deposited { note: "first" }])
-        .then(&Account::at("mirror"), [AccountEvent::Deposited { note: "story:1 in story:1" }])
+        .then(Account::at("a-1"), [AccountEvent::Deposited { note: "first" }])
+        .then(Account::at("mirror"), [AccountEvent::Deposited { note: "story:1 in story:1" }])
         .then(
-            &Account::at("echoed"),
+            Account::at("echoed"),
             [AccountEvent::Deposited {
                 note: "policy Mirror ← Deposited (Account/a-1#1):1 in story:1",
             }],
@@ -285,7 +285,7 @@ pub(crate) struct Flows {
 }
 
 impl Projects<Account> for Flows {
-    fn project(&self, input: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&mut self, input: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         let envelope = &input.envelope;
         let flow = (envelope.command_id.to_string(), envelope.correlation_id.to_string());
         self.given.0.borrow_mut().push(flow);

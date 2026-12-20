@@ -1,7 +1,7 @@
 //! A projection lowered for the runtime: its sources, and the handler each
 //! run builds, which hands each input to the typed handler of its source.
 
-use super::{Projection, Projects, Rewrites, Rewritten, sealed};
+use super::{Projection, Projects, RewriteChange, Rewrites, Rewritten, sealed};
 use crate::Defect;
 use crate::Fold;
 use crate::aggregate::Ref;
@@ -9,7 +9,7 @@ use crate::block::Name;
 use crate::block::list::tuples;
 use crate::definition::DefinitionProblem;
 use crate::dynamic::{
-    DeliveryVal, Fault, Handed, Handled, InputVal, ProjectionHandler, ProjectionSourceSpec,
+    DeliveryVal, Handed, Handled, InputVal, ProjectionHandler, ProjectionSourceSpec,
     ProjectionSpec, RewrittenVal, Stopped, StreamSpec, each,
 };
 use crate::message::typed;
@@ -24,9 +24,10 @@ pub(super) struct ProjectOn<P> {
     rewrite: Option<RewriteFn<P>>,
 }
 
-type ProjectFn<P> = fn(&P, &InputVal<'_>, &mut StreamWrites) -> Result<(), Defect>;
+type ProjectFn<P> = fn(&mut P, &InputVal<'_>, &mut StreamWrites) -> Result<(), Defect>;
 
-pub(super) type RewriteFn<P> = fn(&P, &RewrittenVal<'_>, &mut StreamWrites) -> Result<(), Defect>;
+pub(super) type RewriteFn<P> =
+    fn(&mut P, &RewrittenVal<'_>, &mut StreamWrites) -> Result<(), Defect>;
 
 struct BoundProjection<P> {
     projection: P,
@@ -43,34 +44,37 @@ impl<P: Projection> ProjectionHandler for BoundProjection<P> {
         self.on[source].rewrite.is_some()
     }
 
-    fn project(&self, run: &mut [Handed<InputVal<'_>>]) -> Handled {
+    fn project(&mut self, run: &mut [Handed<InputVal<'_>>]) -> Handled {
+        let on = &self.on;
+        let projection = &mut self.projection;
         let projected = each(run, |handed| {
-            let project = self.on[handed.source].project;
-            Ok(project(&self.projection, &handed.input, &mut handed.writes))
+            let project = on[handed.source].project;
+            Ok(project(projection, &handed.input, &mut handed.writes))
         })?;
         Ok(projected.and_then(|()| self.flush()))
     }
 
-    fn rewrite(&self, run: &mut [Handed<RewrittenVal<'_>>]) -> Handled {
+    fn rewrite(&mut self, run: &mut [Handed<RewrittenVal<'_>>]) -> Handled {
+        let on = &self.on;
+        let projection = &mut self.projection;
         let followed = each(run, |handed| {
-            let rewrite = self.on[handed.source].rewrite;
-            Ok(rewrite.map_or(Ok(()), |rewrite| {
-                rewrite(&self.projection, &handed.input, &mut handed.writes)
-            }))
+            let rewrite = on[handed.source].rewrite;
+            Ok(rewrite
+                .map_or(Ok(()), |rewrite| rewrite(projection, &handed.input, &mut handed.writes)))
         })?;
         Ok(followed.and_then(|()| self.flush()))
     }
 }
 
 impl<P: Projection> BoundProjection<P> {
-    fn flush(&self) -> Result<(), Stopped> {
-        <P::Batches as sealed::Batching<P>>::flush(&self.projection)
+    fn flush(&mut self) -> Result<(), Stopped> {
+        <P::Batches as sealed::Batching<P>>::flush(&mut self.projection)
             .map_err(|defect| Stopped { input: None, defect })
     }
 }
 
 fn project_on<P: Projects<S>, S: Source>(
-    projection: &P,
+    projection: &mut P,
     input: &InputVal<'_>,
     writes: &mut StreamWrites,
 ) -> Result<(), Defect> {
@@ -90,27 +94,36 @@ fn project_on<P: Projects<S>, S: Source>(
 }
 
 fn rewrite_on<P: Rewrites<S>, S: Source>(
-    projection: &P,
+    projection: &mut P,
     input: &RewrittenVal<'_>,
     writes: &mut StreamWrites,
 ) -> Result<(), Defect> {
-    let taken = || -> Result<_, Fault> {
-        Ok((
-            input.before.map(|event| typed::<S::Event>(event, "an event")).transpose()?,
-            input.after.map(|event| typed::<S::Event>(event, "an event")).transpose()?,
-            input.state.map(|state| typed::<S::State>(state, "a source's state")).transpose()?,
-        ))
+    let change = match input.change {
+        RewriteChange::Added { event, state } => {
+            let (event, state) =
+                parts::<S>(event, state).map_err(|fault| Defect::new(fault.to_string()))?;
+            RewriteChange::Added { event, state }
+        }
+        RewriteChange::Replaced { before, after, state } => {
+            let before = typed::<S::Event>(before, "an event")
+                .map_err(|fault| Defect::new(fault.to_string()))?;
+            let (after, state) =
+                parts::<S>(after, state).map_err(|fault| Defect::new(fault.to_string()))?;
+            RewriteChange::Replaced { before, after, state }
+        }
+        RewriteChange::Removed { before } => {
+            let before = typed::<S::Event>(before, "an event")
+                .map_err(|fault| Defect::new(fault.to_string()))?;
+            RewriteChange::Removed { before }
+        }
     };
-    let (before, after, state) = taken().map_err(|fault| Defect::new(fault.to_string()))?;
     let source = Ref::new(input.source.key());
     let input = Rewritten {
         key: input.key,
         route: input.route,
         source: &source,
         envelope: input.envelope,
-        before,
-        after,
-        state,
+        change,
         position: input.position,
     };
     projection.rewrite(&input, writes)
@@ -133,8 +146,7 @@ macro_rules! projected_by {
     ($($s:ident)*) => {
         impl<P: $(Projects<$s> +)*, $($s: Source),*> sealed::ProjectedBy<P> for ($($s,)*) {
             fn projected() -> sealed::Projected<P> {
-                let (sources, on) = [$(projected::<P, $s>()),*].into_iter().unzip();
-                sealed::Projected { sources, on }
+                sealed::Projected(vec![$(projected::<P, $s>()),*])
             }
         }
     };
@@ -177,28 +189,29 @@ pub(crate) fn projection_spec<P: Projection>(
     batch: usize,
     make: impl Fn(&mut Resources) -> P + 'static,
 ) -> (ProjectionSpec, Vec<DefinitionProblem>) {
-    let sealed::Projected { sources, mut on } = <P::Sources as sealed::ProjectedBy<P>>::projected();
+    let mut projected = <P::Sources as sealed::ProjectedBy<P>>::projected().0;
     let mut problems = Vec::new();
     if batch == 0 {
         problems.push(DefinitionProblem::EmptyBatch { projection: Name::of_static(P::NAME) });
     }
     for (origin, rewrite) in <P::Rewrites as sealed::FollowedBy<P>>::followed().0 {
-        match sources.iter().position(|source| source.origin == origin) {
-            Some(at) => on[at].rewrite = Some(rewrite),
+        match projected.iter_mut().find(|(source, _)| source.origin == origin) {
+            Some((_, on)) => on.rewrite = Some(rewrite),
             None => problems.push(DefinitionProblem::FollowsUnconsumed {
                 projection: Name::of_static(P::NAME),
                 origin,
             }),
         }
     }
+    let (sources, on): (Vec<_>, Vec<_>) = projected.into_iter().unzip();
     let on: Rc<[ProjectOn<P>]> = on.into();
     let projection = ProjectionSpec {
         ty: Some(TypeId::of::<P>()),
         sources,
         writes: <P::Writes as sealed::Streams>::streams(),
         ..ProjectionSpec::new(Name::of_static(P::NAME), move |resources| {
-            let handler: Rc<dyn ProjectionHandler> =
-                Rc::new(BoundProjection { projection: make(resources), on: on.clone(), batch });
+            let handler: Box<dyn ProjectionHandler> =
+                Box::new(BoundProjection { projection: make(resources), on: on.clone(), batch });
             Ok(handler)
         })
     };

@@ -69,7 +69,7 @@ fn the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers()
     pasted.check_on(&AppDriver::<TodoApp>::new(Storage::Table));
     let failed = (pasted.outcome_on(&AppDriver::<TodoApp>::new(Storage::CountedTable)))
         .expect_err("it miscounts");
-    assert_eq!(failed.step(), 8);
+    assert_eq!(failed.step(), Some(8));
     assert_eq!(
         failed.reason(),
         "Query: TodoCounts(())\n  expected Counts { open: 0, done: 1 }\n  actual   Counts { open: -1, done: 2 }"

@@ -120,7 +120,7 @@ fn what_a_policy_provides_around_its_send_reaches_decide() {
     Story::new()
         .provide(CurrentActor::Customer("sam"))
         .when(Knock { door: "front" })
-        .then(&Door::at("front"), [DoorEvent::Knocked, DoorEvent::Opened])
+        .then(Door::at("front"), [DoorEvent::Knocked, DoorEvent::Opened])
         .check_on(&house(true));
 }
 
@@ -133,7 +133,7 @@ fn a_policy_that_provides_nothing_sends_without_a_request_context() {
     let failed = Story::new()
         .provide(CurrentActor::Customer("sam"))
         .when(Knock { door: "front" })
-        .then(&Door::at("front"), [DoorEvent::Knocked])
+        .then(Door::at("front"), [DoorEvent::Knocked])
         .outcome_on(&house(false))
         .expect_err("Open is sent without an actor");
     assert_eq!(
@@ -276,7 +276,7 @@ fn lodge() -> Model {
 fn a_saga_run_is_given_nothing_the_policy_or_saga_that_starts_it_provides() {
     let failed = Story::new()
         .when(Knock { door: "front" })
-        .then(&Door::at("front"), [DoorEvent::Knocked])
+        .then(Door::at("front"), [DoorEvent::Knocked])
         .outcome_on(&InMemory::new(lodge()))
         .expect_err("Open is sent without an actor");
     assert_eq!(failed.reason(), DOORMAN_DIED);
@@ -324,7 +324,7 @@ fn a_saga_run_gives_the_request_context_its_command_declares_itself() {
     Story::new()
         .provide(CurrentActor::Customer("sam"))
         .start(Doorkeeper, "front", ())
-        .then(&Door::at("front"), [DoorEvent::Opened])
+        .then(Door::at("front"), [DoorEvent::Opened])
         .saga(Doorkeeper, "front", SagaStatus::Completed(()))
         .check_on(&InMemory::new(house.expect("the house is well defined")));
 }

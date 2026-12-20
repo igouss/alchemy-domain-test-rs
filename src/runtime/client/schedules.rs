@@ -7,10 +7,10 @@ use crate::Timestamp;
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{AggregateSpec, Key, Val};
 use crate::effects::{Due, ScheduleReceipt, UnscheduleError, When};
-use crate::model::{DecidedBy, ModelDef, Services};
+use crate::model::{DecidedBy, Services};
 use crate::runtime::{
-    Armed, Inner, Parent, Resource, ScheduleKey, Scheduled, SendMeta, Setup, Shared, Start,
-    Undecided, decide, die, targets,
+    Inner, Parent, Resource, Run, ScheduleKey, ScheduleSlot, ScheduleState, SendMeta, Setup,
+    Shared, Start, Undecided, decide, die,
 };
 use crate::telemetry::{DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName, SpanStart};
 use crate::vault::Seal;
@@ -69,7 +69,11 @@ pub(crate) fn schedule(
         }
         Err(problem) => return Err(Unschedulable::Undecided(problem.into())),
     };
-    let stream = targets(rt, key, &command).map_err(Unschedulable::Undecided)?.swap_remove(0);
+    let spec = &model.aggregates[aggregate];
+    let target_id = rt
+        .host((spec.commands[decides].target)(&command))
+        .map_err(|fault| Unschedulable::Undecided(fault.into()))?;
+    let stream = StreamRef::aggregate(spec.name.clone(), target_id);
     // Stored sealed, as upstream stores a scheduled command.
     command.seal(&mut Seal::new());
     let now = rt.now();
@@ -80,14 +84,13 @@ pub(crate) fn schedule(
     let id = due.id.unwrap_or_else(|| command_id.clone());
     let command_id: Rc<str> = command_id.into();
     let armed = ScheduleKey { stream, id: id.as_str().into() };
-    let spec = &model.aggregates[aggregate];
     let span = telemetry.start(|| {
         schedule_span(spec, &spec.commands[decides].name, &command_id, &correlation_id, parent, now)
     });
+    rt.write_access(Resource::Schedule(armed.clone()));
     let mut inner = rt.state_mut();
-    inner.polling.access.write(Resource::Schedule(armed.clone()));
     // The same arming again (a policy or a step that ran again): left as it is.
-    if let Some(same) = inner.armed.get(&armed).filter(|armed| armed.command_id == command_id) {
+    if let Some(same) = inner.schedules.get(&armed).filter(|slot| slot.command_id == command_id) {
         let at = same.at;
         drop(inner);
         telemetry.end(span.as_ref(), now, || SpanExit::Success);
@@ -100,10 +103,6 @@ pub(crate) fn schedule(
         fingerprint: None,
     };
     let shown = format!("{key} ({})", armed.stream);
-    inner.scheduled.retain(|s| s.armed != armed);
-    inner
-        .armed
-        .insert(armed.clone(), Armed { command_id: command_id.clone(), at, cancelled: false });
     let order = inner.next();
     let firing = Firing {
         slot: armed.clone(),
@@ -113,14 +112,14 @@ pub(crate) fn schedule(
         meta,
         services: services.clone(),
     };
-    inner.scheduled.push(Scheduled {
-        at,
-        name: shown,
+    inner.schedules.insert(
         armed,
-        command_id,
-        order,
-        start: firing.start(),
-    });
+        ScheduleSlot {
+            command_id,
+            at,
+            state: ScheduleState::Pending { order, name: shown, start: firing.start() },
+        },
+    );
     drop(inner);
     telemetry.end(span.as_ref(), now, || SpanExit::Success);
     Ok(ScheduleReceipt { command_id: id, at })
@@ -144,19 +143,28 @@ impl Firing {
             Box::pin(async move {
                 let Firing { slot, command_id, key, command, meta, services } = self;
                 let current = {
-                    let mut inner = rt.state_mut();
-                    inner.polling.access.write(Resource::Schedule(slot.clone()));
-                    (inner.armed.get(&slot))
-                        .is_some_and(|armed| armed.command_id == command_id && !armed.cancelled)
+                    rt.write_access(Resource::Schedule(slot.clone()));
+                    let inner = rt.state();
+                    (inner.schedules.get(&slot)).is_some_and(|entry| {
+                        entry.command_id == command_id
+                            && matches!(entry.state, ScheduleState::Fired)
+                    })
                 };
                 if !current {
                     return;
                 }
-                // Accepted, its instance keeps its receipt: what `unschedule`
-                // reads as executed. A scheduled command that is refused has
-                // nothing left to do.
+                // Accepted, mark the slot executed for `unschedule`. A scheduled
+                // command that is refused leaves the slot as fired.
                 match decide(&rt, &key, command, &meta, &services) {
-                    Ok(Ok(_)) => {}
+                    Ok(Ok(Ok(_))) => {
+                        let mut inner = rt.state_mut();
+                        if let Some(entry) = inner.schedules.get_mut(&slot)
+                            && entry.command_id == command_id
+                        {
+                            entry.state = ScheduleState::Executed;
+                        }
+                    }
+                    Ok(Ok(Err(_))) => {}
                     Ok(Err(reused)) => die(&rt, reused.to_string()).await,
                     Err(problem) => die(&rt, problem.to_string()).await,
                 }
@@ -217,7 +225,7 @@ pub(crate) fn unschedule(
         at: now,
     });
     let key = ScheduleKey { stream: stream.clone(), id: id.into() };
-    let cancelled = rt.state_mut().cancel(&rt.setup.model, &key);
+    let cancelled = rt.state_mut().cancel(rt, &key);
     telemetry.end(span.as_ref(), now, || match &cancelled {
         Ok(()) => SpanExit::Success,
         Err(error) => SpanExit::Failure(error.tag().to_string()),
@@ -227,32 +235,23 @@ pub(crate) fn unschedule(
 
 impl Inner {
     /// Cancel the command scheduled in a slot, unless it ran or was cancelled.
-    fn cancel(&mut self, model: &ModelDef, key: &ScheduleKey) -> Result<(), UnscheduleError> {
-        self.polling.access.write(Resource::Schedule(key.clone()));
+    fn cancel(&mut self, rt: &Run, key: &ScheduleKey) -> Result<(), UnscheduleError> {
+        rt.write_access(Resource::Schedule(key.clone()));
         let stream = key.stream.clone();
-        let Some(armed) = self.armed.get(key) else {
+        let Some(slot) = self.schedules.get_mut(key) else {
             return Err(UnscheduleError::NotScheduled { stream, command_id: key.id.to_string() });
         };
-        // It ran: its instance accepted the command it fired as.
-        let executed = self
-            .stream(model, &key.stream)
-            .is_some_and(|instance| instance.receipts.contains_key(armed.command_id.as_ref()));
-        if executed {
-            return Err(UnscheduleError::AlreadyExecuted {
-                stream,
-                command_id: key.id.to_string(),
-            });
+        match slot.state {
+            ScheduleState::Executed => {
+                Err(UnscheduleError::AlreadyExecuted { stream, command_id: key.id.to_string() })
+            }
+            ScheduleState::Cancelled => {
+                Err(UnscheduleError::AlreadyCancelled { stream, command_id: key.id.to_string() })
+            }
+            ScheduleState::Pending { .. } | ScheduleState::Fired => {
+                slot.state = ScheduleState::Cancelled;
+                Ok(())
+            }
         }
-        if armed.cancelled {
-            return Err(UnscheduleError::AlreadyCancelled {
-                stream,
-                command_id: key.id.to_string(),
-            });
-        }
-        if let Some(armed) = self.armed.get_mut(key) {
-            armed.cancelled = true;
-        }
-        self.scheduled.retain(|s| s.armed != *key);
-        Ok(())
     }
 }

@@ -159,10 +159,10 @@ fn d1() -> Ref<Door> {
 fn stopped() -> Story<WhiteBox, After<Stop>> {
     Story::new()
         .when(Open { id: "d-1" })
-        .then(&d1(), [DoorEvent::Opened])
+        .then(d1(), [DoorEvent::Opened])
         .saga(Waiting, "d-1", SagaStatus::Running)
         .when(Stop { id: "d-1" })
-        .then(&d1(), [DoorEvent::Stopped])
+        .then(d1(), [DoorEvent::Stopped])
 }
 
 #[test]
@@ -191,10 +191,10 @@ fn an_interrupted_run_is_not_one_that_died() {
 fn a_run_interrupted_while_its_call_waits_stops_waiting_for_the_answer() {
     Story::new()
         .when(Open { id: "d-1" })
-        .then(&d1(), [DoorEvent::Opened])
+        .then(d1(), [DoorEvent::Opened])
         .call(Check { id: "d-1" })
         .when(Stop { id: "d-1" })
-        .then(&d1(), [DoorEvent::Stopped])
+        .then(d1(), [DoorEvent::Stopped])
         // No step can answer the call now, and the story does not wait for one.
         .saga(Asking, "d-1", SagaStatus::Interrupted)
         .check_on(&doors(Asking, Model::builder("Gates")).stub::<Check>());
@@ -221,9 +221,9 @@ fn story_model() -> Model {
 fn a_policy_waiting_for_an_interrupted_run_fails_interrupted() {
     let failed = Story::new()
         .when(Open { id: "d-1" })
-        .then(&d1(), [DoorEvent::Opened])
+        .then(d1(), [DoorEvent::Opened])
         .when(Stop { id: "d-1" })
-        .then(&d1(), [DoorEvent::Stopped])
+        .then(d1(), [DoorEvent::Stopped])
         .outcome_on(&doors(Waiting, Model::builder("Waiters").policy(|_| Awaiting)))
         .expect_err("the waiting policy was interrupted");
     assert_eq!(

@@ -1,7 +1,8 @@
 //! Compactions through a host: Rewrite.test.ts's "in memory" tests that
 //! compact, on its model (`customers`), and a compaction's `after`.
 
-use alchemy_domain_test::rewrite::{Batch, CompactReceipt, Compaction, Compacts};
+use alchemy_domain_test::host::HostError;
+use alchemy_domain_test::rewrite::{Batch, CompactReceipt, Compaction, CompactionLossy, Compacts};
 use alchemy_domain_test::{Aggregate, Block, Defect, story};
 
 use super::customers::{
@@ -31,10 +32,11 @@ fn a_compaction_replaces_the_history_with_its_roll_up_and_hands_over_what_it_rem
     let before = host.state(&a1).unwrap();
 
     let lossy = host.compact(&a1, Forget).unwrap_err();
-    assert_eq!(
-        format!("{lossy:?}"),
-        r#"Lossy(CompactionLossy { aggregate: "Account", id: "a-1", compaction: "Forget" })"#
-    );
+    let HostError::Lossy(CompactionLossy { stream, compaction, .. }) = lossy else {
+        panic!("expected Lossy, got {lossy:?}");
+    };
+    assert_eq!(stream, a1.stream());
+    assert_eq!(compaction.as_str(), "Forget");
     assert_eq!(bank.stored("a-1").len(), 4);
 
     let receipt = host.compact(&a1, BringForward).unwrap();
@@ -65,7 +67,7 @@ fn a_view_fed_by_many_instances_keeps_what_it_built_when_one_of_them_compacts() 
     host.send(Open { id: "a-2", customer_id: "c-1", owner: "Sam" }).unwrap();
     host.send(Deposit { id: "a-2", amount: 50 }).unwrap();
     bank.settle();
-    host.compact(&Account::at("a-1"), BringForward).unwrap();
+    host.compact(Account::at("a-1"), BringForward).unwrap();
     host.send(Deposit { id: "a-1", amount: 1 }).unwrap();
     bank.settle();
     // The roll-up stands for events the key holds: it adds nothing to them.
@@ -167,7 +169,7 @@ fn an_instance_compacts_by_itself_once_it_holds_more_events_than_its_compaction_
     // Five: one more.
     assert_eq!(archived(&bank), vec![("Account/a-2".into(), vec![1, 2, 3, 4, 5])]);
     assert_eq!(bank.tags("a-2"), vec![(6, "BroughtForward")]);
-    assert_eq!(host.state(&Account::at("a-2")).unwrap().balance, 4);
+    assert_eq!(host.state(Account::at("a-2")).unwrap().balance, 4);
     // It counts from the roll-up on.
     for _ in 0..4 {
         host.send(Deposit { id: "a-2", amount: 1 }).unwrap();
@@ -216,7 +218,7 @@ fn an_instance_past_its_compactions_after_events_keeps_its_events_when_the_roll_
         bank.tags("a-2"),
         vec![(1, "Opened"), (2, "Deposited"), (3, "Deposited"), (4, "Deposited")]
     );
-    assert_eq!(host.state(&Account::at("a-2")).unwrap().balance, 3);
+    assert_eq!(host.state(Account::at("a-2")).unwrap().balance, 3);
     assert_eq!(host.failures(), Vec::new());
     assert!(VANISHINGS.load(Ordering::SeqCst) > 0, "the account never tried to compact");
 }

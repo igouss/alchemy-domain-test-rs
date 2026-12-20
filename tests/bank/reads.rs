@@ -30,7 +30,7 @@ fn owned_by(customer_id: &str) -> OwnedBy {
 fn a_view_is_a_security_boundary_owners_and_agents_read_it_others_are_rejected() {
     Story::new()
         .given(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [opened("c-1"), AccountEvent::MoneyDeposited { amount: 40, balance_after: 40 }],
         )
         .provide(CurrentActor::Customer("c-1"))
@@ -53,10 +53,10 @@ fn a_view_is_a_security_boundary_owners_and_agents_read_it_others_are_rejected()
 #[story]
 fn a_customer_reads_their_accounts_summary_others_are_rejected() {
     Story::new()
-        .given(&Account::at("a-1"), [opened("c-1")])
+        .given(Account::at("a-1"), [opened("c-1")])
         .provide(CurrentActor::Customer("c-1"))
         .when(DepositMoney { account_id: "a-1", amount: 70 })
-        .then(&Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 70, balance_after: 70 }])
+        .then(Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 70, balance_after: 70 }])
         .read(AccountSummary, "a-1", summary(70))
         .provide(CurrentActor::Customer("c-2"))
         .read_rejected(AccountSummary, "a-1")
@@ -73,14 +73,14 @@ fn the_requester_reads_a_transfers_status_and_the_recipient_their_own_accounts_t
         |direction| TransferMoved { transfer_id: "t-1".into(), amount: Cents::new(40), direction };
     Story::new()
         .given(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [opened("c-1"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
         )
-        .given(&Account::at("a-2"), [opened("c-2")])
+        .given(Account::at("a-2"), [opened("c-2")])
         .provide(CurrentActor::Customer("c-1"))
         .when(RequestTransfer { transfer_id: "t-1", from: "a-1", to: "a-2", amount: 40 })
         .then(
-            &Transfer::at("t-1"),
+            Transfer::at("t-1"),
             [
                 TransferEvent::Requested {
                     from: "a-1".into(),
@@ -93,11 +93,11 @@ fn the_requester_reads_a_transfers_status_and_the_recipient_their_own_accounts_t
             ],
         )
         .then(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [AccountEvent::TransferDebited { transfer_id: "t-1", amount: 40, balance_after: 60 }],
         )
         .then(
-            &Account::at("a-2"),
+            Account::at("a-2"),
             [AccountEvent::TransferCredited { transfer_id: "t-1", amount: 40, balance_after: 40 }],
         )
         .read(Statement, "a-1", owned_by("c-1"))
@@ -119,13 +119,13 @@ fn the_requester_reads_a_transfers_status_and_the_recipient_their_own_accounts_t
 #[story]
 fn a_read_after_support_reassigns_the_account_refuses_its_old_owner() {
     Story::new()
-        .given(&Account::at("a-1"), [opened("c-1")])
+        .given(Account::at("a-1"), [opened("c-1")])
         .provide(CurrentActor::Customer("c-1"))
         .read(AccountSummary, "a-1", Summary { movements: 0, ..summary(0) })
         .provide(CurrentActor::Agent("support-7"))
         .when(ChangeOwner { account_id: "a-1", customer_id: "c-2" })
         .then(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [AccountEvent::OwnerChanged {
                 previous: "c-1",
                 customer_id: "c-2",
@@ -146,7 +146,7 @@ fn only_the_owner_or_an_agent_peeks_at_an_accounts_card() {
         CardEvent::CardChanged { customer_id: "c-1", owner: "sam", balance: 50, frozen: false };
     Story::new()
         .given(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [opened("c-1"), AccountEvent::MoneyDeposited { amount: 50, balance_after: 50 }],
         )
         .provide(CurrentActor::Customer("c-1"))
@@ -166,7 +166,7 @@ fn only_the_owner_or_an_agent_peeks_at_an_accounts_card() {
 #[story]
 fn a_key_no_event_reached_is_read_as_nothing() {
     Story::new()
-        .given(&Account::at("a-1"), [opened("c-1")])
+        .given(Account::at("a-1"), [opened("c-1")])
         .provide(CurrentActor::Customer("c-2"))
         .read_none(AccountSummary, "a-9")
         .peek_none(AccountCard, "a-9")
@@ -180,7 +180,7 @@ fn a_key_no_event_reached_is_read_as_nothing() {
 fn a_read_fails_when_it_finds_other_than_nothing_or_a_state_it_expects() {
     let reads = || {
         Story::new()
-            .given(&Account::at("a-1"), [opened("c-1")])
+            .given(Account::at("a-1"), [opened("c-1")])
             .provide(CurrentActor::Customer("c-1"))
     };
     let absent = reads()
@@ -204,7 +204,7 @@ fn a_read_fails_when_it_finds_other_than_nothing_or_a_state_it_expects() {
 #[story]
 fn only_an_agent_reads_an_accounts_activity() {
     Story::new()
-        .given(&Account::at("a-1"), [opened("c-1")])
+        .given(Account::at("a-1"), [opened("c-1")])
         .provide(CurrentActor::Agent("support-7"))
         .read(AccountActivity, "a-1", ())
         .provide(CurrentActor::Customer("c-1"))
@@ -220,7 +220,7 @@ fn only_an_agent_reads_an_accounts_activity() {
 fn a_refused_read_fails_the_story_unless_a_step_asserts_it() {
     let alex_reads = || {
         Story::new()
-            .given(&Account::at("a-1"), [opened("c-1")])
+            .given(Account::at("a-1"), [opened("c-1")])
             .provide(CurrentActor::Customer("c-2"))
     };
     let expected_through = alex_reads()
@@ -251,13 +251,13 @@ fn a_streams_reader_is_judged_on_the_keys_latest_entry() {
     };
     Story::new()
         .given(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [opened("c-1"), AccountEvent::MoneyDeposited { amount: 50, balance_after: 50 }],
         )
         .provide(CurrentActor::Agent("support-7"))
         .when(ChangeOwner { account_id: "a-1", customer_id: "c-2" })
         .then(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [AccountEvent::OwnerChanged {
                 previous: "c-1",
                 customer_id: "c-2",
@@ -268,7 +268,7 @@ fn a_streams_reader_is_judged_on_the_keys_latest_entry() {
         .peek(AccountCard, "a-1", card("c-1", 50))
         .provide(CurrentActor::Customer("c-2"))
         .when(DepositMoney { account_id: "a-1", amount: 10 })
-        .then(&Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 10, balance_after: 60 }])
+        .then(Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 10, balance_after: 60 }])
         .peek(AccountCard, "a-1", card("c-2", 60))
         .provide(CurrentActor::Customer("c-1"))
         .peek_rejected(AccountCard, "a-1")
@@ -302,7 +302,7 @@ fn a_read_and_a_peek_take_a_pattern() {
     let sam = || {
         Story::new()
             .given(
-                &Account::at("a-1"),
+                Account::at("a-1"),
                 [opened("c-1"), AccountEvent::MoneyDeposited { amount: 40, balance_after: 40 }],
             )
             .provide(CurrentActor::Customer("c-1"))

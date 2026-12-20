@@ -45,7 +45,7 @@ pub(super) fn input(amount: u32) -> TransferInput {
 }
 
 pub(super) fn balance(host: &Host, id: &str) -> i64 {
-    host.state(&Account::at(id)).unwrap().balance()
+    host.state(Account::at(id)).unwrap().balance()
 }
 
 /// Upstream: Saga.test.ts.

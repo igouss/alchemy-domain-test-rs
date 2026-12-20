@@ -149,7 +149,7 @@ fn what_a_command_sets_off_failing_fails_its_step() {
         .replied(Balance { balance: 30_000 })
         .outcome_on(&bank)
         .expect_err("the policy died");
-    assert_eq!(failed.step(), 3);
+    assert_eq!(failed.step(), Some(3));
     assert_eq!(
         failed.reason(),
         "a policy or projection failed: policy FraudReview ← DailyOutflowExceeded (DailyOutflow/a-1#1) died: FraudCheck.score is called, and the story neither stubs it nor has an adapter for it"

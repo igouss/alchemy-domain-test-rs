@@ -8,15 +8,16 @@
 mod file;
 
 use crate::model::ModelDef;
-use file::{Entry, kind_word, read_lock, render, write};
+use file::{Entry, LockFile, kind_word, read_lock, render, write};
 use std::collections::BTreeMap;
 use std::path::Path;
 
 /// What a lock does with the file. See [`Verify`'s example](crate::Verify#examples).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum LockMode {
     /// Fail on a rule taken out or made weaker; add new rules, and keep a
     /// changed rule that says as much, to the file.
+    #[default]
     Check,
     /// Lock every rule as it is now, and report what no longer holds (`relocked`).
     Update,
@@ -50,40 +51,20 @@ impl LockMode {
     }
 }
 
-struct Held<'a> {
-    name: &'a str,
-    short: &'a str,
-    update: bool,
-}
-
-impl Held<'_> {
-    /// How the rule as it is falls short of the entry, if it does; `next` gets what the file keeps.
-    fn compare(
-        &self,
-        entry: &Entry,
-        current: &Entry,
-        next: &mut BTreeMap<String, Entry>,
-    ) -> Option<String> {
-        let Held { name, short, update } = *self;
-        let mut relock = || {
-            next.insert(name.to_string(), current.clone());
-        };
-        let fallen = if entry.kind == current.kind {
-            if entry.written_as(current) {
-                return None;
-            }
-            format!("{name} changed from the rule locked in {short}: only its text is locked")
+/// How the rule as it is falls short of its locked entry, if it does.
+fn compare_entry(name: &str, short: &str, entry: &Entry, current: &Entry) -> Option<String> {
+    if entry.kind == current.kind {
+        if entry.written_as(current) {
+            None
         } else {
-            format!(
-                "{name} is locked in {short} as a {}, and is a {} now",
-                kind_word(entry.kind),
-                kind_word(current.kind)
-            )
-        };
-        if update {
-            relock();
+            Some(format!("{name} changed from the rule locked in {short}: only its text is locked"))
         }
-        Some(fallen)
+    } else {
+        Some(format!(
+            "{name} is locked in {short} as a {}, and is a {} now",
+            kind_word(entry.kind),
+            kind_word(current.kind)
+        ))
     }
 }
 
@@ -94,15 +75,17 @@ pub(super) struct Locked {
     pub relocked: Vec<String>,
 }
 
+const UPDATE_HINT: &str = "to change a rule on purpose, run the test once with UPDATE_VERIFY_LOCK=1: it locks each rule as it is written, and says which";
+
 /// Hold the rules as they are against the ones the file keeps, and say each
 /// way they fall short; write the file unless under CI.
 pub(super) fn locking(file: &Path, mode: LockMode, model: &ModelDef) -> Locked {
     let short = file
         .file_name()
         .map_or_else(|| file.display().to_string(), |name| name.to_string_lossy().into_owned());
-    let exists = file.exists();
-    let mut models = match read_lock(file, exists) {
-        Ok(models) => models,
+    let (mut models, existed) = match read_lock(file) {
+        Ok(LockFile::Present(models)) => (models, true),
+        Ok(LockFile::Missing) => (BTreeMap::new(), false),
         Err(error) => {
             return Locked {
                 reasons: vec![format!("{} is not a lock file: {error}", file.display())],
@@ -110,60 +93,79 @@ pub(super) fn locking(file: &Path, mode: LockMode, model: &ModelDef) -> Locked {
             };
         }
     };
-    let update = mode == LockMode::Update;
-    let ci = mode == LockMode::Ci;
-    let now = entries_now(model);
-    let kept = models.remove(&model.name).unwrap_or_default();
+    let mut now = entries_now(model);
+    let kept = models.remove(model.name.as_str()).unwrap_or_default();
     let mut fallen: Vec<String> = Vec::new();
-    let mut reasons: Vec<String> = Vec::new();
     let mut next: BTreeMap<String, Entry> = BTreeMap::new();
-    for (name, entry) in &kept {
-        let Some(current) = now.get(name) else {
-            if !update {
-                next.insert(name.clone(), entry.clone());
-            }
+    let mut changed = false;
+
+    for (name, entry) in kept {
+        let Some(current) = now.remove(&name) else {
             fallen.push(format!(
                 "{name} is locked in {short}, and is no longer a rule of {}",
                 model.name
             ));
+            match mode {
+                LockMode::Update => changed = true,
+                LockMode::Check | LockMode::Ci => {
+                    next.insert(name, entry);
+                }
+            }
             continue;
         };
-        next.insert(name.clone(), entry.clone());
-        let held = Held { name, short: &short, update };
-        if let Some(line) = held.compare(entry, current, &mut next) {
+        if let Some(line) = compare_entry(&name, &short, &entry, &current) {
             fallen.push(line);
+            match mode {
+                LockMode::Update => {
+                    next.insert(name, current);
+                    changed = true;
+                }
+                LockMode::Check | LockMode::Ci => {
+                    next.insert(name, entry);
+                }
+            }
+        } else {
+            next.insert(name, entry);
         }
     }
-    if !update {
-        reasons.extend(fallen.iter().cloned());
-    }
-    let added: Vec<(&String, &Entry)> =
-        now.iter().filter(|(name, _)| !kept.contains_key(*name)).collect();
-    if ci {
-        reasons.extend(added.iter().map(|(name, _)| {
-            format!(
-                "{name} is not in {short}: run the test outside CI, and commit the file it writes"
-            )
-        }));
-    } else {
-        for (name, entry) in &added {
-            next.insert((*name).clone(), (*entry).clone());
+
+    let (mut reasons, relocked) = match mode {
+        LockMode::Ci => {
+            let mut reasons = fallen;
+            reasons.extend(now.into_keys().map(|name| {
+                format!(
+                    "{name} is not in {short}: run the test outside CI, and commit the file it writes"
+                )
+            }));
+            return Locked { reasons, relocked: Vec::new() };
         }
-    }
-    if !reasons.is_empty() && !ci {
-        reasons.push(
-            "to change a rule on purpose, run the test once with UPDATE_VERIFY_LOCK=1: it locks each rule as it is written, and says which"
-                .to_string(),
-        );
-    }
-    let changed = next != kept;
-    if !ci && (changed || !exists) {
-        models.insert(model.name.clone(), next);
+        LockMode::Check => {
+            if !now.is_empty() {
+                changed = true;
+                next.extend(now);
+            }
+            let mut reasons = fallen;
+            if !reasons.is_empty() {
+                reasons.push(UPDATE_HINT.to_string());
+            }
+            (reasons, Vec::new())
+        }
+        LockMode::Update => {
+            if !now.is_empty() {
+                changed = true;
+                next.extend(now);
+            }
+            (Vec::new(), fallen)
+        }
+    };
+
+    if changed || !existed {
+        models.insert(model.name.to_string(), next);
         if let Err(error) = write(file, &render(&models)) {
             reasons.push(format!("{} could not be written: {error}", file.display()));
         }
     }
-    Locked { reasons, relocked: if update { fallen } else { Vec::new() } }
+    Locked { reasons, relocked }
 }
 
 fn entries_now(model: &ModelDef) -> BTreeMap<String, Entry> {

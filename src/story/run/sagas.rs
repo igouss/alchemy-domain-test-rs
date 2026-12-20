@@ -1,6 +1,6 @@
 use crate::block::Name;
 use crate::dynamic::{Key, Val};
-use crate::runtime::{RunKey, RunStatus, SignalKey, Starting, start};
+use crate::runtime::{RunKey, SagaEntry, SagaOutcome, SignalKey, Starting, start};
 use crate::story::report::Compared;
 use crate::story::{SagaCheck, StepFailed};
 
@@ -18,7 +18,7 @@ impl StoryRun<'_, '_> {
     ) -> Result<(), StepFailed> {
         self.known(|model| model.saga_of(saga), fail)?;
         let starting = Starting {
-            saga: &saga.name,
+            saga: saga.name(),
             key: key.to_string(),
             input: input.clone(),
             correlation: None,
@@ -37,8 +37,9 @@ impl StoryRun<'_, '_> {
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         self.known(|model| model.saga_of(saga), fail)?;
-        let signal = SignalKey { run: RunKey::new(saga.name.clone(), key), signal: signal.clone() };
-        self.rt.state_mut().signal(signal, value.clone());
+        let signal =
+            SignalKey { run: RunKey::new(saga.name().clone(), key), signal: signal.clone() };
+        self.rt.state_mut().signal(self.rt, signal, value.clone());
         self.settle().await
     }
 
@@ -50,13 +51,13 @@ impl StoryRun<'_, '_> {
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         self.known(|model| model.saga_of(saga), fail)?;
-        let run = RunKey::new(saga.name.clone(), key);
+        let run = RunKey::new(saga.name().clone(), key);
         let inner = self.rt.state();
         let actual = inner.sagas.get(&run);
         if let Err(Compared { expected, actual }) = check(actual) {
             return Err(fail(format!("{saga}\n  expected {expected}\n  actual   {actual}")));
         }
-        if matches!(actual, Some(RunStatus::Died(_))) {
+        if matches!(actual, Some(SagaEntry::Finished(SagaOutcome::Died(_)))) {
             self.asserted_deaths.insert(run);
         }
         Ok(())

@@ -1,6 +1,6 @@
 //! The steps of a story, printed as its code.
 
-use super::{Expects, Probing, ScriptStep, story_lines};
+use super::{Expects, Probing, ScriptStep, WrittenValue, story_lines};
 use crate::Timestamp;
 use crate::query::PageOptions;
 use std::time::Duration;
@@ -19,8 +19,7 @@ fn each_step_prints_as_the_code_of_a_story() {
         ScriptStep::Query {
             query: "Counts".into(),
             input: "All".into(),
-            page: None,
-            expects: Expects::Rows { row: "Row".into(), rows: vec![] },
+            expects: Expects::Rows { page: PageOptions::new(), row: "Row".into(), rows: vec![] },
         },
         ScriptStep::ClockText("soon".into()),
         ScriptStep::Advance(Duration::from_secs(90)),
@@ -54,7 +53,7 @@ fn each_step_prints_as_the_code_of_a_story() {
             "      .when_as(\"add-4\", Val::new(Add(4)))",
             "      .rejected(Val::new(TooMany))",
             "      .replied(Count(1))",
-            "      .query_rows(Counts, All, [] as [Row; 0])",
+            "      .query_rows(Counts, All, PageOptions::new(), [] as [Row; 0])",
             "      .clock(\"soon\")",
             "      .advance(Duration::from_secs(90))",
             "      .holds(\"Positive\", /* the check */)",
@@ -77,21 +76,23 @@ fn each_step_prints_as_the_code_of_a_story() {
 /// A query step is named for what it expects and whether it reads a page.
 #[test]
 fn a_query_step_prints_as_the_query_it_asks() {
-    let query = |input: &str, page, expects| ScriptStep::Query {
+    let query = |input: &str, expects| ScriptStep::Query {
         query: "Total".into(),
         input: input.into(),
-        page,
         expects,
     };
     let steps = [
-        query("All", Some(PageOptions::new().after("x").take(2)), Expects::Holds),
-        query("All", None, Expects::Answer(Some("1".into()))),
+        query("All", Expects::Holds { page: Some(PageOptions::new().after("x").take(2)) }),
+        query("All", Expects::Answer { page: None, expected: WrittenValue::Code("1".into()) }),
         query(
             "All",
-            Some(PageOptions::new().take(1)),
-            Expects::Rows { row: "Row".into(), rows: vec![None] },
+            Expects::Rows {
+                page: PageOptions::new().take(1),
+                row: "Row".into(),
+                rows: vec![WrittenValue::Check],
+            },
         ),
-        query("Mine", None, Expects::Rejection),
+        query("Mine", Expects::Rejection { page: None }),
     ];
     let written: Vec<String> = steps.iter().map(ToString::to_string).collect();
     assert_eq!(

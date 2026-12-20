@@ -4,7 +4,7 @@ use crate::dynamic::{Key, Val};
 use crate::effects::{Due, ScheduleReceipt, UnscheduleError};
 use crate::runtime::{Decided, Scheduling, schedule, send, unschedule};
 
-use super::die;
+use super::{EffectsOwner, die};
 use crate::Effects;
 
 impl Effects {
@@ -47,7 +47,7 @@ impl Effects {
     /// when it comes again.
     fn decided(&self, decided: Decided) -> Decided {
         if decided.is_err()
-            && let Some(handling) = &self.handling
+            && let EffectsOwner::Policy { handling: Some(handling) } = &self.owner
         {
             handling.refused();
         }

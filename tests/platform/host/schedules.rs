@@ -10,7 +10,7 @@ use super::customers::Account;
 use super::{Bank, Deposit};
 
 fn balance(bank: &Bank, id: &str) -> i64 {
-    bank.host.state(&Account::at(id)).unwrap().balance
+    bank.host.state(Account::at(id)).unwrap().balance
 }
 
 /// Why an unschedule cancelled nothing.
@@ -36,7 +36,7 @@ fn an_unscheduled_command_never_fires_on_the_host_s_clock() {
     let soon = || Due::after(Duration::from_millis(20)).id("x");
     host.schedule(Deposit { id: "a-3", amount: 1 }, soon()).unwrap();
     host.schedule(Deposit { id: "a-4", amount: 1 }, soon()).unwrap();
-    host.unschedule(&Account::at("a-3"), "x").unwrap();
+    host.unschedule(Account::at("a-3"), "x").unwrap();
     wait(&bank, Duration::from_millis(20));
     assert_eq!(balance(&bank, "a-4"), 1);
     assert_eq!(balance(&bank, "a-3"), 0);
@@ -51,7 +51,7 @@ fn schedule_returns_the_command_id_and_when_it_is_due_to_cancel_it_by() {
     let before = host.now();
     let receipt = host.schedule(Deposit { id: "a-9", amount: 1 }, Duration::from_hours(1)).unwrap();
     assert_eq!(receipt.at, before + Duration::from_hours(1));
-    host.unschedule(&Account::at("a-9"), &receipt.command_id).unwrap();
+    host.unschedule(Account::at("a-9"), &receipt.command_id).unwrap();
     let at = Timestamp::parse("2030-01-01T00:00:00Z").unwrap();
     let fixed = host.schedule(Deposit { id: "a-9", amount: 1 }, Due::at(at).id("x")).unwrap();
     let ScheduleReceipt { command_id, at: due, .. } = fixed;
@@ -93,7 +93,7 @@ fn unscheduling_again_fails_with_already_cancelled_until_it_is_scheduled_again()
 #[test]
 fn unscheduling_an_id_that_was_never_scheduled_fails_with_not_scheduled() {
     let bank = Bank::new(None);
-    let error = refused(bank.host.unschedule(&Account::at("a-8"), "never"));
+    let error = refused(bank.host.unschedule(Account::at("a-8"), "never"));
     let a8 = Account::at("a-8").stream();
     assert_eq!(error, UnscheduleError::NotScheduled { stream: a8, command_id: "never".into() });
     assert_eq!(

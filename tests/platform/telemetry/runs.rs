@@ -13,7 +13,7 @@ use std::collections::HashSet;
 use std::convert::Infallible;
 
 /// The runs a story made: each sends its first command once, from no span.
-fn runs(recorder: &Recorder, first: &str) -> usize {
+fn runs(recorder: &Recorder, first: SpanName) -> usize {
     recorder.named(first).iter().filter(|send| parent(send).is_none()).count()
 }
 
@@ -43,7 +43,7 @@ fn a_story_with_one_order_runs_once() {
             }],
         )
         .check_on(&story);
-    assert_eq!(runs(&recorder, "Domain.send Account.WithdrawMoney"), 1);
+    assert_eq!(runs(&recorder, SpanName::send::<Account, WithdrawMoney>()), 1);
 }
 
 #[test]
@@ -52,17 +52,17 @@ fn every_run_of_a_story_is_recorded_in_traces_of_its_own() {
     let recorder = Recorder::new();
     Story::new()
         .when(Go)
-        .then(&Start::at("s"), [StartEvent::Went])
-        .then(&Log::at("l"), [any_order([noted("first"), noted("second")])])
+        .then(Start::at("s"), [StartEvent::Went])
+        .then(Log::at("l"), [any_order([noted("first"), noted("second")])])
         .check_on(&InMemory::new(notes()).telemetry(recorder.clone()));
 
     // The two reactions write one log: the story runs once per order of them.
-    let runs = runs(&recorder, "Domain.send Start.Go");
+    let runs = runs(&recorder, SpanName::send::<Start, Go>());
     assert_eq!(runs, 2);
-    let sends = recorder.named("Domain.send Start.Go");
+    let sends = recorder.named(SpanName::send::<Start, Go>());
     let traces: HashSet<_> = sends.iter().map(|send| &send.context.trace_id).collect();
     assert_eq!(traces.len(), runs);
-    assert_eq!(recorder.named("Domain.decide Log.Note").len(), 2 * runs);
+    assert_eq!(recorder.named(SpanName::decide::<Log, Note>()).len(), 2 * runs);
     let notes = [
         (DomainAttribute::Aggregate, "Log"),
         (DomainAttribute::Command, "Note"),
@@ -116,7 +116,7 @@ fn a_tracer_alone_records_spans_and_a_meter_alone_records_metrics() {
         Story::new()
             .provide(CurrentActor::Customer("sam"))
             .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })
-            .then(&Account::at("a-1"), [opened_by("sam")])
+            .then(Account::at("a-1"), [opened_by("sam")])
             .check_on(&story);
         (
             recorder.spans().is_empty(),
@@ -219,11 +219,11 @@ fn one_says_what_it_found_when_a_name_is_not_recorded_exactly_once() {
     let (story, recorder) = traced();
     Story::new()
         .given(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }],
         )
         .check_on(&story);
-    let not_one = recorder.one("Domain.send Account.OpenAccount").expect_err("no send");
+    let not_one = recorder.one(SpanName::send::<Account, OpenAccount>()).expect_err("no send");
     assert_eq!(
         not_one.to_string(),
         "expected one span named Domain.send Account.OpenAccount, found 0; recorded: [Domain.projection Ledger, Domain.projection BalanceCards, Domain.projection AccountCards]"
@@ -237,9 +237,9 @@ fn ids_count_up_as_hex_at_opentelemetrys_widths() {
     Story::new()
         .provide(CurrentActor::Customer("sam"))
         .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })
-        .then(&Account::at("a-1"), [opened_by("sam")])
+        .then(Account::at("a-1"), [opened_by("sam")])
         .when(DepositMoney { account_id: "a-1", amount: 5 })
-        .then(&Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
+        .then(Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
         .check_on(&story);
     let spans = recorder.spans();
     let ids: Vec<(&str, &str)> = (spans.iter().take(2))

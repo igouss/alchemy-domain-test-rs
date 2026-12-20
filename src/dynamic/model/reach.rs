@@ -4,55 +4,63 @@
 //! it. Each must follow that source's rewrites.
 
 use crate::block::Origin;
-use crate::dynamic::Tags;
+use crate::dynamic::{AggregateSpec, Tags, ViewDef};
 use crate::model::ModelDef;
 use std::collections::HashMap;
 
-impl ModelDef {
-    /// The tags of the events `origin` emits: an aggregate's declared
-    /// events; a view's declared events, or else what it takes from its
-    /// sources. A source the model lacks emits nothing (it is a problem of
-    /// its own), and so does a view on its way round a cycle.
-    pub(crate) fn emits(&self, origin: &Origin) -> Tags {
-        self.emits_visiting(origin, &mut Vec::new())
-    }
+/// The tags of the events `origin` emits: an aggregate's declared
+/// events; a view's declared events, or else what it takes from its
+/// sources. A source the model lacks emits nothing (it is a problem of
+/// its own), and so does a view on its way round a cycle.
+pub(super) fn emits(aggregates: &[AggregateSpec], views: &[ViewDef], origin: &Origin) -> Tags {
+    emits_visiting(aggregates, views, origin, &mut Vec::new())
+}
 
-    fn emits_visiting<'a>(&'a self, origin: &'a Origin, visiting: &mut Vec<&'a Origin>) -> Tags {
-        match origin {
-            Origin::Aggregate(name) => {
-                self.aggregate(name).map_or_else(Tags::none, |aggregate| aggregate.events.clone())
+fn emits_visiting<'a>(
+    aggregates: &[AggregateSpec],
+    views: &'a [ViewDef],
+    origin: &'a Origin,
+    visiting: &mut Vec<&'a Origin>,
+) -> Tags {
+    match origin {
+        Origin::Aggregate(name) => aggregates
+            .iter()
+            .find(|aggregate| aggregate.name == *name)
+            .map_or_else(Tags::none, |aggregate| aggregate.events.clone()),
+        Origin::View(name) => {
+            let Some(view) = views.iter().find(|view| view.name == *name) else {
+                return Tags::none();
+            };
+            if view.declares.listed().is_some() {
+                return view.declares.clone();
             }
-            Origin::View(name) => {
-                let Some(view) = self.view(name) else {
-                    return Tags::none();
-                };
-                if view.declares.listed().is_some() {
-                    return view.declares.clone();
-                }
-                if visiting.contains(&origin) {
-                    return Tags::none();
-                }
-                visiting.push(origin);
-                let taken = view.sources.iter().fold(Tags::none(), |taken, source| {
-                    taken.or(&self.emits_visiting(&source.origin, visiting).and(&source.on))
-                });
-                visiting.pop();
+            if visiting.contains(&origin) {
+                return Tags::none();
+            }
+            visiting.push(origin);
+            let taken = view.sources.iter().fold(Tags::none(), |taken, source| {
                 taken
-            }
+                    .or(&emits_visiting(aggregates, views, &source.origin, visiting)
+                        .and(&source.on))
+            });
+            visiting.pop();
+            taken
         }
     }
+}
 
+impl ModelDef {
     /// The projections the rewrite at `rewrite` reaches, each by the source
     /// it reaches it through: `(projection, source)`, in the model's order.
     pub(crate) fn reach(&self, rewrite: usize) -> Vec<(usize, usize)> {
         let spec = &self.rewrites[rewrite];
-        let aggregate = Origin::Aggregate(spec.listing.aggregate.clone());
+        let aggregate = Origin::Aggregate(spec.listing.aggregate.name().clone());
         // A rewrite that may delete the instance changes every event of it;
         // one with no `event` changes none.
         let changed = if spec.deletes.is_some() {
-            self.emits(&aggregate)
-        } else if spec.event.is_some() {
-            spec.changes.and(&self.emits(&aggregate))
+            emits(&self.aggregates, &self.views, &aggregate)
+        } else if let Some(event) = &spec.event {
+            event.changes.and(&emits(&self.aggregates, &self.views, &aggregate))
         } else {
             Tags::none()
         };
@@ -75,8 +83,8 @@ impl ModelDef {
                     continue;
                 }
                 // A view's state rides on every entry, so any of them may change.
-                let emits = self.emits(&origin);
-                reached.insert(origin, emits);
+                let emitted = emits(&self.aggregates, &self.views, &origin);
+                reached.insert(origin, emitted);
                 grew = true;
             }
         }

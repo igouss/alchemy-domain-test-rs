@@ -243,23 +243,23 @@ fn february() -> Ref<Book> {
 fn closing_a_book_opens_the_next_one_archives_it_and_it_can_still_be_removed() {
     Story::new()
         .given(
-            &january(),
+            january(),
             [
                 BookEvent::Posted { amount: 500, balance_after: 500 },
                 BookEvent::Posted { amount: -120, balance_after: 380 },
             ],
         )
         .when(CloseBook { book_id: "a-1.2026-01", next: "a-1.2026-02" })
-        .then(&february(), [BookEvent::BookOpened { brought_forward: 380, balance_after: 380 }])
-        .state(&january(), BookState { balance: 380, opened: false, closed: true })
+        .then(february(), [BookEvent::BookOpened { brought_forward: 380, balance_after: 380 }])
+        .state(january(), BookState { balance: 380, opened: false, closed: true })
         .view(Statement, "a-1.2026-01", Lines { balance: 380, entries: 2, closed: true })
         .when(Post { book_id: "a-1.2026-02", amount: 20 })
-        .then(&february(), [BookEvent::Posted { amount: 20, balance_after: 400 }])
+        .then(february(), [BookEvent::Posted { amount: 20, balance_after: 400 }])
         .view(Statement, "a-1.2026-02", Lines { balance: 400, entries: 1, closed: false })
         .when(Post { book_id: "a-1.2026-01", amount: 1 })
         .rejected(BookIsClosed)
         // Removed once it no longer has to be kept: the statement goes with it.
-        .rewrite(&january(), DropBook)
+        .rewrite(january(), DropBook)
         .view_none(Statement, "a-1.2026-01")
         .view(Statement, "a-1.2026-02", Lines { balance: 400, entries: 1, closed: false })
         .check_on(&books());
@@ -270,14 +270,14 @@ fn closing_a_book_opens_the_next_one_archives_it_and_it_can_still_be_removed() {
 #[story]
 fn a_closed_book_that_is_removed_leaves_the_next_one_as_it_is() {
     Story::new()
-        .given(&january(), [BookEvent::Posted { amount: 500, balance_after: 500 }])
+        .given(january(), [BookEvent::Posted { amount: 500, balance_after: 500 }])
         .when(CloseBook { book_id: "a-1.2026-01", next: "a-1.2026-02" })
-        .then(&january(), [BookEvent::BookClosed { balance: 500, next: "a-1.2026-02" }])
-        .then(&february(), [BookEvent::BookOpened { brought_forward: 500, balance_after: 500 }])
+        .then(january(), [BookEvent::BookClosed { balance: 500, next: "a-1.2026-02" }])
+        .then(february(), [BookEvent::BookOpened { brought_forward: 500, balance_after: 500 }])
         .view(Statement, "a-1.2026-01", Lines { balance: 500, entries: 1, closed: true })
         .when(Post { book_id: "a-1.2026-01", amount: 1 })
         .rejected(BookIsClosed)
-        .rewrite(&january(), DropBook)
+        .rewrite(january(), DropBook)
         .view_none(Statement, "a-1.2026-01")
         .view(Statement, "a-1.2026-02", Lines { balance: 500, entries: 0, closed: false })
         .check_on(&kept_books());
@@ -290,10 +290,10 @@ fn a_policy_is_not_told_of_a_rewrite_of_the_event_it_reacted_to() {
     host.send(Post { book_id: "a-1.2026-01", amount: 500 }).unwrap();
     host.send(CloseBook { book_id: "a-1.2026-01", next: "a-1.2026-02" }).unwrap();
     block_on(host.settle()).unwrap();
-    host.rewrite(&january(), RenameNext { next: "a-1.2026-03" }).unwrap();
+    host.rewrite(january(), RenameNext { next: "a-1.2026-03" }).unwrap();
     block_on(host.settle()).unwrap();
     let closed: Vec<BookEvent> =
-        host.events(&january()).unwrap().into_iter().map(|stored| stored.event).collect();
+        host.events(january()).unwrap().into_iter().map(|stored| stored.event).collect();
     assert_eq!(
         closed,
         [
@@ -301,8 +301,8 @@ fn a_policy_is_not_told_of_a_rewrite_of_the_event_it_reacted_to() {
             BookEvent::BookClosed { balance: 500, next: "a-1.2026-03" },
         ]
     );
-    assert_eq!(host.events(&february()).unwrap().len(), 1);
-    assert_eq!(host.events(&Book::at("a-1.2026-03")).unwrap(), []);
+    assert_eq!(host.events(february()).unwrap().len(), 1);
+    assert_eq!(host.events(Book::at("a-1.2026-03")).unwrap(), []);
     assert_eq!(host.failures(), Vec::new());
 }
 
@@ -336,10 +336,10 @@ fn a_policy_that_compacts_a_closed_book_commits_its_roll_up_and_the_runs_own_arc
  {
     let closed = BookState { balance: 500, opened: false, closed: true };
     Story::new()
-        .given(&january(), [BookEvent::Posted { amount: 500, balance_after: 500 }])
+        .given(january(), [BookEvent::Posted { amount: 500, balance_after: 500 }])
         .when(CloseBook { book_id: "a-1.2026-01", next: "a-1.2026-02" })
-        .then(&february(), [BookEvent::BookOpened { brought_forward: 500, balance_after: 500 }])
-        .state(&january(), closed.clone())
+        .then(february(), [BookEvent::BookOpened { brought_forward: 500, balance_after: 500 }])
+        .state(january(), closed.clone())
         .resource::<Shelf>(|shelf| {
             *shelf.0.borrow()
                 == [
@@ -354,7 +354,7 @@ fn a_policy_that_compacts_a_closed_book_commits_its_roll_up_and_the_runs_own_arc
     host.send(CloseBook { book_id: "a-1.2026-01", next: "a-1.2026-02" }).unwrap();
     block_on(host.settle()).unwrap();
     let kept: Vec<BookEvent> =
-        host.events(&january()).unwrap().into_iter().map(|stored| stored.event).collect();
+        host.events(january()).unwrap().into_iter().map(|stored| stored.event).collect();
     assert_eq!(kept, [BookEvent::BookArchived { state: closed }]);
     assert_eq!(host.failures(), Vec::new());
 }

@@ -14,46 +14,122 @@ pub use blocks::{
     check_rewrite_step_catching,
 };
 
+use super::RuleId;
 use super::search::panic_message;
-use super::{RuleId, RuleKind};
 use crate::aggregate::{Step, Taken};
+use crate::block::Name;
 use crate::message::value::code;
 use crate::{Aggregate, Command, Cx, Envelope, Handles, Message, Timestamp};
 use std::error::Error;
 use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-/// A rule broken during a single-step check.
+/// What kind of rule or safety property was broken during a single-step check.
 /// See [`check_aggregate_step#examples`](crate::verify::check_aggregate_step#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum StepViolationKind {
+    /// An aggregate invariant returned `false`.
+    Invariant(RuleId),
+    /// An aggregate transition returned `false`.
+    Transition(RuleId),
+    /// A decision transition returned `false`.
+    DecisionTransition(RuleId),
+    /// A recorded or rewritten event held an unsealed [`Sealed`](crate::vault::Sealed) value.
+    Unsealed {
+        /// The aggregate, rewrite, or compaction that emitted the event.
+        block: Name,
+        /// The event's tag.
+        event: String,
+        /// The subject whose value was never sealed.
+        subject: String,
+    },
+    /// Refolding a compaction roll-up did not reproduce the starting state.
+    LossyCompaction {
+        /// The compaction block name.
+        compaction: Name,
+    },
+    /// Domain code panicked inside a `*_catching` step checker.
+    Panicked {
+        /// The aggregate, decision, rewrite, or compaction that panicked.
+        block: Name,
+    },
+}
+
+impl fmt::Display for StepViolationKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            StepViolationKind::Invariant(rule)
+            | StepViolationKind::Transition(rule)
+            | StepViolationKind::DecisionTransition(rule) => rule.fmt(f),
+            StepViolationKind::Unsealed { block, .. } => write!(f, "{block}.Unsealed"),
+            StepViolationKind::LossyCompaction { compaction } => {
+                write!(f, "{compaction}.Lossless")
+            }
+            StepViolationKind::Panicked { block } => write!(f, "{block}.NeverDies"),
+        }
+    }
+}
+
+/// An aggregate invariant broken by a standalone state (with no command or story step).
+/// See [`check_aggregate_step#examples`](crate::verify::check_aggregate_step#examples).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct InvariantViolation {
+    /// The invariant that returned `false`.
+    pub rule: RuleId,
+    /// A human-readable description of the state that broke the invariant.
+    pub detail: String,
+}
+
+impl InvariantViolation {
+    /// Attach a `Story`-style counterexample snippet to convert this into a [`StepViolation`].
+    #[must_use]
+    pub fn into_step(self, story: String) -> StepViolation {
+        StepViolation { kind: StepViolationKind::Invariant(self.rule), detail: self.detail, story }
+    }
+}
+
+impl fmt::Display for InvariantViolation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.rule, self.detail)
+    }
+}
+
+impl Error for InvariantViolation {}
+
+/// A rule broken during a single-step check, with its `Story`-style counterexample.
+/// See [`check_aggregate_step#examples`](crate::verify::check_aggregate_step#examples).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct StepViolation {
-    rule: RuleId,
-    kind: RuleKind,
-    detail: String,
-    story: Option<String>,
+    /// What kind of rule or safety property was broken.
+    pub kind: StepViolationKind,
+    /// A human-readable description of the state or step that broke the rule.
+    pub detail: String,
+    /// A `Story`-style counterexample snippet showing the clock, starting
+    /// state, and step that produced this violation.
+    pub story: String,
 }
 
 impl StepViolation {
-    pub(crate) fn new(rule: RuleId, kind: RuleKind, detail: String, story: Option<String>) -> Self {
-        Self { rule, kind, detail, story }
-    }
-
-    pub(crate) fn with_story(mut self, story: String) -> Self {
-        self.story = Some(story);
-        self
-    }
-
-    /// The rule that was broken.
+    /// What kind of rule or safety property was broken.
     #[must_use]
-    pub fn rule(&self) -> &RuleId {
-        &self.rule
+    pub fn kind(&self) -> &StepViolationKind {
+        &self.kind
     }
 
-    /// What kind of rule was broken (an invariant, a transition, an unsealed
-    /// event, or a panic caught by [`check_aggregate_step_catching`]).
+    /// The named rule that was broken, when the violation is an invariant or transition.
     #[must_use]
-    pub fn kind(&self) -> RuleKind {
-        self.kind
+    pub fn rule(&self) -> Option<&RuleId> {
+        match &self.kind {
+            StepViolationKind::Invariant(rule)
+            | StepViolationKind::Transition(rule)
+            | StepViolationKind::DecisionTransition(rule) => Some(rule),
+            StepViolationKind::Unsealed { .. }
+            | StepViolationKind::LossyCompaction { .. }
+            | StepViolationKind::Panicked { .. } => None,
+        }
     }
 
     /// A human-readable description of the state or step that broke the rule.
@@ -63,27 +139,23 @@ impl StepViolation {
     }
 
     /// A `Story`-style counterexample snippet showing the clock, starting
-    /// state, and command that produced this violation, when available.
+    /// state, and step that produced this violation.
     #[must_use]
-    pub fn story(&self) -> Option<&str> {
-        self.story.as_deref()
+    pub fn story(&self) -> &str {
+        &self.story
     }
 
     /// Whether this violation was caused by a panic (for example, an arithmetic
-    /// overflow or failed assertion) caught by [`check_aggregate_step_catching`].
+    /// overflow or failed assertion) caught by a `*_catching` checker.
     #[must_use]
     pub fn is_panic(&self) -> bool {
-        self.kind == RuleKind::NeverDies
+        matches!(self.kind, StepViolationKind::Panicked { .. })
     }
 }
 
 impl fmt::Display for StepViolation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.rule, self.detail)?;
-        if let Some(story) = &self.story {
-            write!(f, "\n{story}")?;
-        }
-        Ok(())
+        write!(f, "{}: {}\n{}", self.kind, self.detail, self.story)
     }
 }
 
@@ -110,15 +182,13 @@ fn format_story<S: Message, C: Message>(
 /// See [`check_aggregate_step#examples`](crate::verify::check_aggregate_step#examples).
 ///
 /// # Errors
-/// Returns the first [`StepViolation`] whose invariant returns `false`.
-pub fn check_invariants<A: Aggregate>(state: &A::State) -> Result<(), StepViolation> {
+/// Returns the first [`InvariantViolation`] whose invariant returns `false`.
+pub fn check_invariants<A: Aggregate>(state: &A::State) -> Result<(), InvariantViolation> {
     for rule in A::invariants() {
         if !(rule.holds)(state) {
-            return Err(StepViolation {
+            return Err(InvariantViolation {
                 rule: RuleId::new(A::NAME, rule.name),
-                kind: RuleKind::Invariant,
                 detail: format!("state {} breaks invariant", code(state)),
-                story: None,
             });
         }
     }
@@ -142,10 +212,10 @@ pub fn check_invariants<A: Aggregate>(state: &A::State) -> Result<(), StepViolat
 /// use alchemy_domain_test::model::Services;
 /// use alchemy_domain_test::prelude::*;
 /// use alchemy_domain_test::verify::{
-///     StepViolation, check_aggregate_step, check_aggregate_step_catching, check_compaction_step,
-///     check_compaction_step_catching, check_decision_invariants, check_decision_step,
-///     check_decision_step_catching, check_invariants, check_rewrite_step,
-///     check_rewrite_step_catching,
+///     InvariantViolation, StepViolation, StepViolationKind, check_aggregate_step,
+///     check_aggregate_step_catching, check_compaction_step, check_compaction_step_catching,
+///     check_decision_invariants, check_decision_step, check_decision_step_catching,
+///     check_invariants, check_rewrite_step, check_rewrite_step_catching,
 /// };
 /// use bank_domain::{
 ///     Account, AccountEvent, AccountState, BringForward, Cents, CurrentActor, DepositMoney,
@@ -159,7 +229,7 @@ pub fn check_invariants<A: Aggregate>(state: &A::State) -> Result<(), StepViolat
 ///     .expect("actor provided");
 ///
 /// let unopened = AccountState::default();
-/// let _: Result<(), StepViolation> = check_invariants::<Account>(&unopened);
+/// let _: Result<(), InvariantViolation> = check_invariants::<Account>(&unopened);
 /// let opened = check_aggregate_step::<Account, _>(
 ///     &unopened,
 ///     &OpenAccount {
@@ -172,13 +242,13 @@ pub fn check_invariants<A: Aggregate>(state: &A::State) -> Result<(), StepViolat
 /// .expect("open preserves invariants")
 /// .expect("open accepted");
 ///
-/// let after = check_aggregate_step_catching::<Account, _>(
+/// let after: Result<Option<AccountState>, StepViolation> = check_aggregate_step_catching::<Account, _>(
 ///     &opened,
 ///     &DepositMoney { account_id: "a-1".into(), amount: Cents::new(500) },
 ///     &cx,
-/// )
-/// .expect("deposit preserves invariants")
-/// .expect("deposit accepted");
+/// );
+/// let _: Option<&StepViolationKind> = after.as_ref().err().map(StepViolation::kind);
+/// let after = after.expect("deposit preserves invariants").expect("deposit accepted");
 /// assert!(matches!(after, AccountState::Open(ref open) if open.balance == 500));
 ///
 /// let reg_states: DecisionStates<Registration> = Default::default();
@@ -223,15 +293,16 @@ where
     };
     for event in &events {
         if let Some(subject) = event.unsealed() {
-            let outcome = format!("unsealed event {} for {subject}", event.tag());
+            let tag = event.tag().to_string();
+            let outcome = format!("unsealed event {tag} for {subject}");
             return Err(StepViolation {
-                rule: RuleId::new(A::NAME, "Unsealed"),
-                kind: RuleKind::Settles,
-                detail: format!(
-                    "event {} holds a value for {subject} that was never sealed",
-                    event.tag()
-                ),
-                story: Some(format_story(cx.now(), state, command, &outcome)),
+                kind: StepViolationKind::Unsealed {
+                    block: Name::of_static(A::NAME),
+                    event: tag.clone(),
+                    subject: subject.to_string(),
+                },
+                detail: format!("event {tag} holds a value for {subject} that was never sealed"),
+                story: format_story(cx.now(), state, command, &outcome),
             });
         }
     }
@@ -244,10 +315,9 @@ where
         let envelope = Envelope::new(&id, &stream, seq, cx.now(), cx.command_id(), cx.command_id());
         after = A::evolve(after, event, &envelope);
     }
-    if let Err(mut violation) = check_invariants::<A>(&after) {
+    if let Err(violation) = check_invariants::<A>(&after) {
         let outcome = format!("-> {}", code(&after));
-        violation.story = Some(format_story(cx.now(), state, command, &outcome));
-        return Err(violation);
+        return Err(violation.into_step(format_story(cx.now(), state, command, &outcome)));
     }
     if !events.is_empty() {
         let taken = Taken { command, events: &events, services: cx.services };
@@ -256,15 +326,14 @@ where
             if !(rule.holds)(&step) {
                 let outcome = format!("-> {}", code(&after));
                 return Err(StepViolation {
-                    rule: RuleId::new(A::NAME, rule.name),
-                    kind: RuleKind::Transition,
+                    kind: StepViolationKind::Transition(RuleId::new(A::NAME, rule.name)),
                     detail: format!(
                         "{} went from {} to {}",
                         code(command),
                         code(state),
                         code(&after)
                     ),
-                    story: Some(format_story(cx.now(), state, command, &outcome)),
+                    story: format_story(cx.now(), state, command, &outcome),
                 });
             }
         }
@@ -275,7 +344,7 @@ where
 /// Like [`check_aggregate_step`], but also catches panics (such as integer
 /// overflow or failed assertions inside `decide`, `evolve`, `invariants`, or
 /// `transitions`) and returns them as a [`StepViolation`] with
-/// [`RuleKind::NeverDies`].
+/// [`StepViolationKind::Panicked`].
 /// See [`check_aggregate_step#examples`](crate::verify::check_aggregate_step#examples).
 ///
 /// Under `panic = "abort"`, panics cannot be caught and abort the process as
@@ -299,10 +368,9 @@ where
             let msg = panic_message(&*payload);
             let outcome = format!("panicked: {msg}");
             Err(StepViolation {
-                rule: RuleId::new(A::NAME, "NeverDies"),
-                kind: RuleKind::NeverDies,
+                kind: StepViolationKind::Panicked { block: Name::of_static(A::NAME) },
                 detail: format!("{} panicked: {msg}", code(command)),
-                story: Some(format_story(cx.now(), state, command, &outcome)),
+                story: format_story(cx.now(), state, command, &outcome),
             })
         }
     }

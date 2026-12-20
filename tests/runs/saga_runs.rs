@@ -201,7 +201,7 @@ fn a_saga_runs_two_activities_at_once() {
         .unwrap();
     Story::new()
         .when(StartProbe { id: "p-2", signal: false })
-        .then(&Probe::at("p-2"), [ProbeEvent::ProbeStarted { signal: false }])
+        .then(Probe::at("p-2"), [ProbeEvent::ProbeStarted { signal: false }])
         .call_as("x", Ask { id: "p-2/x" })
         .call_as("y", Ask { id: "p-2/y" })
         .succeed_as::<Ask>("x", true)

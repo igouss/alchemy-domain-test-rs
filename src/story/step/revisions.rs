@@ -1,5 +1,6 @@
-use crate::rewrite::{CompactionLossy, InvariantBroken};
-use crate::runtime::{RewriteFailure, Run};
+use crate::dynamic::{Key, Val};
+use crate::rewrite::{CompactionLossy, InvariantBroken, RewriteOptions};
+use crate::runtime::RewriteFailure;
 use std::fmt;
 
 /// A story whose next step, a rewrite or a compaction, is done quietly:
@@ -9,16 +10,11 @@ use std::fmt;
 pub struct Quietly<S>(pub(in crate::story) S);
 
 /// What a `Revise` step runs on its instance.
-#[derive(Clone, Copy)]
-pub(crate) enum Revising {
-    Rewrite,
-    Compact,
+#[derive(Clone)]
+pub(crate) enum Revision {
+    Rewrite { key: Key, input: Val, options: RewriteOptions },
+    Compact { key: Key },
 }
-
-/// Runs a rewrite or a compaction, given the step's own id (a rewrite runs
-/// under it unless its options name one): why it changed nothing, when it
-/// did not.
-pub(in crate::story) type Revise = dyn Fn(&Run, &str) -> Result<(), Unrevised>;
 
 /// Why a rewrite or a compaction a step runs changed nothing.
 pub(crate) enum Unrevised {

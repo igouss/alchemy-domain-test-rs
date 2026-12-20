@@ -1,18 +1,19 @@
 //! What the steps that read the model expect: a [`Check`] of a value, and
-//! how a query's answer, a view key's emitted events, a stream key's
+//! how a query's answer, a view key's state or emitted events, a stream key's
 //! entries and the run's resources are held against a step.
 
-use crate::dynamic::{EmissionVal, EntryVal, Key, Val};
+use crate::Message;
+use crate::dynamic::{EmissionVal, Key, Val};
 use crate::message::Matches;
 use crate::model::Services;
-use crate::query::PageOptions;
+use crate::query::{Page, PageOptions};
 use crate::resources::Resources;
-use crate::story::report::Compared;
 use crate::story::{Dialect, StepFailed};
 use std::fmt;
+use std::marker::PhantomData;
 use std::rc::Rc;
 
-use super::{Shown, clip, summarize};
+use super::{clip, one_line, summarize};
 
 /// What a step expects of a value (a state, a view key's state, a query's
 /// answer, an emitted event, a row, a call's arguments): a value it equals,
@@ -26,19 +27,11 @@ impl std::fmt::Debug for Check {
     }
 }
 
-#[derive(Clone)]
-pub(in crate::story) enum Checking {
-    /// A value or a pattern, which the report shows.
-    Matches {
-        expected: Rc<dyn Expectation>,
-        matches: Rc<dyn Fn(&Val) -> bool>,
-    },
-    Holds(Rc<dyn Fn(&Val) -> bool>),
-}
+/// A matcher that checks a [`Val`] and describes what it expects in a dialect.
+pub(in crate::story) trait Matcher {
+    /// Whether `actual` matches.
+    fn matches(&self, actual: &Val) -> bool;
 
-/// What a check that matches shows it expects: what a typed story expects, as Rust writes it
-/// ([`Pattern`]), or one of the model's values, as the dialect writes it.
-pub(in crate::story) trait Expectation {
     /// On the `expected` line of a failure, and in a written step.
     fn show(&self, dialect: &dyn Dialect) -> String;
 
@@ -46,22 +39,33 @@ pub(in crate::story) trait Expectation {
     fn brief(&self, dialect: &dyn Dialect) -> String;
 }
 
-/// What a typed story expects, written as [`Matches::fmt_expected`] writes it in every dialect.
-pub(in crate::story) struct Pattern<T>(pub(in crate::story) Rc<dyn Matches<T>>);
+#[derive(Clone)]
+pub(in crate::story) enum Checking {
+    /// A pattern or value matcher that also describes what it expects.
+    Matches(Rc<dyn Matcher>),
+    /// An arbitrary predicate whose expectation cannot be printed.
+    Holds(Rc<dyn Fn(&Val) -> bool>),
+}
 
-impl Expectation for Val {
-    fn show(&self, dialect: &dyn Dialect) -> String {
-        dialect.show(self)
-    }
+/// What a typed story expects, matched via [`Matches<T>`] and written as [`Matches::fmt_expected`].
+pub(in crate::story) struct Pattern<T, M> {
+    expected: M,
+    target: PhantomData<fn(&T)>,
+}
 
-    fn brief(&self, dialect: &dyn Dialect) -> String {
-        dialect.brief(self)
+impl<T, M> Pattern<T, M> {
+    pub(in crate::story) fn new(expected: M) -> Self {
+        Self { expected, target: PhantomData }
     }
 }
 
-impl<T: 'static> Expectation for Pattern<T> {
+impl<T: 'static, M: Matches<T>> Matcher for Pattern<T, M> {
+    fn matches(&self, actual: &Val) -> bool {
+        actual.downcast_ref::<T>().is_some_and(|actual| self.expected.matches(actual))
+    }
+
     fn show(&self, _: &dyn Dialect) -> String {
-        fmt::from_fn(|f| self.0.fmt_expected(f)).to_string()
+        fmt::from_fn(|f| self.expected.fmt_expected(f)).to_string()
     }
 
     fn brief(&self, dialect: &dyn Dialect) -> String {
@@ -75,20 +79,24 @@ const PASSES_CHECK: &str = "a value that passes the check";
 impl Check {
     pub(crate) fn passes(&self, actual: &Val) -> bool {
         match &self.0 {
-            Checking::Matches { matches, .. } | Checking::Holds(matches) => matches(actual),
+            Checking::Matches(matcher) => matcher.matches(actual),
+            Checking::Holds(holds) => holds(actual),
         }
     }
 
     /// Whether it expects a value or a pattern, which a report shows,
     /// rather than passing a check the code holds.
     pub(crate) fn shows_expected(&self) -> bool {
-        matches!(self.0, Checking::Matches { .. })
+        match &self.0 {
+            Checking::Matches(_) => true,
+            Checking::Holds(_) => false,
+        }
     }
 
     /// What it expects, on one line of a report.
     pub(crate) fn expected(&self, dialect: &dyn Dialect) -> String {
         match &self.0 {
-            Checking::Matches { expected, .. } => clip(&expected.brief(dialect), 80),
+            Checking::Matches(matcher) => clip(&matcher.brief(dialect), 80),
             Checking::Holds(_) => "a state that passes the check".to_string(),
         }
     }
@@ -97,7 +105,7 @@ impl Check {
     /// shows it: the value or the pattern, or that it passes a check.
     pub(crate) fn show(&self, dialect: &dyn Dialect) -> String {
         match &self.0 {
-            Checking::Matches { expected, .. } => expected.show(dialect),
+            Checking::Matches(matcher) => matcher.show(dialect),
             Checking::Holds(_) => PASSES_CHECK.to_string(),
         }
     }
@@ -105,7 +113,7 @@ impl Check {
     /// What it expects, as a list of expected values on one line shows it.
     pub(crate) fn brief(&self, dialect: &dyn Dialect) -> String {
         match &self.0 {
-            Checking::Matches { expected, .. } => expected.brief(dialect),
+            Checking::Matches(matcher) => matcher.brief(dialect),
             Checking::Holds(_) => PASSES_CHECK.to_string(),
         }
     }
@@ -113,9 +121,7 @@ impl Check {
     /// What it expects, on the step's line: `: value`, or nothing for a check.
     pub(crate) fn described(&self, dialect: &dyn Dialect) -> String {
         match &self.0 {
-            Checking::Matches { expected, .. } => {
-                format!(": {}", clip(&expected.brief(dialect), 80))
-            }
+            Checking::Matches(matcher) => format!(": {}", clip(&matcher.brief(dialect), 80)),
             Checking::Holds(_) => String::new(),
         }
     }
@@ -127,13 +133,13 @@ impl Check {
         actual: &Val,
         fail: impl Fn(String) -> StepFailed,
     ) -> Result<(), StepFailed> {
+        if self.passes(actual) {
+            return Ok(());
+        }
         let message = match &self.0 {
-            Checking::Matches { matches, .. } | Checking::Holds(matches) if matches(actual) => {
-                return Ok(());
-            }
-            Checking::Matches { expected, .. } => format!(
+            Checking::Matches(matcher) => format!(
                 "{label}\n  expected {}\n  actual   {}",
-                expected.show(dialect),
+                matcher.show(dialect),
                 dialect.show(actual)
             ),
             Checking::Holds(_) => {
@@ -144,6 +150,28 @@ impl Check {
     }
 }
 
+pub(in crate::story) fn briefs(dialect: &dyn Dialect, checks: &[Check], none: &str) -> String {
+    let expected: Vec<String> = checks.iter().map(|check| check.brief(dialect)).collect();
+    one_line(&expected, none)
+}
+
+pub(in crate::story) fn listed(dialect: &dyn Dialect, checks: &[Check]) -> String {
+    let shown: Vec<String> = checks.iter().map(|check| check.show(dialect)).collect();
+    dialect.list(&shown)
+}
+
+/// Extracts the rows of a paged query's [`Page`] answer as erased values.
+pub(crate) type RowExtractor = Rc<dyn Fn(&Val) -> Option<Vec<Val>>>;
+
+/// Extract the rows of a [`Page<Row>`] stored in a [`Val`].
+pub(crate) fn rows_extract<Row: Message>() -> RowExtractor {
+    Rc::new(|actual: &Val| {
+        actual
+            .downcast_ref::<Page<Row>>()
+            .map(|page| page.entries.iter().cloned().map(Val::new).collect())
+    })
+}
+
 pub(crate) struct QueryStep {
     pub(crate) query: Key,
     pub(crate) input: Val,
@@ -151,15 +179,40 @@ pub(crate) struct QueryStep {
     /// `query_is` or `query_rejected`, which ask a paged query its first
     /// page at its default size.
     pub(crate) page: Option<PageOptions>,
-    /// What it expects, as the story is written.
-    pub(crate) expecting: Expecting,
-    /// What it expects, on the step's line (`: answer`), or nothing.
-    pub(crate) shown: Option<Shown>,
     pub(crate) expect: QueryExpect,
     /// What a typed story's query takes of what the story carries, beside
     /// what was provided so far; none in a dynamic story.
     pub(crate) carried: Option<Services>,
 }
+
+/// What a `query` step expects.
+#[derive(Clone)]
+pub(crate) enum QueryExpect {
+    /// An answer that passes the check: a value, a pattern, or a predicate.
+    Answer(Check),
+    /// A page whose rows (of the type named) pass the checks, in order, and no more.
+    Rows { row: &'static str, checks: Vec<Check>, extract: RowExtractor },
+    /// An answer that passes a check closure returning `Result<(), Violation>`.
+    Holds(Rc<CheckAnswer>),
+    /// A rejection, which a `rejected` step asserts next.
+    Rejection,
+}
+
+impl QueryExpect {
+    /// What the step expects on its summary line (`: answer`), or nothing.
+    pub(crate) fn shown(&self, dialect: &dyn Dialect) -> Option<String> {
+        match self {
+            QueryExpect::Answer(check) => check.shows_expected().then(|| check.expected(dialect)),
+            QueryExpect::Rows { checks, .. } => Some(briefs(dialect, checks, "no rows")),
+            QueryExpect::Holds(_) | QueryExpect::Rejection => None,
+        }
+    }
+}
+
+/// Holds a query's answer against its step, with the step's label and its
+/// way to fail.
+pub(crate) type CheckAnswer =
+    dyn Fn(&dyn Dialect, &Val, &str, &dyn Fn(String) -> StepFailed) -> Result<(), StepFailed>;
 
 /// A client's read a step makes, judged by its validator, and what it
 /// expects of what it reads.
@@ -197,42 +250,26 @@ impl ClientRead {
     }
 }
 
-/// What a query step expects, as the story is written.
-pub(crate) enum Expecting {
-    /// An answer that passes the check: a value, or a pattern.
-    Answer(Check),
-    /// A page whose rows (of the type named) pass the checks, in order, and no more.
-    Rows { row: &'static str, checks: Vec<Check> },
-    /// An answer that passes a check the story's code holds.
-    Holds,
-    /// A rejection, which a `rejected` step asserts next.
-    Rejection,
-}
-
-/// What a `query` step expects.
+/// What a `view` step expects of a view key's state.
 #[derive(Clone)]
-pub(crate) enum QueryExpect {
-    /// A rejection, which a `rejected` step may assert.
-    Rejection,
-    /// An answer: holds it (a `&dyn Any` of the query's output) against the
-    /// step, with the step's label (`Name(input)`) and its way to fail.
-    Answer(Rc<CheckAnswer>),
+pub(crate) enum ViewExpect {
+    /// The view key exists and its state passes `Check`.
+    Exists(Check),
+    /// No event has reached this view key.
+    Absent,
 }
 
-/// Holds a query's answer against its step, with the step's label and its
-/// way to fail.
-pub(crate) type CheckAnswer =
-    dyn Fn(&dyn Dialect, &Val, &str, &dyn Fn(String) -> StepFailed) -> Result<(), StepFailed>;
+/// Predicate over the emissions a view key produced.
+pub(crate) type EmissionPredicate = Rc<dyn Fn(&[EmissionVal]) -> bool>;
 
-/// Holds a view key's emitted events against an `emitted` step: the expected
-/// and the actual, when they do not pass.
-pub(in crate::story) type CheckEmitted =
-    dyn Fn(&dyn Dialect, &[EmissionVal]) -> Result<(), Compared>;
-
-/// Holds a stream key's entries, from the step's cursor (and with the step's
-/// label), against a `streamed` step: the new cursor, or why it does not pass.
-pub(in crate::story) type CheckEntries =
-    dyn Fn(&dyn Dialect, &[EntryVal], usize, &str) -> Result<usize, Unstreamed>;
+/// What an `emitted` step expects of a view key's emitted events.
+#[derive(Clone)]
+pub(crate) enum EmittedExpect {
+    /// Every emitted event, in order, passes the check at its place.
+    Events(Vec<Check>),
+    /// The emitted events slice passes a predicate.
+    Holds(EmissionPredicate),
+}
 
 /// Why a stream key's entries from a step's cursor do not pass it: the stream key (its label),
 /// and what it expected and got, as the dialect writes them.

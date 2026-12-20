@@ -108,6 +108,12 @@ impl DomainAttribute {
     }
 }
 
+impl AsRef<str> for DomainAttribute {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+
 impl fmt::Display for DomainAttribute {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
@@ -149,6 +155,12 @@ impl Eq for AttributeKey {}
 impl Hash for AttributeKey {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.as_str().hash(state);
+    }
+}
+
+impl AsRef<str> for AttributeKey {
+    fn as_ref(&self) -> &str {
+        self.as_str()
     }
 }
 

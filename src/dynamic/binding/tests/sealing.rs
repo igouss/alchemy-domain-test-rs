@@ -9,7 +9,7 @@ use crate::Effects;
 use crate::block::{Name, Origin, StreamRef};
 use crate::dynamic::{
     BatchVal, CompactionHandler, CompactionSpec, DecisionSpec, Fault, Halt, ModelSpec,
-    PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec, Val, ViewSourceSpec, ViewSpec,
+    PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec, Tags, Val, ViewSourceSpec, ViewSpec,
 };
 use crate::story;
 use crate::story::DynStory;
@@ -94,7 +94,7 @@ fn copying(
 fn exposing(model: ModelSpec) -> ModelSpec {
     model.rewrite(
         RewriteSpec::new("Expose", "Diary")
-            .event(|_: &Val, _: &Val, _: &_| Ok(Ok(Some(wrote(plain_note()))))),
+            .event(Tags::Any, |_: &Val, _: &Val, _: &_| Ok(Ok(Some(wrote(plain_note()))))),
     )
 }
 

@@ -22,7 +22,7 @@ use crate::dynamic::{
     AggregateSpec, CommandSpec, Fault, Halt, Handed, Handled, InputVal, Key, ModelSpec,
     OperationRef, PolicyHandler, PolicySourceSpec, PolicySpec, ProjectionHandler,
     ProjectionSourceSpec, ProjectionSpec, QueryHandler, QuerySpec, RewriteSpec, RewrittenVal,
-    SagaHandler, SagaSpec, StreamSpec, Val, ViewSourceSpec, ViewSpec, each,
+    SagaHandler, SagaSpec, StreamSpec, Tags, Val, ViewSourceSpec, ViewSpec, each,
 };
 use crate::query::Ask;
 use crate::story;
@@ -327,13 +327,13 @@ impl ProjectionHandler for Copier {
     fn follows(&self, _: usize) -> bool {
         self.follows
     }
-    fn project(&self, run: &mut [Handed<InputVal<'_>>]) -> Handled {
+    fn project(&mut self, run: &mut [Handed<InputVal<'_>>]) -> Handled {
         each(run, |handed| {
             handed.writes.append_to(&StreamSpec::new("Notes"), wrote(self.appends.clone()));
             Ok(Ok(()))
         })
     }
-    fn rewrite(&self, run: &mut [Handed<RewrittenVal<'_>>]) -> Handled {
+    fn rewrite(&mut self, run: &mut [Handed<RewrittenVal<'_>>]) -> Handled {
         each(run, |handed| {
             let note = vec![wrote(self.replaces.clone())];
             handed.writes.replace_in(&StreamSpec::new("Notes"), note);
@@ -349,12 +349,14 @@ fn copying_with(copier: impl Fn() -> Copier + 'static) -> impl FnOnce(ModelSpec)
         model
             .stream(StreamSpec::new("Notes"))
             .projection(
-                ProjectionSpec::new("Copier", move |_| Ok(Rc::new(copier())))
+                ProjectionSpec::new("Copier", move |_| Ok(Box::new(copier())))
                     .source(ProjectionSourceSpec::new(Origin::Aggregate(Name::from("Diary"))))
                     .writes(StreamSpec::new("Notes")),
             )
-            .rewrite(RewriteSpec::new("Reword", "Diary").event(|_: &Val, _: &Val, _: &_| {
-                Ok(Ok(Some(wrote(Sealed::in_test("d-1", "reworded")))))
-            }))
+            .rewrite(
+                RewriteSpec::new("Reword", "Diary").event(Tags::Any, |_: &Val, _: &Val, _: &_| {
+                    Ok(Ok(Some(wrote(Sealed::in_test("d-1", "reworded")))))
+                }),
+            )
     }
 }

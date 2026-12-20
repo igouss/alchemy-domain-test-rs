@@ -7,6 +7,33 @@ pub(crate) use timestamp::format_duration;
 use crate::Timestamp;
 use std::fmt;
 
+/// The error returned when parsing a [`Timestamp`] via [`FromStr`](std::str::FromStr) fails.
+/// See [`Timestamp`'s example](crate::Timestamp#examples).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ParseTimestampError {
+    input: String,
+}
+
+impl ParseTimestampError {
+    pub(crate) fn new(input: impl Into<String>) -> ParseTimestampError {
+        ParseTimestampError { input: input.into() }
+    }
+
+    /// The text that could not be parsed as a [`Timestamp`].
+    #[must_use]
+    pub fn input(&self) -> &str {
+        &self.input
+    }
+}
+
+impl fmt::Display for ParseTimestampError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} is not a time", self.input)
+    }
+}
+
+impl std::error::Error for ParseTimestampError {}
+
 /// Where a story's [`clock`](crate::Story::clock) step moves the clock: a time, or text
 /// that is not one, which fails the step saying so.
 ///
@@ -73,6 +100,6 @@ impl From<&str> for ClockAt {
 
 impl From<String> for ClockAt {
     fn from(text: String) -> ClockAt {
-        ClockAt::parse(&text)
+        Timestamp::parse(&text).map_or(ClockAt::Invalid(text), ClockAt::At)
     }
 }

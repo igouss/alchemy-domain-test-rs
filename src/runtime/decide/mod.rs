@@ -24,7 +24,7 @@ use crate::vault::{Seal, Unsealed};
 use std::fmt;
 use std::rc::Rc;
 
-use super::{Cause, Inner, Setup, Shared};
+use super::{Cause, Inner, Run, Setup, Shared};
 
 /// How a command ended at its decider: its receipt, or its rejection.
 pub(crate) type Decided = Result<Receipt<Val>, Val>;
@@ -136,7 +136,8 @@ impl Inner {
     /// Its caller named the id, and it is another command than the one
     /// first sent under it.
     fn sent_before(
-        &mut self,
+        &self,
+        rt: &Run,
         model: &ModelDef,
         at: &At,
         meta: &SendMeta,
@@ -144,11 +145,11 @@ impl Inner {
         let id = &meta.command_id;
         match at {
             At::Aggregate { aggregate, id: instance, .. } => {
-                let stream = StreamRef::aggregate_str(
+                let stream = StreamRef::aggregate(
                     model.aggregates[*aggregate].name.clone(),
                     instance.as_str(),
                 );
-                self.polling.access.read(super::Resource::Stream(stream.clone()));
+                rt.read_access(super::Resource::Stream(stream.clone()));
                 let Some(found) = self.instance(*aggregate, instance) else {
                     return Ok(None);
                 };
@@ -170,28 +171,20 @@ impl Inner {
                     events,
                 })))
             }
-            At::Decision { decision, .. } => Ok(self.decided_before(*decision, id)),
+            At::Decision { decision, .. } => Ok(self.decided_before(rt, *decision, id)),
         }
     }
 
     /// How a decision answered when the command was sent before under `id`.
-    fn decided_before(&mut self, decision: usize, id: &str) -> Option<Decided> {
-        let read: Vec<StreamRef> = (self.decided[decision].get(id)?.commits.iter())
-            .map(|commit| commit.stream.clone())
-            .collect();
-        for stream in read {
-            self.polling.access.read(super::Resource::Stream(stream));
-        }
+    fn decided_before(&self, rt: &Run, decision: usize, id: &str) -> Option<Decided> {
         let stored = self.decided[decision].get(id)?;
+        for commit in &stored.commits {
+            rt.read_access(super::Resource::Stream(commit.stream.clone()));
+        }
         let events = (stored.at.iter())
             .filter_map(|&(place, seq)| Some(self.streams[place].recorded(seq)?.event.clone()))
             .collect();
         Some(Ok(Receipt { reply: stored.reply.clone(), commits: stored.commits.clone(), events }))
-    }
-
-    /// What a host callback answered, or its fault, which halts the run.
-    pub(super) fn host<T>(&mut self, answer: Result<T, Fault>) -> Result<T, Fault> {
-        answer.inspect_err(|fault| self.fault(fault.clone()))
     }
 }
 
@@ -206,13 +199,12 @@ pub(crate) fn targets(rt: &Shared, key: &Key, command: &Val) -> Result<Vec<Strea
     match model.command(key)? {
         DecidedBy::Aggregate { aggregate, command: at } => {
             let spec = &model.aggregates[aggregate];
-            let id = (spec.commands[at].target)(command);
-            let id = rt.state_mut().host(id)?;
+            let id = rt.host((spec.commands[at].target)(command))?;
             Ok(vec![StreamRef::aggregate(spec.name.clone(), id)])
         }
         DecidedBy::Decision(at) => {
-            let reads = (model.decisions[at].reads)(command);
-            Ok((rt.state_mut().host(reads)?.into_iter())
+            let reads = rt.host((model.decisions[at].reads)(command))?;
+            Ok((reads.into_iter())
                 .map(|(aggregate, id)| StreamRef::aggregate(aggregate, id))
                 .collect())
         }
@@ -232,10 +224,10 @@ fn resolve(rt: &Shared, model: &ModelDef, key: &Key, command: &mut Val) -> Resul
     Ok(match by {
         DecidedBy::Aggregate { aggregate, command: at } => {
             let target = &model.aggregates[aggregate].commands[at].target;
-            let id = rt.state_mut().host(target(command))?;
+            let id = rt.host(target(command))?;
             At::Aggregate { aggregate, command: at, id }
         }
-        DecidedBy::Decision(decision) => At::Decision { decision, command: key.name.clone() },
+        DecidedBy::Decision(decision) => At::Decision { decision, command: key.name().clone() },
     })
 }
 
@@ -289,7 +281,7 @@ fn decide_at(
     services: &Services,
 ) -> Result<Sent, Undecided> {
     // Sent before under its id: its decider answers as it did, and decides nothing.
-    let before = rt.state_mut().sent_before(model, at, meta);
+    let before = rt.state().sent_before(rt, model, at, meta);
     if let Some(sent) = before.transpose() {
         return Ok(sent);
     }
@@ -316,6 +308,7 @@ fn decide_at(
         fingerprint: meta.fingerprint.as_ref(),
         services: &services,
         span: span.as_ref(),
+        now: started,
     };
     let decided = match at {
         At::Aggregate { aggregate, command: at, id } => deciding.on_aggregate(*aggregate, *at, id),
@@ -334,10 +327,5 @@ struct Deciding<'a> {
     fingerprint: Option<&'a Val>,
     services: &'a Services,
     span: Option<&'a crate::telemetry::ActiveSpan>,
-}
-
-impl Deciding<'_> {
-    fn now(&self) -> Timestamp {
-        self.rt.now()
-    }
+    now: Timestamp,
 }

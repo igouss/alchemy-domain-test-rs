@@ -112,22 +112,19 @@ fn a_receipt_names_every_instance_read_in_the_order_they_commit() {
         .unwrap();
     Story::new()
         .when(Deposit { account: "z", amount: 50 })
-        .then(
-            &Account::at("z"),
-            [deposited(50), AccountEvent::TransferSent { to: "a", amount: 10 }],
-        )
-        .then(&Account::at("a"), [AccountEvent::TransferReceived { from: "z", amount: 10 }])
-        .then(&Account::at("b"), [AccountEvent::TransferReceived { from: "z", amount: 1 }])
+        .then(Account::at("z"), [deposited(50), AccountEvent::TransferSent { to: "a", amount: 10 }])
+        .then(Account::at("a"), [AccountEvent::TransferReceived { from: "z", amount: 10 }])
+        .then(Account::at("b"), [AccountEvent::TransferReceived { from: "z", amount: 1 }])
         .when(Deposit { account: "a", amount: 5 })
         .then(
-            &Account::at("a"),
+            Account::at("a"),
             [
                 deposited(5),
                 AccountEvent::TransferSent { to: "a", amount: 10 },
                 AccountEvent::TransferReceived { from: "a", amount: 10 },
             ],
         )
-        .then(&Account::at("b"), [AccountEvent::TransferReceived { from: "a", amount: 1 }])
+        .then(Account::at("b"), [AccountEvent::TransferReceived { from: "a", amount: 1 }])
         .check_on(&InMemory::new(model));
     assert_eq!(
         *receipts.0.borrow(),
@@ -149,7 +146,7 @@ fn a_service_made_for_a_decisions_command_sees_every_instance_it_names() {
     let seen = Rc::new(RefCell::new(Vec::new()));
     let log = seen.clone();
     Story::new()
-        .given(&Account::at("a"), [deposited(100)])
+        .given(Account::at("a"), [deposited(100)])
         .provide_with(move |sent| {
             log.borrow_mut().push((
                 sent.command.to_string(),
@@ -160,23 +157,23 @@ fn a_service_made_for_a_decisions_command_sees_every_instance_it_names() {
         .when(PayOut { from: "a", to: vec!["c", "b", "c"], amount: 1 })
         .replied(PaidOut { balance: 97, paid: vec![2, 1, 2] })
         .then(
-            &Account::at("a"),
+            Account::at("a"),
             [
                 AccountEvent::TransferSent { to: "c", amount: 1 },
                 AccountEvent::TransferSent { to: "b", amount: 1 },
                 AccountEvent::TransferSent { to: "c", amount: 1 },
             ],
         )
-        .then(&Account::at("b"), [AccountEvent::TransferReceived { from: "a", amount: 1 }])
+        .then(Account::at("b"), [AccountEvent::TransferReceived { from: "a", amount: 1 }])
         .then(
-            &Account::at("c"),
+            Account::at("c"),
             [
                 AccountEvent::TransferReceived { from: "a", amount: 1 },
                 AccountEvent::TransferReceived { from: "a", amount: 1 },
             ],
         )
         .when(Deposit { account: "b", amount: 1 })
-        .then(&Account::at("b"), [deposited(1)])
+        .then(Account::at("b"), [deposited(1)])
         .check_on(&in_memory());
     // In the order the decision names them, as upstream's `instancesOf`.
     assert_eq!(
@@ -288,11 +285,8 @@ fn a_receipt_carries_the_reply_and_the_events_the_command_committed() {
         .unwrap();
     Story::new()
         .when(Deposit { account: "z", amount: 50 })
-        .then(
-            &Account::at("z"),
-            [deposited(50), AccountEvent::TransferSent { to: "a", amount: 10 }],
-        )
-        .then(&Account::at("a"), [AccountEvent::TransferReceived { from: "z", amount: 10 }])
+        .then(Account::at("z"), [deposited(50), AccountEvent::TransferSent { to: "a", amount: 10 }])
+        .then(Account::at("a"), [AccountEvent::TransferReceived { from: "z", amount: 10 }])
         .check_on(&InMemory::new(model));
     assert_eq!(
         *answers.0.borrow(),

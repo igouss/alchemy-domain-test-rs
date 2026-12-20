@@ -40,7 +40,7 @@
 //!         .then(&a1, [deposits])
 //!         .replied(Balance { balance: 100 });
 //!     let failure: StoryFailure = story.outcome_on(&InMemory::new(bank()?)).unwrap_err();
-//!     let failed: &StepReport = &failure.steps()[failure.step() - 1];
+//!     let failed: &StepReport = &failure.steps()[failure.step().unwrap() - 1];
 //!     assert_eq!((failed.kind, failed.status), (StepKind::Replied, StepStatus::Failed));
 //!     Ok(())
 //! }
@@ -76,7 +76,7 @@ pub use expected::{Expected, any_order, in_order};
 pub use literal::Literal;
 pub use probe::{AsProvided, Probe, Unanswered, Violation};
 pub use report::{StepKind, StepReport, StepStatus, StoryFailure};
-pub use script::{Expects, Probing, ScriptStep};
+pub use script::{Expects, Probing, ScriptStep, WrittenValue};
 pub use step::{Quietly, Sent};
 pub(crate) use typed::Carrying;
 pub use typed::{After, Asked, Peeked, Read};
@@ -84,26 +84,26 @@ pub use typed::{After, Asked, Peeked, Read};
 pub(crate) use dialect::{Dialect, RustDialect};
 use dialect::{Ended, Term};
 pub(crate) use dyn_story::DynStory;
-use dyn_story::RewriteStep;
-pub(crate) use dyn_story::{answered, rows_of};
 use expected::ExpectedEvents;
 use explore::{explore, hand_over, settle};
-pub(crate) use probe::{InSession, ProbeCheck, as_provided, probe_check};
+pub(crate) use probe::{InSession, ProbeCheck, ProbeFailure, as_provided, probe_check};
 use probe::{Session, check_holds};
 use replies::{QueryAnswer, ReadAnswer, Replies};
 use report::{Fail, StepFailed, failing, report};
 use run::{Held, run_steps};
 pub(crate) use script::{story_lines, together};
 pub(crate) use session::run_session;
+#[cfg(feature = "wasm")]
+use step::Matcher;
 pub(crate) use step::Outcome;
 use step::{
-    Among, Carried, Carries, CheckEmitted, CheckEntries, CheckResources, Checking, CommitGiven,
-    Computes, Ending, NotProvided, Op, Pattern, Provider, Revise, Revising, SagaCheck, Shown,
-    StreamId, Unrevised, Unshared, Unstreamed, named, one_line, shown, shown_events, summarize,
-    summarize_all, with_carried,
+    Among, Carried, CheckResources, Checking, ClientStep, ComputedCarry, Computes, EmittedExpect,
+    Ending, ModelStep, NotProvided, Op, Pattern, Provider, Revision, SagaCheck, StaticCarry,
+    StreamId, Unrevised, Unshared, Unstreamed, ViewExpect, named, rows_extract, shown,
+    shown_events, summarize, summarize_all, with_carried,
 };
 pub(crate) use step::{
-    Check, ClientRead, Expecting, QueryExpect, QueryStep, ReadExpect, ReadStep, Sending, Step,
+    Check, ClientRead, QueryExpect, QueryStep, ReadExpect, ReadStep, Sending, Step,
 };
 
 /// The time a story starts at: 2026-01-01T00:00:00Z.
@@ -182,10 +182,10 @@ pub(crate) struct Config {
 impl Config {
     /// What a model verification runs with: the model as the driver keeps
     /// it, with its stubs, adapters and rules.
-    pub(crate) fn of(model: &Model, wiring: &Rc<Wiring>) -> Config {
+    pub(crate) fn of(model: &Model, wiring: Rc<Wiring>) -> Config {
         Config {
             model: model.clone(),
-            wiring: wiring.clone(),
+            wiring,
             dialect: Rc::new(RustDialect),
             reach: Reach::WhiteBox,
         }
@@ -196,18 +196,20 @@ impl Config {
 /// work that can matter.
 pub(crate) async fn run_in_memory(
     model: &Model,
-    wiring: &Rc<Wiring>,
+    wiring: Rc<Wiring>,
     story: &DynStory,
 ) -> Result<(), Halt> {
-    let mut config = Config {
+    let wiring = if Held::any(&story.steps) {
+        let mut holding = Wiring::clone(&wiring);
+        holding.rules.held = true;
+        Rc::new(holding)
+    } else {
+        wiring
+    };
+    let config = Config {
         dialect: story.dialect.clone(),
         reach: story.reach(),
         ..Config::of(model, wiring)
     };
-    if Held::any(&story.steps) {
-        let mut holding = Wiring::clone(wiring);
-        holding.rules.held = true;
-        config.wiring = Rc::new(holding);
-    }
     explore(&config, &story.steps).await
 }

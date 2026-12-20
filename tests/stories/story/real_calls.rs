@@ -56,7 +56,7 @@ fn asserts_a_real_calls_declared_error() {
 #[story]
 fn asserts_that_a_real_call_died() {
     let failed = Story::new()
-        .given(&Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
+        .given(Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
         .when(Increment { id: "c-1", by: 7 })
         .call_as("c1", Check { total: 17 })
         .died_as::<Check>("c1")
@@ -87,7 +87,7 @@ fn waits_for_a_slow_real_call() {
 #[story]
 fn a_real_call_returning_something_else_fails() {
     let failed = Story::new()
-        .given(&Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
+        .given(Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
         .when(Increment { id: "c-1", by: 6 })
         .call(Check { total: 16 })
         .returned::<Check>(Approved { ok: false })
@@ -104,7 +104,7 @@ fn a_real_call_returning_something_else_fails() {
 #[story]
 fn a_real_call_no_step_asserts_fails_the_story() {
     let failed = Story::new()
-        .given(&Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
+        .given(Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
         .when(Increment { id: "c-1", by: 6 })
         .call(Check { total: 16 })
         .outcome_on(&real())
@@ -120,7 +120,7 @@ fn a_real_call_no_step_asserts_fails_the_story() {
 #[story]
 fn asserting_a_real_call_no_call_step_checked_fails() {
     let failed = Story::new()
-        .given(&Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
+        .given(Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
         .when(Increment { id: "c-1", by: 6 })
         .returned::<Check>(Approved { ok: true })
         .outcome_on(&real())

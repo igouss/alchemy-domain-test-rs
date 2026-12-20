@@ -15,7 +15,6 @@ use std::borrow::Borrow;
 use std::collections::HashMap;
 use std::fmt;
 use std::path::PathBuf;
-use std::rc::Rc;
 
 /// A command callers can send: one letter of the sequences `Verify` runs.
 /// Two are the same when they send the same command (of the same type, and
@@ -30,6 +29,7 @@ pub struct Action {
 
 /// A command callers can send, for [`Verify::commands`], as in [`Verify`'s
 /// example](crate::Verify#examples).
+#[must_use]
 pub fn act<C: Command>(command: C) -> Action {
     Action { sending: Sending::of(command), at: None }
 }
@@ -105,8 +105,7 @@ impl PartialEq for Action {
 ///         // A settlement before the account opens is refunded.
 ///         .answers::<Refund>([Ok(Refunded { refund_id: "re-1" })])
 ///         // Every rule as it is now, which a later run that weakens one fails against.
-///         .lock(&lock)                     // a file kept with the tests
-///         .lock_mode(LockMode::Update)
+///         .lock_with(&lock, LockMode::Update) // a file kept with the tests
 ///         .run()?;
 /// #   std::fs::remove_file(&lock)?;
 ///     // Checked in every sequence run.
@@ -131,14 +130,20 @@ pub struct Verify<Of = OfModel> {
     pub(super) of: Of,
 }
 
+/// Whether a model verification holds its rules against a lock file, and in what mode.
+#[derive(Clone, Debug)]
+pub(super) enum LockSetting {
+    Disabled,
+    Enabled { file: PathBuf, mode: Option<LockMode> },
+}
+
 /// What a verification of a model's rules is given besides its commands.
 /// See [`Verify`'s example](crate::Verify#examples).
 pub struct OfModel {
-    pub(super) config: Rc<Config>,
+    pub(super) config: Config,
     pub(super) answers: HashMap<OperationKey, Vec<Result<Val, Val>>>,
     pub(super) contexts: Contexts,
-    pub(super) lock: Option<PathBuf>,
-    pub(super) lock_mode: Option<LockMode>,
+    pub(super) lock: LockSetting,
     pub(super) faults: Faults,
 }
 
@@ -164,7 +169,7 @@ impl Faults {
 
 /// A fault injected into a model's sequences (upstream's `faults`), as
 /// [`Report::faults`](super::Report::faults) lists them. See [`Verify`'s example](crate::Verify#examples).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Injected {
     /// A policy's delivery that called an external system or had a command refused came again:
@@ -310,11 +315,10 @@ impl Verify {
             actions: Vec::new(),
             bounds: Bounds::default(),
             of: OfModel {
-                config: Rc::new(model.config()),
+                config: model.config(),
                 answers: HashMap::new(),
                 contexts: Contexts::default(),
-                lock: None,
-                lock_mode: None,
+                lock: LockSetting::Disabled,
                 faults: FAULTS,
             },
         }
@@ -342,15 +346,17 @@ impl Verify {
     /// A file that keeps each rule as it is, so that none is taken out or made
     /// to say less without the verification failing: see [`LockMode`]. A
     /// relative path is from where `cargo test` runs: the crate's directory.
-    /// The mode is [`LockMode::from_env`] unless [`lock_mode`](Self::lock_mode) says otherwise.
+    /// Uses [`LockMode::from_env`]; to specify the mode explicitly, use
+    /// [`lock_with`](Self::lock_with).
     pub fn lock(mut self, file: impl Into<PathBuf>) -> Self {
-        self.of.lock = Some(file.into());
+        self.of.lock = LockSetting::Enabled { file: file.into(), mode: None };
         self
     }
 
-    /// How [`lock`](Self::lock) treats its file, in place of the environment's say.
-    pub fn lock_mode(mut self, mode: LockMode) -> Self {
-        self.of.lock_mode = Some(mode);
+    /// Like [`lock`](Self::lock), treating the lock file in `mode` instead of
+    /// reading the environment.
+    pub fn lock_with(mut self, file: impl Into<PathBuf>, mode: LockMode) -> Self {
+        self.of.lock = LockSetting::Enabled { file: file.into(), mode: Some(mode) };
         self
     }
 

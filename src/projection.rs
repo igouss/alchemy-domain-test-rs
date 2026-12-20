@@ -16,7 +16,7 @@
 //! # use alchemy_domain_test::DefinitionError;
 //! # use bank_domain::{Account, AccountEvent, RestateBalances};
 //! use alchemy_domain_test::message::Variants;
-//! use alchemy_domain_test::projection::{Projection, Projects, Rewrites, Rewritten};
+//! use alchemy_domain_test::projection::{Projection, Projects, RewriteChange, Rewrites, Rewritten};
 //! use alchemy_domain_test::stream::{Stream, StreamWrites};
 //!
 //! #[derive(Clone, Debug, PartialEq, Message)]
@@ -38,7 +38,7 @@
 //! impl Projects<Account> for BalanceFeed {
 //!     const ON: Variants<AccountEvent> = variants![AccountEvent::MoneyDeposited, AccountEvent::MoneyWithdrawn];
 //!
-//!     fn project(&self, input: &Fold<'_, Account>, writes: &mut StreamWrites) -> Result<(), Defect> {
+//!     fn project(&mut self, input: &Fold<'_, Account>, writes: &mut StreamWrites) -> Result<(), Defect> {
 //!         if let Some(entry) = balance(input.event) {
 //!             writes.append(Balances, entry);
 //!         }
@@ -48,8 +48,14 @@
 //!
 //! impl Rewrites<Account> for BalanceFeed {
 //!     /// The entry as the movement now reads, or none for one that is gone.
-//!     fn rewrite(&self, input: &Rewritten<'_, Account>, writes: &mut StreamWrites) -> Result<(), Defect> {
-//!         writes.replace(Balances, input.after.and_then(balance));
+//!     fn rewrite(&mut self, input: &Rewritten<'_, Account>, writes: &mut StreamWrites) -> Result<(), Defect> {
+//!         let next = match input.change {
+//!             RewriteChange::Added { event, .. } | RewriteChange::Replaced { after: event, .. } => {
+//!                 balance(event)
+//!             }
+//!             RewriteChange::Removed { .. } => None,
+//!         };
+//!         writes.replace(Balances, next);
 //!         Ok(())
 //!     }
 //! }
@@ -106,7 +112,7 @@ pub(crate) use bound::projection_spec;
 /// struct Tally;
 ///
 /// impl Projects<Account> for Tally {
-///     fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+///     fn project(&mut self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
 ///         Ok(())
 ///     }
 /// }
@@ -184,20 +190,20 @@ pub trait Projection: Block + Sized + 'static {
 /// #[derive(Debug, Projection)]
 /// #[projection(sources(Account), batches)]
 /// struct Balances {
-///     run: RefCell<Vec<i64>>,
+///     run: Vec<i64>,
 ///     written: Rc<Written>,
 /// }
 ///
 /// impl Projects<Account> for Balances {
-///     fn project(&self, input: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
-///         self.run.borrow_mut().extend(input.event.balance_after());
+///     fn project(&mut self, input: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+///         self.run.extend(input.event.balance_after());
 ///         Ok(())
 ///     }
 /// }
 ///
 /// impl Batches for Balances {
-///     fn flush(&self) -> Result<(), Defect> {
-///         self.written.borrow_mut().push(self.run.take());
+///     fn flush(&mut self) -> Result<(), Defect> {
+///         self.written.borrow_mut().push(std::mem::take(&mut self.run));
 ///         Ok(())
 ///     }
 /// }
@@ -205,7 +211,7 @@ pub trait Projection: Block + Sized + 'static {
 /// #[story]
 /// fn main() -> Result<(), DefinitionError> {
 ///     let bank = Model::builder("Bank").aggregate(Account).projection_in_batches(10, |r| Balances {
-///         run: RefCell::default(),
+///         run: Vec::new(),
 ///         written: r.shared(),
 ///     });
 ///     Story::new()
@@ -232,7 +238,7 @@ pub trait Projection: Block + Sized + 'static {
 /// struct Tally;
 ///
 /// impl Projects<Account> for Tally {
-///     fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+///     fn project(&mut self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
 ///         Ok(())
 ///     }
 /// }
@@ -251,13 +257,13 @@ pub trait Projection: Block + Sized + 'static {
 /// struct Tally;
 ///
 /// impl Projects<Account> for Tally {
-///     fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+///     fn project(&mut self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
 ///         Ok(())
 ///     }
 /// }
 ///
 /// impl Batches for Tally {
-///     fn flush(&self) -> Result<(), Defect> {
+///     fn flush(&mut self) -> Result<(), Defect> {
 ///         Ok(())
 ///     }
 /// }
@@ -269,7 +275,7 @@ pub trait Batches: Projection<Batches = Self> {
     /// A defect: the story fails with `a policy or projection failed`, none
     /// of the run's stream writes land, and the run builds the projection
     /// afresh before it hands it anything else.
-    fn flush(&self) -> Result<(), Defect>;
+    fn flush(&mut self) -> Result<(), Defect>;
 }
 
 /// How a projection consumes one source's events.
@@ -299,7 +305,7 @@ pub trait Projects<S: Source>: Projection {
     ///
     /// # Errors
     /// A defect: the story fails with `a policy or projection failed`.
-    fn project(&self, input: &Fold<'_, S>, writes: &mut StreamWrites) -> Result<(), Defect>;
+    fn project(&mut self, input: &Fold<'_, S>, writes: &mut StreamWrites) -> Result<(), Defect>;
 }
 
 /// How a projection follows a rewrite of one source's events: upstream's
@@ -325,7 +331,72 @@ pub trait Rewrites<S: Source>: Projects<S> {
     ///
     /// # Errors
     /// A defect: the story fails with `a policy or projection failed`.
-    fn rewrite(&self, input: &Rewritten<'_, S>, writes: &mut StreamWrites) -> Result<(), Defect>;
+    fn rewrite(
+        &mut self,
+        input: &Rewritten<'_, S>,
+        writes: &mut StreamWrites,
+    ) -> Result<(), Defect>;
+}
+
+/// How a rewrite changed an input on one route of a key.
+/// See [the module's example](crate::projection#examples).
+#[derive(Clone, Copy, Debug)]
+pub enum RewriteChange<'a, E, S> {
+    /// The rewrite moved an event onto this route where the key did not have it before.
+    Added {
+        /// The event as it is now.
+        event: &'a E,
+        /// The source's state after the event as it is now.
+        state: &'a S,
+    },
+    /// The event remained on this route with a changed event or source state.
+    Replaced {
+        /// The event as the projection was given it.
+        before: &'a E,
+        /// The event as it is now.
+        after: &'a E,
+        /// The source's state after the event as it is now.
+        state: &'a S,
+    },
+    /// The key is no longer given this event on this route.
+    Removed {
+        /// The event as the projection was given it.
+        before: &'a E,
+    },
+}
+
+impl<'a, E, S> RewriteChange<'a, E, S> {
+    /// The event as the projection was given it, if this route had it before.
+    #[must_use]
+    pub const fn before(&self) -> Option<&'a E> {
+        match self {
+            RewriteChange::Added { .. } => None,
+            RewriteChange::Replaced { before, .. } | RewriteChange::Removed { before } => {
+                Some(*before)
+            }
+        }
+    }
+
+    /// The event as it is now, if this route still has it.
+    #[must_use]
+    pub const fn after(&self) -> Option<&'a E> {
+        match self {
+            RewriteChange::Added { event, .. } => Some(*event),
+            RewriteChange::Replaced { after, .. } => Some(*after),
+            RewriteChange::Removed { .. } => None,
+        }
+    }
+
+    /// The source's state after the event as it is now, if this route still has it.
+    #[must_use]
+    pub const fn state(&self) -> Option<&'a S> {
+        match self {
+            RewriteChange::Added { state, .. } | RewriteChange::Replaced { state, .. } => {
+                Some(*state)
+            }
+            RewriteChange::Removed { .. } => None,
+        }
+    }
 }
 
 /// One input a projection was given earlier, whose history has since been
@@ -342,15 +413,8 @@ pub struct Rewritten<'a, S: Source> {
     pub source: &'a Ref<S>,
     /// Where the event was recorded, as the projection was given it.
     pub envelope: Envelope<'a>,
-    /// The event as the projection was given it; `None` when the key was not
-    /// given it on this route before: the rewrite moved it to this route.
-    pub before: Option<&'a S::Event>,
-    /// The event as it is now; `None` when the key is no longer given it on
-    /// this route.
-    pub after: Option<&'a S::Event>,
-    /// The source's state after the event as it is now: the view's, or `()`.
-    /// `None` when the event is gone.
-    pub state: Option<&'a S::State>,
+    /// What changed for this route: added to it, replaced on it, or removed from it.
+    pub change: RewriteChange<'a, S::Event, S::State>,
     /// The row's place in its key's input log, from 1: after every input the
     /// key was given before the rewrite (routes share it).
     pub position: u64,

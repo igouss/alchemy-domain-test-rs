@@ -12,7 +12,8 @@ use crate::dynamic::{
 use crate::effects::Due;
 use crate::story::DynStory;
 use crate::telemetry::{
-    AttributeValue, DomainAttribute, RecordedSpan, Recorder, SpanContext, SpanExit, SpanStatus,
+    AttributeValue, Decider, DomainAttribute, RecordedSpan, Recorder, SpanContext, SpanExit,
+    SpanName, SpanStatus,
 };
 use crate::telemetry::{SpanId, SpanKind, TraceId};
 use crate::{Effects, Exit, InMemory, Message, Model, story};
@@ -170,8 +171,11 @@ fn what_a_handler_sends_in_a_span_of_its_own_continues_that_span() {
         .expect("the story passes");
 
     // The reaction to a-1's deposit; the one to a-2's sends nothing.
-    let policy = recorder.named("Domain.policy Mirror").remove(0);
-    let sends = recorder.named("Domain.send Account.Deposit");
+    let policy = recorder.named(SpanName::Policy("Mirror".into())).remove(0);
+    let sends = recorder.named(SpanName::Send(Decider::Aggregate {
+        aggregate: "Account".into(),
+        command: "Deposit".into(),
+    }));
     let [story_send, mirrored] = sends.as_slice() else {
         panic!("two sends, not {sends:?}");
     };
@@ -179,7 +183,10 @@ fn what_a_handler_sends_in_a_span_of_its_own_continues_that_span() {
     let host = host_span(&policy.context);
     assert_eq!(parent(mirrored), Some(&host));
     assert_eq!(mirrored.context.trace_id, policy.context.trace_id);
-    let decides = recorder.named("Domain.decide Account.Deposit");
+    let decides = recorder.named(SpanName::Decide(Decider::Aggregate {
+        aggregate: "Account".into(),
+        command: "Deposit".into(),
+    }));
     assert_eq!(parent(&decides[1]), Some(&mirrored.context));
     all_ended_well(&recorder);
 }
@@ -270,7 +277,7 @@ fn a_commit_of_two_events_a_policy_takes_gives_a_policy_span_per_event_under_its
         .expect("the story passes");
 
     let decide = one(&recorder, "Domain.decide Till.Split");
-    let policies = recorder.named("Domain.policy Tally");
+    let policies = recorder.named(SpanName::Policy("Tally".into()));
     let [first, second] = policies.as_slice() else {
         panic!("a policy span per event, not {policies:?}");
     };
@@ -356,7 +363,8 @@ fn a_saga_run_a_handler_starts_in_a_span_of_its_own_links_to_that_span() {
 
 /// The one span of a name, or the test fails saying what was recorded.
 fn one(recorder: &Recorder, name: &str) -> RecordedSpan {
-    recorder.one(name).unwrap_or_else(|not_one| panic!("{not_one}"))
+    let name: SpanName = name.parse().unwrap_or_else(|err| panic!("{err}"));
+    recorder.one(&name).unwrap_or_else(|not_one| panic!("{not_one}"))
 }
 
 fn parent(span: &RecordedSpan) -> Option<&SpanContext> {

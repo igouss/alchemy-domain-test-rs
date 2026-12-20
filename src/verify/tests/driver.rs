@@ -208,7 +208,14 @@ fn a_reply_the_reference_does_not_give_is_a_divergence() {
     let pasted = Story::new().when(Bump(1)).replied(2);
     assert_eq!(
         breach.sequence(),
-        &Sequence::Driver(vec![ScriptStep::When("Bump(1)"), ScriptStep::Replied("2")])
+        &Sequence::Driver {
+            steps: vec![ScriptStep::When("Bump(1)"), ScriptStep::Replied("2")],
+            answered: Some(Answered {
+                asked: "Bump(1)",
+                system: "replied 1",
+                reference: "replied 2",
+            }),
+        }
     );
     assert_eq!(breach.sequence().to_string(), pasted.to_string());
     pasted.check_on(&reference);

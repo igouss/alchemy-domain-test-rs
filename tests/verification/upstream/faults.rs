@@ -162,27 +162,30 @@ fn two_reactions_to_one_event_run_in_either_order() {
     assert_eq!((breach.found(), breach.commands()), (Found::Searched, 1));
     assert_eq!(
         breach.sequence(),
-        &Sequence::Model(vec![
-            ScriptStep::When("OpenRound { id: \"r\" }"),
-            ScriptStep::Then {
-                aggregate: "Round",
-                target: "r",
-                events: vec!["RoundEvent::Opened"]
-            },
-            ScriptStep::Then {
-                aggregate: "Score",
-                target: "r",
-                events: vec!["ScoreEvent::Doubled", "ScoreEvent::OneAdded"],
-            },
-            ScriptStep::HoldsRule { owner: "Tally", rule: "AnOpenRoundScoresTwo" },
-        ])
+        &Sequence::Model {
+            steps: vec![
+                ScriptStep::When("OpenRound { id: \"r\" }"),
+                ScriptStep::Then {
+                    aggregate: "Round",
+                    target: "r",
+                    events: vec!["RoundEvent::Opened"]
+                },
+                ScriptStep::Then {
+                    aggregate: "Score",
+                    target: "r",
+                    events: vec!["ScoreEvent::Doubled", "ScoreEvent::OneAdded"],
+                },
+                ScriptStep::HoldsRule { owner: "Tally", rule: "AnOpenRoundScoresTwo" },
+            ],
+            out_of_order: true,
+        }
     );
     // The story printed pastes, and says the order that broke the rule: in the order written
     // the score takes its point first, so its third step fails there, before the rule is held.
     let pasted = Story::new()
         .when(OpenRound { id: "r" })
-        .then(&Round::at("r"), [RoundEvent::Opened])
-        .then(&Score::at("r"), [ScoreEvent::Doubled, ScoreEvent::OneAdded])
+        .then(Round::at("r"), [RoundEvent::Opened])
+        .then(Score::at("r"), [ScoreEvent::Doubled, ScoreEvent::OneAdded])
         .holds_rule("Tally", "AnOpenRoundScoresTwo");
     assert_eq!([pasted.to_string()], printed_stories(any.message()).as_slice());
     let failure = pasted.outcome_on(&tally()).expect_err("the order written");
@@ -356,24 +359,27 @@ fn an_event_delivered_twice_is_handled_twice_and_only_the_kernels_command_ids_ma
     let ticket = "TicketEvent::Issued { seat: \"s\" }";
     assert_eq!(
         breach.sequence(),
-        &Sequence::Model(vec![
-            ScriptStep::When("BookSeat { id: \"s\" }".into()),
-            ScriptStep::Call { operation: "Next".into(), args: "Next".into() },
-            ScriptStep::Succeed {
-                operation: "Next".into(),
-                output: "Numbered { number: \"1\" }".into()
-            },
-            ScriptStep::Redelivered("Issue".into()),
-            ScriptStep::Call { operation: "Next".into(), args: "Next".into() },
-            ScriptStep::Succeed {
-                operation: "Next".into(),
-                output: "Numbered { number: \"2\" }".into()
-            },
-            then("Seat".into(), "s".into(), "SeatEvent::Booked".into()),
-            then("Ticket".into(), "1".into(), ticket.into()),
-            then("Ticket".into(), "2".into(), ticket.into()),
-            ScriptStep::HoldsRule { owner: "Tickets".into(), rule: "OneTicketPerSeat".into() },
-        ])
+        &Sequence::Model {
+            steps: vec![
+                ScriptStep::When("BookSeat { id: \"s\" }".into()),
+                ScriptStep::Call { operation: "Next".into(), args: "Next".into() },
+                ScriptStep::Succeed {
+                    operation: "Next".into(),
+                    output: "Numbered { number: \"1\" }".into()
+                },
+                ScriptStep::Redelivered("Issue".into()),
+                ScriptStep::Call { operation: "Next".into(), args: "Next".into() },
+                ScriptStep::Succeed {
+                    operation: "Next".into(),
+                    output: "Numbered { number: \"2\" }".into()
+                },
+                then("Seat".into(), "s".into(), "SeatEvent::Booked".into()),
+                then("Ticket".into(), "1".into(), ticket.into()),
+                then("Ticket".into(), "2".into(), ticket.into()),
+                ScriptStep::HoldsRule { owner: "Tickets".into(), rule: "OneTicketPerSeat".into() },
+            ],
+            out_of_order: false,
+        }
     );
     // The story printed says a story does not deliver an event twice: pasted, its comment aside,
     // it writes itself back, and the policy, handling the event once, never makes the second call.
@@ -387,9 +393,9 @@ fn an_event_delivered_twice_is_handled_twice_and_only_the_kernels_command_ids_ma
         .succeed::<Next>(Numbered { number: "1" })
         .call(Next)
         .succeed::<Next>(Numbered { number: "2" })
-        .then(&Seat::at("s"), [SeatEvent::Booked])
-        .then(&Ticket::at("1"), [TicketEvent::Issued { seat: "s" }])
-        .then(&Ticket::at("2"), [TicketEvent::Issued { seat: "s" }])
+        .then(Seat::at("s"), [SeatEvent::Booked])
+        .then(Ticket::at("1"), [TicketEvent::Issued { seat: "s" }])
+        .then(Ticket::at("2"), [TicketEvent::Issued { seat: "s" }])
         .holds_rule("Tickets", "OneTicketPerSeat");
     let printed = printed_stories(twice.message());
     let uncommented: Vec<&str> =

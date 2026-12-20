@@ -28,7 +28,11 @@ impl<V> KeyedMap<V> {
         init: impl FnOnce() -> V,
         f: impl FnOnce(&mut V) -> R,
     ) -> R {
-        let by_key = self.0.entry(name.clone()).or_default();
+        let by_key = if let Some(by_key) = self.0.get_mut(name) {
+            by_key
+        } else {
+            self.0.entry(name.clone()).or_default()
+        };
         if let Some(value) = by_key.get_mut(key) {
             return f(value);
         }

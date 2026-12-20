@@ -217,9 +217,9 @@ fn an_ordered_then_fails_every_time_in_the_order_it_does_not_hold() {
 fn an_outcome_that_depends_on_the_order_fails_in_the_order_that_changes_it() {
     let failed = Story::new()
         .when(start("t-1"))
-        .then(&Trial::at("t-1"), [trial_started("t-1")])
+        .then(Trial::at("t-1"), [trial_started("t-1")])
         .then(
-            &Registry::at("all"),
+            Registry::at("all"),
             [any_order([
                 RegistryEvent::Counted { seen: 0 },
                 RegistryEvent::Admitted { trial: "t-1" },
@@ -240,9 +240,9 @@ fn an_outcome_that_depends_on_the_order_fails_in_the_order_that_changes_it() {
 fn any_order_matches_payloads_not_just_tags() {
     let failed = Story::new()
         .when(start("t-1"))
-        .then(&Trial::at("t-1"), [trial_started("t-1")])
+        .then(Trial::at("t-1"), [trial_started("t-1")])
         .then(
-            &Registry::at("all"),
+            Registry::at("all"),
             [any_order([
                 RegistryEvent::Recorded { trial: "t-1" },
                 RegistryEvent::Admitted { trial: "other" },
@@ -265,7 +265,7 @@ fn in_order_inside_any_order_lets_other_events_interleave() {
     Story::new()
         .when(Batch)
         .then(
-            &Registry::at("all"),
+            Registry::at("all"),
             [any_order((in_order([recorded("b"), recorded("b")]), admitted("b")))],
         )
         .check_on(&writers());
@@ -278,7 +278,7 @@ fn in_order_inside_any_order_still_holds_its_own_order() {
     let failed = Story::new()
         .when(Batch)
         .then(
-            &Registry::at("all"),
+            Registry::at("all"),
             [any_order([in_order([admitted("b"), recorded("b"), recorded("b")])])],
         )
         .outcome_on(&writers())
@@ -296,7 +296,7 @@ fn in_order_inside_any_order_still_holds_its_own_order() {
 fn any_order_counts_each_event_once() {
     let failed = Story::new()
         .when(Batch)
-        .then(&Registry::at("all"), [any_order([recorded("b"), recorded("b"), recorded("b")])])
+        .then(Registry::at("all"), [any_order([recorded("b"), recorded("b"), recorded("b")])])
         .outcome_on(&writers())
         .expect_err("two were recorded");
     assert_snapshot!("any_order_counts_each_event_once", failed.reason());
@@ -320,7 +320,7 @@ fn a_group_consumes_its_events_and_later_steps_assert_the_rest() {
 fn events_a_group_leaves_unasserted_fail_the_story_at_the_end() {
     let failed = Story::new()
         .when(Batch)
-        .then(&Registry::at("all"), [any_order([admitted("b"), recorded("b")])])
+        .then(Registry::at("all"), [any_order([admitted("b"), recorded("b")])])
         .outcome_on(&writers())
         .expect_err("one Recorded is left");
     assert_eq!(
@@ -336,8 +336,8 @@ fn a_story_with_more_orders_than_it_checks_fails_at_its_end() {
     // starts have 512 orders.
     fn registered<R, L>(story: Story<R, L>, n: usize) -> Story<WhiteBox, After<StartTrial>> {
         let id = format!("t-{n}");
-        story.when(start(&id)).then(&Trial::at(&id), [trial_started(&id)]).then(
-            &Registry::at("all"),
+        story.when(start(&id)).then(Trial::at(&id), [trial_started(&id)]).then(
+            Registry::at("all"),
             [any_order([
                 RegistryEvent::Recorded { trial: id.clone() },
                 RegistryEvent::Admitted { trial: id.clone() },
@@ -352,7 +352,7 @@ fn a_story_with_more_orders_than_it_checks_fails_at_its_end() {
         failed.reason(),
         "the story has more than 256 orders of concurrent work that commit to the same streams; split it into smaller stories"
     );
-    assert_eq!((failed.step(), failed.steps().len()), (27, 27));
+    assert_eq!((failed.step(), failed.steps().len()), (None, 27));
     assert!((failed.steps().iter()).all(|step| step.status == StepStatus::Passed), "{failed}");
     let shown = failed.to_string();
     let lines: Vec<&str> = shown.lines().collect();

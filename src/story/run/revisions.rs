@@ -1,4 +1,5 @@
-use crate::story::{Revise, StepFailed, StreamId};
+use crate::runtime::RewriteRun;
+use crate::story::{Revision, StepFailed, StreamId, Unrevised};
 
 use super::{Fail, StoryRun};
 
@@ -6,7 +7,7 @@ impl StoryRun<'_, '_> {
     pub(super) async fn revise(
         &mut self,
         stream: &StreamId,
-        run: &Revise,
+        revision: &Revision,
         quietly: bool,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
@@ -22,7 +23,29 @@ impl StoryRun<'_, '_> {
                 .filter(|data| from > 0 && from <= data.events.len())
                 .map_or(0, |data| data.events[from - 1].seq)
         };
-        let ran = run(self.rt, &format!("story:{}", self.step));
+        let step_id = format!("story:{}", self.step);
+        let story_span = self.rt.setup.telemetry.story_span();
+        let ran = match revision {
+            Revision::Rewrite { key, input, options } => {
+                let rewriting = RewriteRun {
+                    stream: &name,
+                    key,
+                    input,
+                    rewrite_id: options.rewrite_id.as_deref().unwrap_or(&step_id),
+                };
+                self.rt
+                    .state_mut()
+                    .rewrite(self.rt, &rewriting, story_span)
+                    .map(drop)
+                    .map_err(Unrevised::Rewrite)
+            }
+            Revision::Compact { key } => self
+                .rt
+                .state_mut()
+                .compact(self.rt, &name, key, story_span)
+                .map(drop)
+                .map_err(Unrevised::Compact),
+        };
         ran.map_err(|unrevised| fail(unrevised.to_string()))?;
         self.settle().await?;
         // Quietly: a `then` after it sees nothing of it.

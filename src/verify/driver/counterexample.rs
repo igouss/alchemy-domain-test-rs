@@ -4,7 +4,7 @@
 use crate::Exit;
 use crate::Timestamp;
 use crate::dynamic::Val;
-use crate::story::{Expects, ScriptStep};
+use crate::story::{Expects, ScriptStep, WrittenValue};
 
 use super::Probed;
 
@@ -68,11 +68,15 @@ pub(super) fn sent(command: &Val, answer: &Exit<Val, Val>) -> Vec<ScriptStep> {
 
 pub(super) fn asked(probe: &Probed, answer: &Exit<Val, Val>) -> Vec<ScriptStep> {
     match answer {
-        Exit::Success(value) => {
-            vec![query(probe, Expects::Answer(Some(value.code().to_string())))]
-        }
+        Exit::Success(value) => vec![query(
+            probe,
+            Expects::Answer {
+                page: probe.page.clone(),
+                expected: WrittenValue::Code(value.code().to_string()),
+            },
+        )],
         Exit::Failure(rejection) => vec![
-            query(probe, Expects::Rejection),
+            query(probe, Expects::Rejection { page: probe.page.clone() }),
             ScriptStep::Rejection(rejection.code().to_string()),
         ],
         Exit::Die(_) => unasserted(probe),
@@ -82,14 +86,13 @@ pub(super) fn asked(probe: &Probed, answer: &Exit<Val, Val>) -> Vec<ScriptStep> 
 /// A probe query, expecting nothing of its answer: what is being asked
 /// when the driver panics.
 pub(super) fn unasserted(probe: &Probed) -> Vec<ScriptStep> {
-    vec![query(probe, Expects::Holds)]
+    vec![query(probe, Expects::Holds { page: probe.page.clone() })]
 }
 
 fn query(probe: &Probed, expects: Expects) -> ScriptStep {
     ScriptStep::Query {
         query: probe.query.name().to_string(),
         input: probe.input.code().to_string(),
-        page: probe.page.clone(),
         expects,
     }
 }

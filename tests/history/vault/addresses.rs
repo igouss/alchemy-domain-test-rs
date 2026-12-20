@@ -47,7 +47,7 @@ fn a_plain_value_is_not_what_the_vault_seals() {
         .then(&contact, [ContactEvent::AddressSet { address: Sealed::plain("c-1", "1 Main St") }])
         .outcome_on(&InMemory::new(people().unwrap()))
         .expect_err("the stored address is sealed");
-    assert_eq!(failure.step(), 3, "{failure}");
+    assert_eq!(failure.step(), Some(3), "{failure}");
 }
 
 #[test]
@@ -57,8 +57,8 @@ fn a_saga_shreds_a_key_and_nothing_sealed_for_the_subject_opens_again() {
         address: Sealed::in_test(customer, address),
     };
     Story::new()
-        .given(&ContactDetails::at("c-1"), [set("c-1", "1 Main St")])
-        .given(&ContactDetails::at("c-2"), [set("c-2", "2 Side St")])
+        .given(ContactDetails::at("c-1"), [set("c-1", "1 Main St")])
+        .given(ContactDetails::at("c-2"), [set("c-2", "2 Side St")])
         .start(ForgetCustomer, "c-1", ())
         .saga(ForgetCustomer, "c-1", SagaStatus::Completed(()))
         .query(CustomerAddress, OfCustomer { customer_id: "c-1" }, None)

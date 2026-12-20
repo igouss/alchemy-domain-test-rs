@@ -51,7 +51,7 @@ fn the_shortest_sequence_that_breaks_an_invariant_is_a_story() {
     let failed = pasted
         .outcome_on(&AppDriver::<TodoApp>::new(Storage::CountedTable))
         .expect_err("it miscounts");
-    assert_eq!(failed.step(), 7);
+    assert_eq!(failed.step(), Some(7));
     assert_eq!(
         failed.reason(),
         "Holds: TheCountsAddUp does not hold: TodoCounts answers Counts { open: -1, done: 2 }, the todos listed are Counts { open: 0, done: 1 }"

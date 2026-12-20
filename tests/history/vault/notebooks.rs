@@ -122,7 +122,7 @@ fn every_plain_value_a_command_carries_is_sealed_wherever_it_is() {
             tags: BTreeMap::from([("mood".to_string(), Sealed::plain("n-1", "calm"))]),
         })
         .then(
-            &Notebook::at("n-1"),
+            Notebook::at("n-1"),
             [NotebookEvent::Written {
                 title: Some(Sealed::in_test("n-1", "Diary")),
                 sheets: sheet(|subject, value| Sealed::in_test(subject, value)),

@@ -115,7 +115,7 @@ pub(super) struct WhoIs;
 
 impl Answers<WhoIs> for WhoIs {
     fn answer(&self, input: &Whose, ask: &Ask<'_>) -> Exit<Named, Infallible> {
-        let customer = ask.world().state(&Customer::at(&input.id));
+        let customer = ask.world().state(Customer::at(&input.id));
         Exit::Success(Named { name: customer.name.and_then(|name| ask.open(&name)) })
     }
 }

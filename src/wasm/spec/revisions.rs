@@ -1,6 +1,6 @@
 use crate::Defect;
 use crate::Envelope;
-use crate::dynamic::{BatchVal, CompactionHandler, CompactionSpec, Fault, RewriteSpec, Val};
+use crate::dynamic::{BatchVal, CompactionHandler, CompactionSpec, Fault, RewriteSpec, Tags, Val};
 use crate::model::Resources;
 use crate::wasm::callbacks;
 use crate::wasm::def::ModelDef;
@@ -14,13 +14,11 @@ pub(super) fn rewrite(def: &Rc<ModelDef>, r: usize) -> RewriteSpec {
     if rewrite.delete {
         spec = spec.deletes(|_: &Val| true);
     }
-    if let Some(changes) = &rewrite.changes {
-        spec = spec.changes(changes.clone());
-    }
     // Without `events`, it keeps every event.
     if let Some(events) = rewrite.events.clone() {
+        let changes = rewrite.changes.clone().map_or(Tags::Any, Tags::of);
         let def = def.clone();
-        spec = spec.event(move |input: &Val, event: &Val, envelope: &Envelope<'_>| {
+        spec = spec.event(changes, move |input: &Val, event: &Val, envelope: &Envelope<'_>| {
             let event = callbacks::rewrite_event(
                 &def,
                 r,

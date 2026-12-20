@@ -72,17 +72,17 @@ use crate::Block;
 use crate::Message;
 use crate::Timestamp;
 use crate::View;
-use crate::block::Name;
 use crate::context::{Context, ContextKey, asked_without};
 use crate::dynamic::{
-    AnswerPage, Fault, PageSizes, PageVal, PagedQueryHandler, QueryHandler, QuerySpec, Val, Wait,
+    AnswerPage, Fault, Key, PageSizes, PageVal, PagedQueryHandler, QueryHandler, QuerySpec, Val,
+    Wait,
 };
 use crate::model::Services;
 use crate::model::World;
 use crate::projection::Projection;
 use crate::resources::Resources;
 use crate::stream::Stream;
-use crate::telemetry::{self, ActiveSpan, AttributeValue, SpanContext};
+use crate::telemetry::{self, ActiveSpan, AttributeKey, AttributeValue, SpanContext};
 use crate::vault::Sealed;
 use crate::{Defect, Exit};
 use std::any::TypeId;
@@ -201,24 +201,24 @@ pub trait Query: Block + Sized + 'static {
 /// What a query waits for, as its [`Query::waits_for`] lists it.
 /// See [the module's example](crate::query#examples).
 #[derive(Debug, Default)]
-pub struct Waits(Vec<(Wait, Option<TypeId>)>);
+pub struct Waits(Vec<Wait>);
 
 impl Waits {
     /// It waits for the projection `P`.
     pub fn projection<P: Projection>(&mut self) -> &mut Self {
-        self.0.push((Wait::Projection(Name::of_static(P::NAME)), Some(TypeId::of::<P>())));
+        self.0.push(Wait::projection(Key::of::<P>()));
         self
     }
 
     /// It waits for the view `V`.
     pub fn view<V: View>(&mut self) -> &mut Self {
-        self.0.push((Wait::View(Name::of_static(V::NAME)), Some(TypeId::of::<V>())));
+        self.0.push(Wait::view(Key::of::<V>()));
         self
     }
 
     /// It waits for the stream `S`.
     pub fn stream<S: Stream>(&mut self) -> &mut Self {
-        self.0.push((Wait::Stream(Name::of_static(S::NAME)), Some(TypeId::of::<S>())));
+        self.0.push(Wait::stream(Key::of::<S>()));
         self
     }
 }
@@ -338,7 +338,7 @@ impl<'a, X: Context> Ask<'a, X> {
     /// Annotate the query's span (upstream's `annotateCurrentSpan`): set
     /// `key` to `value`, replacing what the key held. Nothing is recorded,
     /// and `value` is never read, unless a tracer records the span.
-    pub fn annotate(&self, key: &str, value: impl Into<AttributeValue>) {
+    pub fn annotate(&self, key: impl Into<AttributeKey>, value: impl Into<AttributeValue>) {
         telemetry::annotate(self.span, key, value);
     }
 

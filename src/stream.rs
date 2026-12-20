@@ -8,7 +8,7 @@ use crate::dynamic::{EntryVal, StreamSpec, Val};
 use crate::read::sealed::StreamRegistration;
 use crate::read::{Validated, Validates, stream_guard};
 use crate::resources::Resources;
-use crate::runtime::{DeliveryId, KeyedMap};
+use crate::runtime::DeliveryId;
 use std::any::TypeId;
 use std::fmt;
 use std::rc::Rc;
@@ -150,6 +150,7 @@ impl<St: Stream> PartialEq for Entry<St> {
         self.event == other.event && self.seq == other.seq && self.at == other.at
     }
 }
+impl<St: Stream> Eq for Entry<St> where St::Event: Eq {}
 
 /// A typed stream as a model lists it: its name, and its type. A model
 /// lists one type per name, and the runtime writes a stream only for a
@@ -158,17 +159,18 @@ pub(crate) fn stream_spec<St: Stream>() -> StreamSpec {
     StreamSpec { ty: Some(TypeId::of::<St>()), ..StreamSpec::new(St::NAME) }
 }
 
-pub(crate) type EntryLog = KeyedMap<Vec<EntryVal>>;
-
-/// What the runtime keeps of each stream key besides its entries: the last
-/// `seq` given out, and the input each entry was appended for.
-#[derive(Default)]
-pub(crate) struct KeyMeta {
-    pub top: u64,
-    pub from: Vec<Rc<DeliveryId>>,
+/// One stored entry of a stream key, paired with the delivery that appended it.
+pub(crate) struct StoredEntry {
+    pub entry: EntryVal,
+    pub from: Rc<DeliveryId>,
 }
 
-pub(crate) type EntryMeta = KeyedMap<KeyMeta>;
+/// A stream key's stored entries and the last `seq` given out on it.
+#[derive(Default)]
+pub(crate) struct StreamLog {
+    pub top: u64,
+    pub entries: Vec<StoredEntry>,
+}
 
 /// One write to a stream, until the runtime applies it to the input's key.
 pub(crate) enum Write {
@@ -231,16 +233,17 @@ impl StreamWrites {
     }
 }
 
+/// One stream entry, as `St`'s.
+pub(crate) fn entry_of<St: Stream>(entry: &EntryVal) -> Option<Entry<St>> {
+    Some(Entry {
+        event: entry.event.downcast_ref::<St::Event>()?.clone(),
+        seq: entry.seq,
+        at: entry.at,
+    })
+}
+
 /// A stream key's entries, as `St`'s: only the model's stream of `St`'s
 /// name, of `St`'s type, is written under it.
-pub(crate) fn entries_of<St: Stream>(log: &[EntryVal]) -> Vec<Entry<St>> {
-    log.iter()
-        .filter_map(|entry| {
-            Some(Entry {
-                event: entry.event.downcast_ref::<St::Event>()?.clone(),
-                seq: entry.seq,
-                at: entry.at,
-            })
-        })
-        .collect()
+pub(crate) fn entries_of<St: Stream>(log: &[StoredEntry]) -> Vec<Entry<St>> {
+    log.iter().filter_map(|stored| entry_of::<St>(&stored.entry)).collect()
 }

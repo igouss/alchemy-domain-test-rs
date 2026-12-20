@@ -1,57 +1,30 @@
-use crate::Message;
 use crate::block::Name;
-use crate::dynamic::{EmissionVal, EntryVal, Key, StreamSpec, Val};
+use crate::dynamic::{EmissionVal, Key, StreamSpec};
 use crate::message::short_type_name;
 use crate::model::Services;
-use crate::query::Page;
-use crate::story::report::Compared;
 use crate::story::{
-    Check, Checking, ClientRead, Dialect, QueryExpect, QueryStep, ReadExpect, ReadStep, Shown,
-    Step, StreamId, Unshared, Unstreamed, one_line, summarize_all,
+    Check, ClientRead, ClientStep, EmittedExpect, ModelStep, QueryStep, ReadExpect, ReadStep, Step,
+    StreamId, Unshared, ViewExpect,
 };
 use std::rc::Rc;
 
 use super::DynStory;
 
-fn briefs(dialect: &dyn Dialect, checks: &[Check], none: &str) -> String {
-    let expected: Vec<String> = checks.iter().map(|check| check.brief(dialect)).collect();
-    one_line(&expected, none)
-}
-
-fn listed(dialect: &dyn Dialect, checks: &[Check]) -> String {
-    let shown: Vec<String> = checks.iter().map(|check| check.show(dialect)).collect();
-    dialect.list(&shown)
-}
-
 impl DynStory {
     pub(in crate::story) fn state_on(self, stream: StreamId, check: Check) -> Self {
-        self.step(Step::State { stream, check })
+        self.step(Step::Model(ModelStep::State { stream, check }))
     }
 
-    pub(in crate::story) fn view_on(self, view: Key, key: &str, check: Option<Check>) -> Self {
-        self.step(Step::View { view, key: key.to_string(), check })
+    pub(in crate::story) fn view_on(self, view: Key, key: &str, expect: ViewExpect) -> Self {
+        self.step(Step::Model(ModelStep::View { view, key: key.to_string(), expect }))
     }
 
     pub(in crate::story) fn emitted_on(self, view: Key, key: &str, expected: Vec<Check>) -> Self {
-        let expected = Rc::new(expected);
-        let shown = expected.clone();
-        self.step(Step::Emitted {
+        self.step(Step::Model(ModelStep::Emitted {
             view,
             key: key.to_string(),
-            shown: Some(Rc::new(move |dialect| briefs(dialect, &shown, "nothing"))),
-            check: Rc::new(move |dialect, log| {
-                if log.len() == expected.len()
-                    && expected.iter().zip(log).all(|(check, emitted)| check.passes(&emitted.event))
-                {
-                    return Ok(());
-                }
-                let actual: Vec<String> = log.iter().map(|e| dialect.show(&e.event)).collect();
-                Err(Compared {
-                    expected: listed(dialect, &expected),
-                    actual: dialect.list(&actual),
-                })
-            }),
-        })
+            expect: EmittedExpect::Events(expected),
+        }))
     }
 
     pub(in crate::story) fn emitted_is_on(
@@ -60,19 +33,11 @@ impl DynStory {
         key: &str,
         holds: impl Fn(&[EmissionVal]) -> bool + 'static,
     ) -> Self {
-        self.step(Step::Emitted {
+        self.step(Step::Model(ModelStep::Emitted {
             view,
             key: key.to_string(),
-            shown: None,
-            check: Rc::new(move |dialect, log| {
-                if holds(log) {
-                    return Ok(());
-                }
-                let events: Vec<String> = log.iter().map(|e| dialect.show(&e.event)).collect();
-                let expected = "emissions that pass the check".to_string();
-                Err(Compared { expected, actual: dialect.list(&events) })
-            }),
-        })
+            expect: EmittedExpect::Holds(Rc::new(holds)),
+        }))
     }
 
     pub(in crate::story) fn streamed_on(
@@ -81,31 +46,7 @@ impl DynStory {
         key: &str,
         expected: Vec<Check>,
     ) -> Self {
-        let expected = Rc::new(expected);
-        let shown = expected.clone();
-        self.step(Step::Streamed {
-            stream,
-            key: key.to_string(),
-            shown: Rc::new(move |dialect| briefs(dialect, &shown, "nothing new")),
-            check: Rc::new(move |dialect, log: &[EntryVal], from, label| {
-                let actual = &log[from.min(log.len())..];
-                let shown: Vec<String> = actual.iter().map(|e| dialect.show(&e.event)).collect();
-                let label = label.to_string();
-                if expected.is_empty() {
-                    if actual.is_empty() {
-                        return Ok(from);
-                    }
-                    return Err(Unstreamed::NotNothing { label, got: dialect.list(&shown) });
-                }
-                if actual.len() >= expected.len()
-                    && expected.iter().zip(actual).all(|(check, entry)| check.passes(&entry.event))
-                {
-                    return Ok(from + expected.len());
-                }
-                let expected = listed(dialect, &expected);
-                Err(Unstreamed::Differs { label, expected, actual: dialect.list(&shown) })
-            }),
-        })
+        self.step(Step::Model(ModelStep::Streamed { stream, key: key.to_string(), expected }))
     }
 
     pub(in crate::story) fn reading(
@@ -115,65 +56,27 @@ impl DynStory {
         expect: ReadExpect,
         carried: Option<Services>,
     ) -> Self {
-        self.step(Step::Read(Rc::new(ReadStep { read, key: key.to_string(), expect, carried })))
+        self.step(Step::Model(ModelStep::Read(Rc::new(ReadStep {
+            read,
+            key: key.to_string(),
+            expect,
+            carried,
+        }))))
     }
 
     pub(in crate::story) fn asking(self, step: QueryStep) -> Self {
-        self.step(Step::Query(Rc::new(step)))
+        self.step(Step::Client(ClientStep::Query(Rc::new(step))))
     }
 
     pub(crate) fn resource<T: 'static>(self, holds: impl Fn(&T) -> bool + 'static) -> Self {
         let resource = short_type_name::<T>();
-        self.step(Step::Resource {
+        self.step(Step::Model(ModelStep::Resource {
             resource: Name::of_static(resource),
             check: Rc::new(move |resources| match resources.get::<T>() {
                 None => Err(Unshared::NoHandler(resource)),
                 Some(value) if holds(&value) => Ok(()),
                 Some(_) => Err(Unshared::Fails(resource)),
             }),
-        })
+        }))
     }
-}
-
-/// What a `query` step expects of an answer that passes `check`: the
-/// step's line, and the expectation.
-pub(crate) fn answered(check: Check) -> (Option<Shown>, QueryExpect) {
-    let line = check.clone();
-    let shown: Option<Shown> = match &check.0 {
-        Checking::Matches { .. } => Some(Rc::new(move |dialect| line.expected(dialect))),
-        Checking::Holds(_) => None,
-    };
-    let expect = QueryExpect::Answer(Rc::new(move |dialect, actual, label, fail| {
-        check.verify(dialect, label, actual, fail)
-    }));
-    (shown, expect)
-}
-
-/// What a `query_rows` step expects of a [`Page`] of `Row`s: its rows
-/// pass `checks` in order, and no more.
-pub(crate) fn rows_of<Row: Message>(checks: Vec<Check>) -> (Shown, QueryExpect) {
-    let checks = Rc::new(checks);
-    let shown = checks.clone();
-    let expect = QueryExpect::Answer(Rc::new(move |dialect, actual, label, fail| {
-        let rows: Vec<Val> = (actual.downcast_ref::<Page<Row>>())
-            .map(|page| page.entries.iter().cloned().map(Val::new).collect())
-            .ok_or_else(|| fail(format!("{label} answered another type")))?;
-        if checks.len() == rows.len()
-            && checks.iter().zip(&rows).all(|(check, row)| check.passes(row))
-        {
-            return Ok(());
-        }
-        let got: Vec<String> = rows.iter().map(|row| dialect.show(row)).collect();
-        Err(fail(format!(
-            "{label}\n  expected {}\n  actual   {}",
-            listed(dialect, &checks),
-            dialect.list(&got)
-        ))
-        .compared_about(
-            label,
-            briefs(dialect, &checks, "no rows"),
-            summarize_all(dialect, &rows, "no rows"),
-        ))
-    }));
-    (Rc::new(move |dialect: &dyn Dialect| briefs(dialect, &shown, "no rows")), expect)
 }

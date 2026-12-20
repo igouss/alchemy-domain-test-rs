@@ -31,7 +31,7 @@ fn a_decisions_command_cannot_be_scheduled() {
         .unwrap();
     let failed = Story::new()
         .when(Deposit { account: "a", amount: 1 })
-        .then(&Account::at("a"), [deposited(1)])
+        .then(Account::at("a"), [deposited(1)])
         .outcome_on(&InMemory::new(model))
         .expect_err("the policy dies");
     assert_eq!(
@@ -42,7 +42,7 @@ fn a_decisions_command_cannot_be_scheduled() {
     let model = Model::builder("Undecided").aggregate(Account).policy(|_| Later).build().unwrap();
     let failed = Story::new()
         .when(Deposit { account: "a", amount: 1 })
-        .then(&Account::at("a"), [deposited(1)])
+        .then(Account::at("a"), [deposited(1)])
         .outcome_on(&InMemory::new(model))
         .expect_err("the policy dies");
     assert_eq!(

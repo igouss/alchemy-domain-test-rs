@@ -49,26 +49,23 @@ pub trait Streams {
 )]
 pub trait Batching<P> {
     /// End a run of `P`'s inputs.
-    fn flush(projection: &P) -> Result<(), Defect>;
+    fn flush(projection: &mut P) -> Result<(), Defect>;
 }
 
 impl<P> Batching<P> for () {
-    fn flush(_: &P) -> Result<(), Defect> {
+    fn flush(_: &mut P) -> Result<(), Defect> {
         Ok(())
     }
 }
 
 impl<P: Batches> Batching<P> for P {
-    fn flush(projection: &P) -> Result<(), Defect> {
+    fn flush(projection: &mut P) -> Result<(), Defect> {
         projection.flush()
     }
 }
 
 /// The sources a projection `P` consumes, and how it consumes each.
-pub struct Projected<P> {
-    pub(super) sources: Vec<ProjectionSourceSpec>,
-    pub(super) on: Vec<ProjectOn<P>>,
-}
+pub struct Projected<P>(pub(super) Vec<(ProjectionSourceSpec, ProjectOn<P>)>);
 
 /// The sources whose rewrites a projection `P` follows (upstream's
 /// `rewrite` handler), each with how it follows them.
@@ -76,7 +73,8 @@ pub struct Followed<P>(pub(super) Vec<(Origin, RewriteFn<P>)>);
 
 impl<P> std::fmt::Debug for Projected<P> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Projected").field("sources", &self.sources).finish_non_exhaustive()
+        let sources = self.0.iter().map(|(source, _)| source);
+        f.debug_list().entries(sources).finish()
     }
 }
 

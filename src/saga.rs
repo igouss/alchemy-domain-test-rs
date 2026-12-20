@@ -67,7 +67,7 @@ use crate::dynamic::{
 };
 use crate::message::{short_type_name, typed};
 use crate::resources::Resources;
-use crate::runtime::{RunKey, RunStatus, SignalKey, die};
+use crate::runtime::{RunKey, SagaEntry, SagaOutcome, SignalKey, die};
 use crate::{Defect, Exit, Message};
 use std::any::TypeId;
 use std::fmt;
@@ -194,7 +194,7 @@ pub trait Signal: Block + 'static {
 
 /// Where a saga run is (upstream's `Saga.Status`).
 /// See [the module's example](crate::saga#examples).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SagaStatus<O, R> {
     /// No run was ever started under the key.
     NotStarted,
@@ -230,7 +230,7 @@ impl std::error::Error for Interrupted {}
 /// Where a `saga` step expects a run to be: a status, or `Died` with any defect (upstream's
 /// `{ _tag: "Died" }`). A status converts. See [a run that
 /// dies](crate::aggregate::Refused#examples).
-#[derive(Clone, PartialEq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum SagaExpected<O, R> {
     /// At exactly this status: a died run's defect must read the same.
     Is(SagaStatus<O, R>),
@@ -263,8 +263,8 @@ impl<O, R> SagaExpected<O, R> {
 impl<O, R> SagaExpected<O, R> {
     pub(crate) fn written(
         &self,
-        output: impl Fn(&O) -> String,
-        rejection: impl Fn(&R) -> String,
+        output: impl FnOnce(&O) -> String,
+        rejection: impl FnOnce(&R) -> String,
     ) -> String {
         match self {
             SagaExpected::Is(SagaStatus::Completed(value)) => {
@@ -377,7 +377,7 @@ impl<S: Saga> Run<S> {
     /// Where the run is now.
     #[must_use]
     pub fn status(&self) -> SagaStatus<S::Output, S::Rejection> {
-        saga_status::<S>(self.cx.run_status(&self.run()).as_ref())
+        self.cx.read_run(&self.run(), saga_status::<S>)
     }
 
     /// Complete the signal `G` the run waits for, or will: upstream's `run.signal`.
@@ -416,24 +416,24 @@ impl<S: Saga> Run<S> {
     }
 }
 
-pub(crate) fn saga_status<S: Saga>(run: Option<&RunStatus>) -> SagaStatus<S::Output, S::Rejection> {
+pub(crate) fn saga_status<S: Saga>(run: Option<&SagaEntry>) -> SagaStatus<S::Output, S::Rejection> {
     status_of(run, saga_ended::<S>)
 }
 
 fn status_of<O, R>(
-    run: Option<&RunStatus>,
+    run: Option<&SagaEntry>,
     ended: impl FnOnce(&Result<Val, Val>) -> Result<Result<O, R>, Fault>,
 ) -> SagaStatus<O, R> {
     match run {
-        None => SagaStatus::NotStarted,
-        Some(RunStatus::Running) => SagaStatus::Running,
-        Some(RunStatus::Ended(result)) => match ended(result) {
+        None | Some(SagaEntry::Unstarted { .. }) => SagaStatus::NotStarted,
+        Some(SagaEntry::Running { .. }) => SagaStatus::Running,
+        Some(SagaEntry::Finished(SagaOutcome::Ended(result))) => match ended(result) {
             Ok(Ok(output)) => SagaStatus::Completed(output),
             Ok(Err(rejection)) => SagaStatus::Rejected(rejection),
             Err(fault) => SagaStatus::Died(Defect::new(fault.to_string())),
         },
-        Some(RunStatus::Interrupted) => SagaStatus::Interrupted,
-        Some(RunStatus::Died(defect)) => SagaStatus::Died(defect.clone()),
+        Some(SagaEntry::Finished(SagaOutcome::Interrupted)) => SagaStatus::Interrupted,
+        Some(SagaEntry::Finished(SagaOutcome::Died(defect))) => SagaStatus::Died(defect.clone()),
     }
 }
 

@@ -141,7 +141,7 @@ fn a_scoring_outage_freezes_nothing() {
 fn an_unanswered_external_system_call_fails_the_story() {
     let failed = Story::new()
         .given(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [opened("c-1"), AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 }],
         )
         .provide(CurrentActor::Customer("c-1"))

@@ -39,7 +39,7 @@ use crate::dynamic::{EntryVal, ReadGuard, StreamSpec, Val, Validate, ViewSpec};
 use crate::message::typed;
 use crate::model::Services;
 use crate::resources::Resources;
-use crate::stream::{Entry, Stream, entries_of, stream_spec};
+use crate::stream::{Entry, Stream, entry_of, stream_spec};
 use crate::view::view_spec;
 use crate::{Defect, Exit};
 use std::any::TypeId;
@@ -51,7 +51,7 @@ use std::rc::Rc;
 /// How a client reads a view or a stream (upstream's `Read.Mode`), of the
 /// reads this crate serves.
 /// See [the module's example](crate::read#examples).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum ReadMode {
     /// A view key's state, or a stream key's latest entry (upstream's `get`).
@@ -60,12 +60,26 @@ pub enum ReadMode {
     List,
 }
 
-impl fmt::Display for ReadMode {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
+impl ReadMode {
+    /// Its name as upstream writes it: `"get"` or `"list"`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
             ReadMode::Get => "get",
             ReadMode::List => "list",
-        })
+        }
+    }
+}
+
+impl AsRef<str> for ReadMode {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+
+impl fmt::Display for ReadMode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
     }
 }
 
@@ -271,9 +285,12 @@ impl<T: sealed::LowersView> sealed::ViewRegistration for T {}
 /// view nothing guards and no layer validates.
 impl<V: View + Validates<V>> sealed::LowersView for V {
     fn lower(self) -> ViewSpec {
+        let guard = declared::<V::Context, V::Rejection, Val>();
+        if !guard.guarded() {
+            return view_spec::<V>();
+        }
         let view = Rc::new(self);
-        let guard = view_guard::<V, V>(move |_| Rc::clone(&view));
-        if guard.guarded() { view_spec::<V>().guarded(guard) } else { view_spec::<V>() }
+        view_spec::<V>().guarded(with_view_validator::<V, V>(guard, move |_| Rc::clone(&view)))
     }
 }
 
@@ -289,9 +306,13 @@ impl<T: sealed::LowersStream> sealed::StreamRegistration for T {}
 /// A stream that judges its own reads, as a view that does is lowered.
 impl<St: Stream + Validates<Entry<St>>> sealed::LowersStream for St {
     fn lower(self) -> StreamSpec {
+        let guard = declared::<St::Context, St::Rejection, EntryVal>();
+        if !guard.guarded() {
+            return stream_spec::<St>();
+        }
         let stream = Rc::new(self);
-        let guard = stream_guard::<St, St>(move |_| Rc::clone(&stream));
-        if guard.guarded() { stream_spec::<St>().guarded(guard) } else { stream_spec::<St>() }
+        stream_spec::<St>()
+            .guarded(with_stream_validator::<St, St>(guard, move |_| Rc::clone(&stream)))
     }
 }
 
@@ -304,7 +325,14 @@ impl<St: Stream> sealed::LowersStream for Validated<St, EntryVal> {
 pub(crate) fn view_guard<V: View, H: Validates<V>>(
     make: impl Fn(&mut Resources) -> Rc<H> + 'static,
 ) -> ReadGuard<Val> {
-    declared::<V::Context, V::Rejection, Val>().validator(move |resources| {
+    with_view_validator::<V, H>(declared::<V::Context, V::Rejection, Val>(), make)
+}
+
+fn with_view_validator<V: View, H: Validates<V>>(
+    guard: ReadGuard<Val>,
+    make: impl Fn(&mut Resources) -> Rc<H> + 'static,
+) -> ReadGuard<Val> {
+    guard.validator(move |resources| {
         let handler = make(resources);
         let validate: Validate<Val> = Rc::new(move |request, state, services| {
             Ok(judged::<V::Context>(V::NAME, request, services, |read| {
@@ -320,17 +348,22 @@ pub(crate) fn view_guard<V: View, H: Validates<V>>(
 pub(crate) fn stream_guard<St: Stream, H: Validates<Entry<St>>>(
     make: impl Fn(&mut Resources) -> Rc<H> + 'static,
 ) -> ReadGuard<EntryVal> {
-    declared::<St::Context, St::Rejection, EntryVal>().validator(move |resources| {
+    with_stream_validator::<St, H>(declared::<St::Context, St::Rejection, EntryVal>(), make)
+}
+
+fn with_stream_validator<St: Stream, H: Validates<Entry<St>>>(
+    guard: ReadGuard<EntryVal>,
+    make: impl Fn(&mut Resources) -> Rc<H> + 'static,
+) -> ReadGuard<EntryVal> {
+    guard.validator(move |resources| {
         let handler = make(resources);
         let validate: Validate<EntryVal> = Rc::new(move |request, latest, services| {
             Ok(judged::<St::Context>(St::NAME, request, services, |read| {
                 let latest = match latest {
                     None => None,
-                    Some(entry) => Some(
-                        entries_of::<St>(std::slice::from_ref(entry)).pop().ok_or_else(|| {
-                            Defect::new(format!("{}'s latest entry is of another type", St::NAME))
-                        })?,
-                    ),
+                    Some(entry) => Some(entry_of::<St>(entry).ok_or_else(|| {
+                        Defect::new(format!("{}'s latest entry is of another type", St::NAME))
+                    })?),
                 };
                 Ok(handler.validate(read, latest.as_ref()).map_err(Val::new))
             }))

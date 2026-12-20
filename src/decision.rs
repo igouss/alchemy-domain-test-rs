@@ -101,7 +101,7 @@ use crate::context::{Context, sent_without};
 use crate::dynamic::{DecisionSpec, Fault, ReadsVal, SlotVal, StepVal, Val};
 use crate::message::typed;
 use crate::model::{Services, Written};
-use crate::verify::StepViolation;
+use crate::verify::InvariantViolation;
 use crate::{Aggregate, Cx};
 use std::any::TypeId;
 use std::borrow::Cow;
@@ -172,6 +172,12 @@ pub struct DecisionTransition<D: Decision> {
     pub holds: fn(&DecisionStep<'_, D>) -> bool,
 }
 
+impl<D: Decision> Clone for DecisionTransition<D> {
+    fn clone(&self) -> Self {
+        DecisionTransition { name: self.name, source: self.source.clone(), holds: self.holds }
+    }
+}
+
 impl<D: Decision> DecisionTransition<D> {
     /// The rule `name`, kept by every step `holds` is `true` of.
     #[must_use]
@@ -227,7 +233,9 @@ impl<D: Decision> DecisionStep<'_, D> {
 }
 
 mod sealed {
-    use super::{AggregateList, Log, Name, Reader, StepViolation, Val};
+    use super::{
+        AggregateList, Fault, InvariantViolation, Log, Name, SlotReader, StepFoldError, Val,
+    };
     use std::fmt;
 
     /// What a decision reads: one instance (`Slot<A>`), any number of one
@@ -244,8 +252,14 @@ mod sealed {
         /// Every aggregate it may read: the model checks it hosts each one.
         fn aggregates(list: &mut AggregateList);
 
+        /// List each instance `keys` names, by aggregate name and id, in order.
+        fn names(keys: Self::Keys, out: &mut Vec<(Name, String)>);
+
         /// Read the instances `keys` names.
-        fn read(keys: Self::Keys, reader: &mut Reader<'_>) -> Self;
+        ///
+        /// # Errors
+        /// Returns a [`Fault`] when the runtime handed fewer instances or a state of another type.
+        fn read(keys: Self::Keys, reader: &mut SlotReader<'_>) -> Result<Self, Fault>;
 
         /// The concrete aggregate states matching each slot in `Self`:
         /// `A::State` for `Slot<A>`, `Vec<A::State>` for `Vec<Slot<A>>`, and
@@ -256,7 +270,7 @@ mod sealed {
         ///
         /// # Errors
         /// Returns the first broken aggregate invariant.
-        fn check_invariants(states: &Self::States) -> Result<(), StepViolation>;
+        fn check_invariants(states: &Self::States) -> Result<(), InvariantViolation>;
 
         /// Build slots from `keys` and initial `states` for single-step
         /// checking, recording into `log`.
@@ -280,7 +294,7 @@ mod sealed {
             slots_meta: &[(Name, String)],
             now: crate::Timestamp,
             command_id: &str,
-        ) -> Result<(Self, Self::States), StepViolation>;
+        ) -> Result<(Self, Self::States), StepFoldError>;
     }
 }
 
@@ -296,11 +310,11 @@ mod reading;
 mod reads;
 mod reply;
 
-pub(crate) use reads::{check_decision_invariants_inner, check_decision_step_inner};
+pub(crate) use reads::{StepFoldError, check_decision_invariants_inner, check_decision_step_inner};
 pub use reply::DecisionReplies;
 use reply::RepliedBy;
 
-use reading::{AggregateList, Log, Reader, Source};
+use reading::{AggregateList, Log, SlotReader};
 
 /// One instance a decision read. In [`DecisionReplies::reply`], its state and version are as
 /// they are after the decision's events. Two slots of one instance are one
@@ -313,7 +327,7 @@ pub struct Slot<A: Aggregate> {
     version: u64,
     /// The read's place among the reader's.
     read: usize,
-    log: Log,
+    log: Option<Log>,
     aggregate: PhantomData<fn() -> A>,
 }
 
@@ -345,7 +359,9 @@ impl<A: Aggregate> Slot<A> {
     /// Record an event on the instance. It folds it with its own `evolve`
     /// when the command commits.
     pub fn record(&mut self, event: A::Event) {
-        self.log.borrow_mut().push((self.read, Val::new(event)));
+        if let Some(log) = &self.log {
+            log.borrow_mut().push((self.read, Val::new(event)));
+        }
     }
 }
 
@@ -367,25 +383,28 @@ pub(crate) fn decision_spec<D: Decision>() -> DecisionSpec {
         name,
         |command: &Val| {
             let command = typed::<D::Command>(command, "a command")?;
-            let mut reader = Reader::new(Source::Names, Log::default());
-            let _ = D::Reads::read(D::reads(command), &mut reader);
-            Ok(reader.names)
+            let mut names = Vec::new();
+            D::Reads::names(D::reads(command), &mut names);
+            Ok(names)
         },
         |recording: &mut ReadsVal, command: &Val, cx: &Cx<'_>| {
             let command = typed::<D::Command>(command, "a command")?;
             let cx = cx
                 .declaring::<<D::Command as Command>::Context>()
                 .map_err(|missing| Fault::new(sent_without(name, &missing).to_string()))?;
-            let mut reader = Reader::new(Source::Reads(recording.reads()), recording.log.clone());
-            let mut slots = D::Reads::read(D::reads(command), &mut reader);
-            reader.done()?;
-            Ok(D::decide(&mut slots, command, &cx).map_err(Val::new))
+            let log = Log::default();
+            let mut reader = SlotReader::new(recording.reads(), Some(log.clone()));
+            let mut slots = D::Reads::read(D::reads(command), &mut reader)?;
+            let decided = D::decide(&mut slots, command, &cx).map_err(Val::new);
+            if decided.is_ok() {
+                recording.extend(log.take());
+            }
+            Ok(decided)
         },
         |after: &[SlotVal], _: &[Val], command: &Val| {
             let command = typed::<D::Command>(command, "a command")?;
-            let mut reader = Reader::new(Source::Reads(after), Log::default());
-            let slots = D::Reads::read(D::reads(command), &mut reader);
-            reader.done()?;
+            let mut reader = SlotReader::new(after, None);
+            let slots = D::Reads::read(D::reads(command), &mut reader)?;
             Ok(Val::new(<D::Command as RepliedBy<D>>::reply(&slots, command)))
         },
     );
@@ -394,9 +413,8 @@ pub(crate) fn decision_spec<D: Decision>() -> DecisionSpec {
         let written = Written::new(rule.source, move |step: &StepVal<'_, [SlotVal]>| {
             let command = typed::<D::Command>(step.command, "a command")?;
             let slots = |reads: &[SlotVal]| {
-                let mut reader = Reader::new(Source::Reads(reads), Log::default());
-                let slots = D::Reads::read(D::reads(command), &mut reader);
-                reader.done().map(|()| slots)
+                let mut reader = SlotReader::new(reads, None);
+                D::Reads::read(D::reads(command), &mut reader)
             };
             Ok(holds(&DecisionStep {
                 before: &slots(step.before)?,
@@ -410,11 +428,7 @@ pub(crate) fn decision_spec<D: Decision>() -> DecisionSpec {
     });
     DecisionSpec {
         command_ty: Some(TypeId::of::<D::Command>()),
-        aggregates: list
-            .0
-            .into_iter()
-            .map(|(name, ty)| (Name::of_static(name), Some(ty)))
-            .collect(),
+        aggregates: list.0,
         ..spec.context(<D::Command as Command>::Context::declared())
     }
 }

@@ -2,10 +2,10 @@
 
 use super::{SagaStatus, status_of};
 use crate::dynamic::Val;
-use crate::runtime::RunStatus;
+use crate::runtime::SagaEntry;
 
 impl SagaStatus<Val, Val> {
-    pub(crate) fn held(run: Option<&RunStatus>) -> SagaStatus<Val, Val> {
+    pub(crate) fn held(run: Option<&SagaEntry>) -> SagaStatus<Val, Val> {
         status_of(run, |ended| Ok(ended.clone()))
     }
 }

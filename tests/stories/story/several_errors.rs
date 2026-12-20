@@ -135,7 +135,7 @@ fn answers_a_call_with_its_success_when_it_declares_several_errors() {
         .call(SetCode { code: "1234" })
         .succeed::<SetCode>(CodeSet { code_id: "k_1" })
         .then(
-            &Door::at("d-1"),
+            Door::at("d-1"),
             [
                 DoorEvent::CodeRequested { code: "1234" },
                 DoorEvent::CodeOutcome { outcome: "set k_1" },
@@ -156,7 +156,7 @@ fn a_real_call_fails_with_either_declared_error() {
         .call(SetCode { code: "0000" })
         .failed::<SetCode>(KeypadError::CodeTaken { code: "0000" })
         .then(
-            &Door::at("d-1"),
+            Door::at("d-1"),
             [
                 DoorEvent::CodeRequested { code: "0000" },
                 DoorEvent::CodeOutcome { outcome: "taken 0000" },

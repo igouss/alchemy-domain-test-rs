@@ -84,21 +84,24 @@ fn an_aggregate_named_twice_is_two_instances_of_it() {
         .expect_err("a holds two handles");
     assert_eq!(
         not.report().rules()[0].breach().map(Breach::sequence).expect("the relation is broken"),
-        &Sequence::Model(vec![
-            ScriptStep::When("Claim { handle: \"ann\", owner: \"a\" }"),
-            ScriptStep::Then {
-                aggregate: "Handle",
-                target: "ann",
-                events: vec!["Claimed { owner: \"a\" }"],
-            },
-            ScriptStep::When("Claim { handle: \"bob\", owner: \"a\" }"),
-            ScriptStep::Then {
-                aggregate: "Handle",
-                target: "bob",
-                events: vec!["Claimed { owner: \"a\" }"],
-            },
-            ScriptStep::HoldsRule { owner: "Handles", rule: "NobodyHoldsTwo" },
-        ])
+        &Sequence::Model {
+            steps: vec![
+                ScriptStep::When("Claim { handle: \"ann\", owner: \"a\" }"),
+                ScriptStep::Then {
+                    aggregate: "Handle",
+                    target: "ann",
+                    events: vec!["Claimed { owner: \"a\" }"],
+                },
+                ScriptStep::When("Claim { handle: \"bob\", owner: \"a\" }"),
+                ScriptStep::Then {
+                    aggregate: "Handle",
+                    target: "bob",
+                    events: vec!["Claimed { owner: \"a\" }"],
+                },
+                ScriptStep::HoldsRule { owner: "Handles", rule: "NobodyHoldsTwo" },
+            ],
+            out_of_order: false,
+        }
     );
 }
 

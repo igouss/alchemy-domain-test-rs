@@ -5,9 +5,9 @@ use super::{counter, model, msg, of, reader, scoring, touched};
 use crate::InMemory;
 use crate::block::{Name, Origin, StreamRef};
 use crate::dynamic::{
-    Halt, Handed, Handled, InputVal, ModelSpec, PolicySourceSpec, PolicySpec, ProjectionHandler,
-    ProjectionSourceSpec, ProjectionSpec, QuerySpec, ReadGuard, RewriteSpec, RewrittenVal,
-    StreamSpec, Val, ViewSourceSpec, ViewSpec, Wait,
+    Halt, Handed, Handled, InputVal, Key, ModelSpec, PolicySourceSpec, PolicySpec,
+    ProjectionHandler, ProjectionSourceSpec, ProjectionSpec, QuerySpec, ReadGuard, RewriteSpec,
+    RewrittenVal, StreamSpec, Tags, Val, ViewSourceSpec, ViewSpec, Wait,
 };
 use crate::model::{BlockKind, BlockRef, Consumer, DefinitionProblem};
 use crate::story;
@@ -57,10 +57,10 @@ fn a_query_named_like_an_aggregate_s_command_is_refused() {
 #[test]
 #[story]
 fn a_query_waits_only_for_what_the_model_holds() {
-    let seen = || zero("Seen").waits_for(Wait::View("Totals"));
+    let seen = || zero("Seen").waits_for(Wait::view(Key::named("Totals")));
     model().query(seen()).build().expect("Totals is the model's");
     assert_eq!(
-        problems(model().query(seen().waits_for(Wait::Projection("Ledger")))),
+        problems(model().query(seen().waits_for(Wait::projection(Key::named("Ledger"))))),
         [DefinitionProblem::UnknownWait {
             query: "Seen",
             read: BlockRef { kind: BlockKind::Projection, name: "Ledger" }
@@ -78,10 +78,10 @@ impl ProjectionHandler for Unfollowing {
     fn follows(&self, _: usize) -> bool {
         false
     }
-    fn project(&self, _: &mut [Handed<InputVal<'_>>]) -> Handled {
+    fn project(&mut self, _: &mut [Handed<InputVal<'_>>]) -> Handled {
         Ok(Ok(()))
     }
-    fn rewrite(&self, _: &mut [Handed<RewrittenVal<'_>>]) -> Handled {
+    fn rewrite(&mut self, _: &mut [Handed<RewrittenVal<'_>>]) -> Handled {
         Ok(Ok(()))
     }
 }
@@ -91,10 +91,11 @@ impl ProjectionHandler for Unfollowing {
 fn reaching(changes: &'static str) -> InMemory {
     let model = model()
         .projection(
-            ProjectionSpec::new("Adds", |_| Ok(Rc::new(Unfollowing)))
+            ProjectionSpec::new("Adds", |_| Ok(Box::new(Unfollowing)))
                 .source(ProjectionSourceSpec::new(counters()).on(["Added"])),
         )
-        .rewrite(RewriteSpec::new("Double", "Counter").changes([changes]).event(
+        .rewrite(RewriteSpec::new("Double", "Counter").event(
+            Tags::of([changes]),
             |_: &Val, event: &Val, _: &_| {
                 let tag = if event.tag() == "Added" { "Added" } else { "Noted" };
                 Ok(Ok(Some(msg(tag, "c-1", of(event).n * 2))))
@@ -128,7 +129,7 @@ fn a_rewrite_reaches_a_projection_by_the_tags_it_changes_and_the_projection_take
 fn a_rewrite_with_no_event_handler_reaches_nothing() {
     let model = model()
         .projection(
-            ProjectionSpec::new("Adds", |_| Ok(Rc::new(Unfollowing)))
+            ProjectionSpec::new("Adds", |_| Ok(Box::new(Unfollowing)))
                 .source(ProjectionSourceSpec::new(counters()).on(["Added"])),
         )
         .rewrite(RewriteSpec::new("Nothing", "Counter"));
@@ -147,13 +148,14 @@ fn a_rewrite_reaches_a_projection_through_a_view_that_passes_on_what_it_takes() 
     let model = model()
         .view(passing)
         .projection(
-            ProjectionSpec::new("Passed", |_| Ok(Rc::new(Unfollowing)))
+            ProjectionSpec::new("Passed", |_| Ok(Box::new(Unfollowing)))
                 .source(ProjectionSourceSpec::new(Origin::View("Passing")).on(["Added"])),
         )
         .rewrite(
             RewriteSpec::new("Double", "Counter")
-                .changes(["Added"])
-                .event(|_: &Val, event: &Val, _: &_| Ok(Ok(Some(event.clone())))),
+                .event(Tags::of(["Added"]), |_: &Val, event: &Val, _: &_| {
+                    Ok(Ok(Some(event.clone())))
+                }),
         );
     let Err(Halt::Refused(refused)) = DynStory::new()
         .given(&counter(), [msg("Added", "c-1", 1)])
@@ -170,8 +172,9 @@ fn a_rewrite_reaches_a_projection_through_a_view_that_passes_on_what_it_takes() 
 #[test]
 fn a_rewrite_whose_handler_dies_changes_nothing() {
     let model = model().rewrite(
-        RewriteSpec::new("Blank", "Counter")
-            .event(|_: &Val, _: &Val, _: &_| Ok(Err(Defect::new("Blank returned nothing")))),
+        RewriteSpec::new("Blank", "Counter").event(Tags::Any, |_: &Val, _: &Val, _: &_| {
+            Ok(Err(Defect::new("Blank returned nothing")))
+        }),
     );
     let failed = DynStory::new()
         .given(&counter(), [msg("Added", "c-1", 1)])

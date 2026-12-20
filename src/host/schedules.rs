@@ -9,6 +9,7 @@ use crate::dynamic::{Key, Val};
 use crate::effects::UnscheduleError;
 use crate::runtime::{Scheduling, Undecided, Unschedulable, schedule, unschedule};
 use crate::{Aggregate, Command};
+use std::borrow::Borrow;
 
 use super::{Caller, Host, HostError};
 use crate::effects::{Due, ScheduleReceipt};
@@ -52,7 +53,11 @@ impl Host {
     /// # Errors
     /// [`HostError::Unscheduled`]: it ran, it was cancelled before, or
     /// nothing was scheduled under the id.
-    pub fn unschedule<A: Aggregate>(&self, instance: &Ref<A>, id: &str) -> Result<(), HostError> {
+    pub fn unschedule<A: Aggregate>(
+        &self,
+        instance: impl Borrow<Ref<A>>,
+        id: &str,
+    ) -> Result<(), HostError> {
         self.unschedule_with(instance, id, &Caller::default())
     }
 
@@ -62,11 +67,11 @@ impl Host {
     /// As [`unschedule`](Self::unschedule).
     pub fn unschedule_with<A: Aggregate>(
         &self,
-        instance: &Ref<A>,
+        instance: impl Borrow<Ref<A>>,
         id: &str,
         caller: &Caller,
     ) -> Result<(), HostError> {
-        self.unschedule_on(&instance.stream(), id, caller).map_err(HostError::Unscheduled)
+        self.unschedule_on(&instance.borrow().stream(), id, caller).map_err(HostError::Unscheduled)
     }
 
     pub(super) fn schedule_keyed(

@@ -1,4 +1,4 @@
-use crate::runtime::{Access, Accesses, Ready, Scheduler, Unit};
+use crate::runtime::{AccessSet, Accesses, Ready, Scheduler, Unit};
 
 /// What picks each step of a sequence: its command, the answer each call
 /// is given, and, as its scheduler, the order of what is ready.
@@ -12,16 +12,48 @@ pub(in crate::verify) trait Picker: Scheduler {
     fn out_of_order(&self) -> bool;
 }
 
-/// Every pick in turn, depth first: each run replays the picks before the
-/// last one that has more to try. What is ready runs in order; with
-/// `reorder`, a unit that ran first and conflicts with one that waited
-/// beside it is also run behind every unit that waited beside it, once a move.
+/// Replays a fixed slice of picks in order, without reordering reactions.
+pub(super) struct Replay<'a> {
+    picks: &'a [usize],
+    cursor: usize,
+}
+
+impl<'a> Replay<'a> {
+    pub(super) fn new(picks: &'a [usize]) -> Self {
+        Self { picks, cursor: 0 }
+    }
+}
+
+impl Picker for Replay<'_> {
+    fn pick(&mut self, among: usize) -> usize {
+        let pick = self.picks.get(self.cursor).copied().unwrap_or(0);
+        self.cursor += 1;
+        pick.min(among - 1)
+    }
+
+    fn out_of_order(&self) -> bool {
+        false
+    }
+}
+
+impl Scheduler for Replay<'_> {
+    fn choose(&mut self, _: &[Ready]) -> usize {
+        0
+    }
+
+    fn ran(&mut self, _: &Unit, _: AccessSet) {}
+}
+
+/// Per-move reaction reordering state when [`ScheduleMode::Reorder`] is active.
 #[derive(Default)]
-pub(super) struct Exhaustive {
-    path: Vec<(usize, usize)>,
-    depth: usize,
-    pub(super) reorder: bool,
-    run: Reordered,
+enum MoveReorder {
+    /// This move has not yet deferred a reaction behind the others waiting with it.
+    #[default]
+    Available,
+    /// `unit` is being held back while any unit in `waited` is still ready.
+    Deferring { unit: Unit, waited: Vec<Unit> },
+    /// This move has already deferred one reaction and runs remaining work in order.
+    Spent,
 }
 
 /// How far a run reordered what was ready.
@@ -30,34 +62,47 @@ struct Reordered {
     accessed: Accesses,
     /// Each choice a unit ran first at, by its place in the path, and the units that waited beside it.
     firsts: Vec<(usize, Unit, Vec<Unit>)>,
-    /// The unit run behind the others, and those it waits behind while any of them is ready.
-    behind: Option<(Unit, Vec<Unit>)>,
-    /// Whether this move ran a unit behind the others.
-    spent: bool,
+    move_state: MoveReorder,
     /// Whether the run ran a unit behind one that was ready before it.
     out_of_order: bool,
 }
 
+/// Whether an [`Exhaustive`] search runs reactions in order or also tries
+/// deferring conflicting reactions behind what waited with them.
+enum ScheduleMode {
+    InOrder,
+    Reorder(Reordered),
+}
+
+/// Every pick in turn, depth first: each run replays the picks before the
+/// last one that has more to try. What is ready runs in order; with
+/// `reorder`, a unit that ran first and conflicts with one that waited
+/// beside it is also run behind every unit that waited beside it, once a move.
+pub(super) struct Exhaustive {
+    path: Vec<(usize, usize)>,
+    depth: usize,
+    mode: ScheduleMode,
+}
+
 impl Exhaustive {
     pub(super) fn new(reorder: bool) -> Exhaustive {
-        Exhaustive { reorder, ..Exhaustive::default() }
-    }
-
-    /// The picks given, then the first of each.
-    pub(super) fn replaying(picks: &[usize]) -> Exhaustive {
-        Exhaustive {
-            path: picks.iter().map(|&pick| (pick + 1, pick)).collect(),
-            ..Exhaustive::default()
-        }
+        let mode = if reorder {
+            ScheduleMode::Reorder(Reordered::default())
+        } else {
+            ScheduleMode::InOrder
+        };
+        Exhaustive { path: Vec::new(), depth: 0, mode }
     }
 
     /// Move to the next run; `false` when every one was tried. A unit that
     /// ran first and conflicts with one that waited beside it is run behind them next.
     pub(super) fn advance(&mut self) -> bool {
-        let Reordered { accessed, firsts, .. } = std::mem::take(&mut self.run);
-        for (at, first, beside) in firsts {
-            if beside.iter().any(|other| accessed.conflict(&first, other)) {
-                self.path[at].0 = 2;
+        if let ScheduleMode::Reorder(run) = &mut self.mode {
+            let Reordered { accessed, firsts, .. } = std::mem::take(run);
+            for (at, first, beside) in firsts {
+                if beside.iter().any(|other| accessed.conflict(&first, other)) {
+                    self.path[at].0 = 2;
+                }
             }
         }
         self.path.truncate(self.depth);
@@ -82,27 +127,36 @@ impl Picker for Exhaustive {
     }
 
     fn next_move(&mut self) {
-        self.run.spent = false;
+        if let ScheduleMode::Reorder(run) = &mut self.mode {
+            run.move_state = MoveReorder::Available;
+        }
     }
 
     fn out_of_order(&self) -> bool {
-        self.run.out_of_order
+        match &self.mode {
+            ScheduleMode::InOrder => false,
+            ScheduleMode::Reorder(run) => run.out_of_order,
+        }
     }
 }
 
 impl Scheduler for Exhaustive {
     fn choose(&mut self, ready: &[Ready]) -> usize {
-        if !self.reorder {
+        let ScheduleMode::Reorder(run) = &mut self.mode else {
             return 0;
-        }
-        let run = &mut self.run;
-        if let Some((unit, waited)) = &run.behind {
-            if ready.iter().any(|ready| waited.contains(&ready.unit)) {
-                let other = ready.iter().position(|ready| ready.unit != *unit).unwrap_or(0);
-                run.out_of_order |= other != 0;
-                return other;
+        };
+        match &run.move_state {
+            MoveReorder::Deferring { unit, waited } => {
+                if ready.iter().any(|ready| waited.contains(&ready.unit)) {
+                    let other = ready.iter().position(|ready| ready.unit != *unit).unwrap_or(0);
+                    run.out_of_order |= other != 0;
+                    return other;
+                }
+                run.move_state = MoveReorder::Spent;
+                return 0;
             }
-            run.behind = None;
+            MoveReorder::Spent => return 0,
+            MoveReorder::Available => {}
         }
         // A delivery again already runs behind what else waited: it is neither moved nor passed.
         let first = &ready[0].unit;
@@ -110,7 +164,7 @@ impl Scheduler for Exhaustive {
             .map(|ready| ready.unit.clone())
             .filter(|unit| unit.task.redelivered().is_none())
             .collect();
-        if run.spent || first.task.redelivered().is_some() || beside.is_empty() {
+        if first.task.redelivered().is_some() || beside.is_empty() {
             return 0;
         }
         let at = self.depth;
@@ -122,20 +176,19 @@ impl Scheduler for Exhaustive {
         if self.path[at].1 == 0 {
             return 0;
         }
-        run.spent = true;
         run.out_of_order = true;
-        run.behind = Some((first.clone(), beside));
+        run.move_state = MoveReorder::Deferring { unit: first.clone(), waited: beside };
         1
     }
 
-    fn ran(&mut self, unit: &Unit, access: Access) {
-        if self.reorder {
-            self.run.accessed.ran(unit, access);
+    fn ran(&mut self, unit: &Unit, access: AccessSet) {
+        if let ScheduleMode::Reorder(run) = &mut self.mode {
+            run.accessed.ran(unit, access);
         }
     }
 
     fn tracks_access(&self) -> bool {
-        self.reorder
+        matches!(self.mode, ScheduleMode::Reorder(_))
     }
 }
 
@@ -184,5 +237,5 @@ impl Scheduler for Random {
         self.out_of_order |= chosen != 0;
         chosen
     }
-    fn ran(&mut self, _: &Unit, _: Access) {}
+    fn ran(&mut self, _: &Unit, _: AccessSet) {}
 }

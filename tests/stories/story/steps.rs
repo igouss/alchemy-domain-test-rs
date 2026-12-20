@@ -66,7 +66,7 @@ fn asserts_rejections() {
     Story::new()
         .when(Increment { id: "c-1", by: 11 })
         .rejected(TooBig { max: 10 })
-        .then_nothing(&Counter::at("c-1"))
+        .then_nothing(Counter::at("c-1"))
         .check_on(&counters());
 }
 
@@ -107,7 +107,7 @@ fn routes_one_event_to_two_keys_each_with_its_own_handlers() {
 #[story]
 fn a_view_consumes_another_views_events_with_its_state() {
     Story::new()
-        .given(&Move::at("m-1"), [MoveEvent::Moved { from: "c-1", to: "c-2", amount: 120 }])
+        .given(Move::at("m-1"), [MoveEvent::Moved { from: "c-1", to: "c-2", amount: 120 }])
         .view(Rich, "c-2", Standing { rich: true })
         .view(Rich, "c-1", Standing { rich: false })
         .check_on(&counters());
@@ -118,9 +118,9 @@ fn a_view_consumes_another_views_events_with_its_state() {
 #[story]
 fn history_reaches_views_but_never_policies() {
     Story::new()
-        .given(&Move::at("m-1"), [MoveEvent::Moved { from: "c-1", to: "c-2", amount: 30 }])
+        .given(Move::at("m-1"), [MoveEvent::Moved { from: "c-1", to: "c-2", amount: 30 }])
         .view(Flows, "c-1", Balance { balance: -30 })
-        .then_nothing(&Counter::at("c-1"))
+        .then_nothing(Counter::at("c-1"))
         .check_on(&counters());
 }
 

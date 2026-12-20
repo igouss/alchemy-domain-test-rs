@@ -28,9 +28,13 @@ impl Ledger {
 
 impl Rewrites<Account> for Ledger {
     /// The row as the movement now reads, or none for a movement that is gone.
-    fn rewrite(&self, input: &Rewritten<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn rewrite(
+        &mut self,
+        input: &Rewritten<'_, Account>,
+        _: &mut StreamWrites,
+    ) -> Result<(), Defect> {
         let id = format!("{}:{}", input.envelope.stream, input.envelope.seq);
-        match input.after {
+        match input.change.after() {
             Some(AccountEvent::MoneyDeposited { amount, .. }) => {
                 self.record(id, input.key, MovementKind::Deposit, *amount);
             }
@@ -47,7 +51,7 @@ impl Projects<Account> for Ledger {
     const ON: Variants<AccountEvent> =
         variants![AccountEvent::MoneyDeposited, AccountEvent::MoneyWithdrawn];
 
-    fn project(&self, input: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&mut self, input: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         let id = format!("{}:{}", input.envelope.stream, input.envelope.seq);
         match input.event {
             AccountEvent::MoneyDeposited { amount, .. } => {
@@ -74,7 +78,7 @@ impl Projects<Transfer> for Ledger {
         }
     }
 
-    fn project(&self, input: &Fold<'_, Transfer>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&mut self, input: &Fold<'_, Transfer>, _: &mut StreamWrites) -> Result<(), Defect> {
         if let TransferEvent::Requested { amount, .. } = input.event {
             let route = input.route.unwrap_or_default();
             let id = format!("{}:{}:{route}", input.envelope.stream, input.envelope.seq);

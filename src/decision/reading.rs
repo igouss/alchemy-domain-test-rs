@@ -4,19 +4,19 @@
 
 use super::Slot;
 use crate::Aggregate;
-use crate::block::Name;
-use crate::dynamic::{Fault, SlotVal};
+use crate::dynamic::{Fault, Key, SlotVal, Val};
 use crate::message::typed;
-use std::any::TypeId;
+use std::cell::RefCell;
 use std::marker::PhantomData;
+use std::rc::Rc;
 
 /// The aggregates a decision reads, as its [`Reads`](crate::decision::Reads) type lists them.
 #[derive(Debug, Default)]
-pub struct AggregateList(pub(super) Vec<(&'static str, TypeId)>);
+pub struct AggregateList(pub(super) Vec<Key>);
 
 impl AggregateList {
     pub(super) fn add<A: Aggregate>(&mut self) -> &mut Self {
-        let listed = (A::NAME, TypeId::of::<A>());
+        let listed = Key::of::<A>();
         if !self.0.contains(&listed) {
             self.0.push(listed);
         }
@@ -26,71 +26,48 @@ impl AggregateList {
 
 /// The events a decision records, in the order it records them, by the
 /// read (its place among the reader's) they are recorded on.
-pub(super) use crate::dynamic::Log;
-
-/// What a reader reads from: nothing (it only names the instances), or
-/// what the runtime read, one read per slot in the order read.
-pub(super) enum Source<'a> {
-    Names,
-    Reads(&'a [SlotVal]),
-}
+pub(super) type Log = Rc<RefCell<Vec<(usize, Val)>>>;
 
 /// Reads the instances a decision names, one slot at a time.
-pub struct Reader<'a> {
-    source: Source<'a>,
-    /// Every slot's aggregate and id, in the order read.
-    pub(super) names: Vec<(Name, String)>,
-    log: Log,
-    /// Why a slot could not be read as its aggregate's.
-    fault: Option<Fault>,
+pub struct SlotReader<'a> {
+    reads: &'a [SlotVal],
+    next: usize,
+    log: Option<Log>,
 }
 
-impl std::fmt::Debug for Reader<'_> {
+impl std::fmt::Debug for SlotReader<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Reader")
-            .field("names", &self.names)
-            .field("fault", &self.fault)
+        f.debug_struct("SlotReader")
+            .field("next", &self.next)
+            .field("total", &self.reads.len())
             .finish_non_exhaustive()
     }
 }
 
-impl<'a> Reader<'a> {
-    pub(super) fn new(source: Source<'a>, log: Log) -> Reader<'a> {
-        Reader { source, names: Vec::new(), log, fault: None }
+impl<'a> SlotReader<'a> {
+    pub(super) fn new(reads: &'a [SlotVal], log: Option<Log>) -> SlotReader<'a> {
+        SlotReader { reads, next: 0, log }
     }
 
-    pub(super) fn slot<A: Aggregate>(&mut self, id: impl Into<String>) -> Slot<A> {
+    pub(super) fn slot<A: Aggregate>(&mut self, id: impl Into<String>) -> Result<Slot<A>, Fault> {
         let id = id.into();
-        let read = self.names.len();
-        self.names.push((Name::of_static(A::NAME), id.clone()));
-        let (state, version) = match self.source {
-            Source::Names => (A::State::default(), 0),
-            Source::Reads(reads) => {
-                let found = reads.get(read).map(|read| {
-                    typed::<A::State>(read.state(), "a state")
-                        .map(|state| (state.clone(), read.version()))
-                });
-                match found {
-                    Some(Ok(found)) => found,
-                    Some(Err(fault)) => {
-                        self.fault.get_or_insert(fault);
-                        (A::State::default(), 0)
-                    }
-                    None => {
-                        self.fault.get_or_insert(Fault::new(format!(
-                            "a decision read {} instances, and was handed {}",
-                            read + 1,
-                            reads.len()
-                        )));
-                        (A::State::default(), 0)
-                    }
-                }
-            }
-        };
-        Slot { id, state, version, read, log: self.log.clone(), aggregate: PhantomData }
-    }
-
-    pub(super) fn done(self) -> Result<(), Fault> {
-        self.fault.map_or(Ok(()), Err)
+        let read = self.next;
+        self.next += 1;
+        let found = self.reads.get(read).ok_or_else(|| {
+            Fault::new(format!(
+                "a decision read {} instances, and was handed {}",
+                read + 1,
+                self.reads.len()
+            ))
+        })?;
+        let state = typed::<A::State>(found.state(), "a state")?.clone();
+        Ok(Slot {
+            id,
+            state,
+            version: found.version(),
+            read,
+            log: self.log.clone(),
+            aggregate: PhantomData,
+        })
     }
 }

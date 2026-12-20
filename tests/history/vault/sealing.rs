@@ -27,13 +27,13 @@ fn plain(subject: &str, name: &str) -> Sealed<String> {
 fn the_test_vault_seals_the_same_value_the_same_way_and_shreds() {
     Story::new()
         .when(Register { id: "c-1", name: plain("c-1", "Sam") })
-        .then(&sam(), [CustomerEvent::Registered { name: sealed("c-1", "Sam") }])
+        .then(sam(), [CustomerEvent::Registered { name: sealed("c-1", "Sam") }])
         .view(Card, "c-1", CardState { name: Some(sealed("c-1", "Sam")), renames: 0 })
         .query(WhoIs, Whose { id: "c-1" }, Named { name: Some("Sam") })
         .shred("c-1")
         .query(WhoIs, Whose { id: "c-1" }, Named { name: None })
         // The events are what they were.
-        .state(&sam(), CustomerState { name: Some(sealed("c-1", "Sam")) })
+        .state(sam(), CustomerState { name: Some(sealed("c-1", "Sam")) })
         .check_on(&InMemory::new(customers()));
 }
 
@@ -43,16 +43,16 @@ fn the_test_vault_seals_the_same_value_the_same_way_and_shreds() {
 fn a_sealed_command_sent_again_with_the_same_id_and_input_answers_its_first_receipt() {
     Story::new()
         .when_as("r-1", Register { id: "c-1", name: plain("c-1", "Sam") })
-        .then(&sam(), [CustomerEvent::Registered { name: sealed("c-1", "Sam") }])
+        .then(sam(), [CustomerEvent::Registered { name: sealed("c-1", "Sam") }])
         .when_as("r-1", Register { id: "c-1", name: plain("c-1", "Sam") })
-        .then_nothing(&sam())
+        .then_nothing(sam())
         // Each send seals afresh: a sealed value counts by its subject alone.
         .when_as("r-1", Register { id: "c-1", name: plain("c-1", "Samuel") })
-        .then_nothing(&sam())
+        .then_nothing(sam())
         // A value sealed for another subject is another input.
         .when_as("r-1", Register { id: "c-1", name: plain("c-2", "Sam") })
         .reused("r-1")
-        .then_nothing(&sam())
+        .then_nothing(sam())
         .check_on(&InMemory::new(customers()));
 }
 
@@ -63,16 +63,16 @@ fn shredding_a_subjects_key_leaves_every_copy_unreadable_and_changes_no_event() 
     let alex = Customer::at("c-2");
     Story::new()
         .when(Register { id: "c-1", name: plain("c-1", "Sam") })
-        .then(&sam(), [CustomerEvent::Registered { name: sealed("c-1", "Sam") }])
+        .then(sam(), [CustomerEvent::Registered { name: sealed("c-1", "Sam") }])
         .when(Rename { id: "c-1", name: plain("c-1", "Samuel") })
-        .then(&sam(), [CustomerEvent::Renamed { name: sealed("c-1", "Samuel") }])
+        .then(sam(), [CustomerEvent::Renamed { name: sealed("c-1", "Samuel") }])
         .when(Register { id: "c-2", name: plain("c-2", "Alex") })
         .then(&alex, [CustomerEvent::Registered { name: sealed("c-2", "Alex") }])
         .query(WhoIs, Whose { id: "c-1" }, Named { name: Some("Samuel") })
         .shred("c-1")
-        .then_nothing(&sam())
+        .then_nothing(sam())
         .query(WhoIs, Whose { id: "c-1" }, Named { name: None })
-        .state(&sam(), CustomerState { name: Some(sealed("c-1", "Samuel")) })
+        .state(sam(), CustomerState { name: Some(sealed("c-1", "Samuel")) })
         // The card's copy was sealed under the same key: it stays as it was.
         .view(Card, "c-1", CardState { name: Some(sealed("c-1", "Samuel")), renames: 1 })
         // Another subject's key is untouched.
@@ -103,7 +103,7 @@ fn a_scheduled_command_is_stored_sealed() {
 #[story]
 fn a_plain_value_that_reaches_an_event_outside_a_command_is_never_stored() {
     let failure = Story::new()
-        .given(&sam(), [CustomerEvent::Registered { name: plain("c-1", "Sam") }])
+        .given(sam(), [CustomerEvent::Registered { name: plain("c-1", "Sam") }])
         .outcome_on(&InMemory::new(customers()))
         .expect_err("the given name is plain");
     assert_eq!(
@@ -113,7 +113,7 @@ fn a_plain_value_that_reaches_an_event_outside_a_command_is_never_stored() {
     assert_eq!(failure.events(), [(StreamRef::aggregate("Customer", "c-1"), Vec::new())]);
     // Sealed first, the same history is stored.
     Story::new()
-        .given(&sam(), [CustomerEvent::Registered { name: sealed("c-1", "Sam") }])
-        .state(&sam(), CustomerState { name: Some(sealed("c-1", "Sam")) })
+        .given(sam(), [CustomerEvent::Registered { name: sealed("c-1", "Sam") }])
+        .state(sam(), CustomerState { name: Some(sealed("c-1", "Sam")) })
         .check_on(&InMemory::new(customers()));
 }

@@ -77,7 +77,7 @@ fn a_saga_that_observes_its_runs_is_told_its_cause_and_the_runtime_records_no_ru
     // the runtime opened no span for it.
     let cause = ("run-1".to_string(), Some(test));
     assert_eq!(*told.borrow(), [(Some(cause), None)]);
-    assert_eq!(recorder.named("Domain.saga Echo"), Vec::new());
+    assert_eq!(recorder.named(SpanName::Saga("Echo".into())), Vec::new());
     assert!(recorder.counters().iter().all(|(counter, _, _)| *counter != Counter::Runs));
     // What it sends continues the span it opened, and keeps its flow.
     let send = one(&recorder, "Domain.send Account.Deposit");
@@ -131,7 +131,10 @@ fn an_adapter_that_observes_its_calls_runs_in_the_callers_span() {
     // span and no count of the call.
     let policy = one(&recorder, "Domain.policy Scoring");
     assert_eq!(*given.borrow(), [Some(policy.context)]);
-    assert_eq!(recorder.named("Domain.external Scorer.score"), Vec::new());
+    assert_eq!(
+        recorder.named(SpanName::External { system: "Scorer".into(), operation: "score".into() }),
+        Vec::new()
+    );
     assert!(recorder.counters().iter().all(|(counter, _, _)| *counter != Counter::ExternalCalls));
     all_ended_well(&recorder);
 }

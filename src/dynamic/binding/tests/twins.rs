@@ -86,8 +86,8 @@ fn failed_by_name(story: &DynStory) -> StoryFailure {
     }
 }
 
-fn why(failure: &StoryFailure) -> (usize, String) {
-    (failure.step(), failure.reason())
+fn why(failure: &StoryFailure) -> (Option<usize>, String) {
+    (failure.step(), failure.reason().into_owned())
 }
 
 #[test]
@@ -113,6 +113,9 @@ fn a_story_by_name_fails_as_its_typed_twin_does() {
     .map(|outcome| why(&outcome.expect_err("the typed story fails")));
     let failures = [then, replied, rejected].map(|story| why(&failed_by_name(&story)));
     assert_eq!(failures, typed_failures);
-    let reasons = typed_failures.map(|(step, reason)| format!("step {step}: {reason}"));
+    let reasons = typed_failures.map(|(step, reason)| {
+        let step = step.expect("failed at a step");
+        format!("step {step}: {reason}")
+    });
     assert_snapshot!("a_story_by_name_fails_as_its_typed_twin_does", reasons.join("\n"));
 }

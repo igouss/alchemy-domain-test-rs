@@ -332,7 +332,7 @@ fn a_read_of_a_block_the_model_does_not_hold_is_refused() {
         host.events(&account).unwrap_err(),
         host.view(AccountSummary, "a-1").unwrap_err(),
         host.entries(AccountCard, "a-1").unwrap_err(),
-        host.state(&OtherNote::at("n-1")).unwrap_err(),
+        host.state(OtherNote::at("n-1")).unwrap_err(),
     ];
     assert_eq!(
         refused.map(|why| why.to_string()),

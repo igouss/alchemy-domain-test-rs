@@ -22,7 +22,7 @@ pub struct AddressBook;
 
 impl Answers<CustomerAddress> for AddressBook {
     fn answer(&self, input: &OfCustomer, ask: &Ask<'_>) -> Exit<Option<String>, Infallible> {
-        let contact = ask.world().state(&ContactDetails::at(&input.customer_id));
+        let contact = ask.world().state(ContactDetails::at(&input.customer_id));
         Exit::Success(contact.address.and_then(|address| ask.open(&address)))
     }
 }

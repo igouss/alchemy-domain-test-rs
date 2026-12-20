@@ -1,27 +1,26 @@
 //! Rewrites and compactions through a host (upstream's `client.rewrite`,
 //! `client.rewritten` and `client.compact`), on the runtime's own.
 
-use crate::Block;
 use crate::Defect;
 use crate::aggregate::Ref;
+use crate::block::StreamRef;
 use crate::dynamic::{Key, Val};
 use crate::rewrite::{CompactReceipt, Compaction, Rewrite, RewriteOptions, RewriteReceipt};
 use crate::runtime::{RewriteFailure, RewriteRun, Untaken};
+use std::borrow::Borrow;
 
 use super::{Caller, Failure, Host, HostError};
 
 pub(super) struct Rewriting<'a> {
-    pub aggregate: &'a str,
+    pub stream: &'a StreamRef,
     pub key: &'a Key,
-    pub id: &'a str,
     pub input: &'a Val,
 }
 
 #[derive(Clone, Copy)]
 pub(super) struct Compacting<'a> {
-    pub aggregate: &'a str,
+    pub stream: &'a StreamRef,
     pub key: &'a Key,
-    pub id: &'a str,
 }
 
 impl Host {
@@ -34,7 +33,7 @@ impl Host {
     /// (nothing changed), or why it could not run.
     pub fn rewrite<R: Rewrite>(
         &self,
-        instance: &Ref<R::Aggregate>,
+        instance: impl Borrow<Ref<R::Aggregate>>,
         rewrite: R,
     ) -> Result<RewriteReceipt, HostError> {
         self.rewrite_with(instance, rewrite, RewriteOptions::default(), &Caller::default())
@@ -48,17 +47,14 @@ impl Host {
     /// As [`rewrite`](Self::rewrite).
     pub fn rewrite_with<R: Rewrite>(
         &self,
-        instance: &Ref<R::Aggregate>,
+        instance: impl Borrow<Ref<R::Aggregate>>,
         rewrite: R,
         options: RewriteOptions,
         caller: &Caller,
     ) -> Result<RewriteReceipt, HostError> {
-        let rewriting = Rewriting {
-            aggregate: <R::Aggregate as Block>::NAME,
-            key: &Key::of::<R>(),
-            id: instance.id(),
-            input: &Val::new(rewrite),
-        };
+        let stream = instance.borrow().stream();
+        let rewriting =
+            Rewriting { stream: &stream, key: &Key::of::<R>(), input: &Val::new(rewrite) };
         self.rewrite_keyed(&rewriting, options, caller)
     }
 
@@ -72,7 +68,7 @@ impl Host {
     /// # Errors
     /// Why it does not.
     pub fn rewritten(&self, receipt: &RewriteReceipt) -> Result<(), HostError> {
-        let rewritten = self.rt.state_mut().rewritten(receipt);
+        let rewritten = self.rt.state().rewritten(&self.rt, receipt);
         rewritten.map_err(|untaken| match untaken {
             Untaken::NeverRan => HostError::NeverRan {
                 stream: receipt.stream.clone(),
@@ -94,7 +90,7 @@ impl Host {
     /// or why it could not run.
     pub fn compact<C: Compaction>(
         &self,
-        instance: &Ref<C::Aggregate>,
+        instance: impl Borrow<Ref<C::Aggregate>>,
         compaction: C,
     ) -> Result<CompactReceipt, HostError> {
         self.compact_with(instance, compaction, &Caller::default())
@@ -106,15 +102,12 @@ impl Host {
     /// As [`compact`](Self::compact).
     pub fn compact_with<C: Compaction>(
         &self,
-        instance: &Ref<C::Aggregate>,
+        instance: impl Borrow<Ref<C::Aggregate>>,
         _: C,
         caller: &Caller,
     ) -> Result<CompactReceipt, HostError> {
-        let compacting = Compacting {
-            aggregate: <C::Aggregate as Block>::NAME,
-            key: &Key::of::<C>(),
-            id: instance.id(),
-        };
+        let stream = instance.borrow().stream();
+        let compacting = Compacting { stream: &stream, key: &Key::of::<C>() };
         self.compact_keyed(&compacting, caller)
     }
 
@@ -127,14 +120,13 @@ impl Host {
         self.halted()?;
         let rewrite_id = options.rewrite_id.unwrap_or_else(|| self.next_id());
         let run = RewriteRun {
-            aggregate: rewriting.aggregate,
+            stream: rewriting.stream,
             key: rewriting.key,
-            id: rewriting.id,
             input: rewriting.input,
             rewrite_id: &rewrite_id,
         };
         let parent = self.parent_of(caller.parent.as_ref());
-        let rewritten = (self.rt.state_mut()).rewrite(&self.rt.setup, &run, parent.as_ref());
+        let rewritten = (self.rt.state_mut()).rewrite(&self.rt, &run, parent.as_ref());
         rewritten.map_err(|failure| match failure {
             RewriteFailure::Refused(broken) => HostError::InvariantBroken(broken),
             RewriteFailure::Faulted(fault) => HostError::Faulted(fault),
@@ -150,9 +142,8 @@ impl Host {
     ) -> Result<CompactReceipt, HostError> {
         self.halted()?;
         let parent = self.parent_of(caller.parent.as_ref());
-        let Compacting { aggregate, key, id } = *compacting;
-        let compacted =
-            (self.rt.state_mut()).compact(&self.rt.setup, aggregate, key, id, parent.as_ref());
+        let Compacting { stream, key } = *compacting;
+        let compacted = (self.rt.state_mut()).compact(&self.rt, stream, key, parent.as_ref());
         compacted.map_err(|failure| match failure {
             RewriteFailure::Refused(lossy) => HostError::Lossy(lossy),
             RewriteFailure::Faulted(fault) => HostError::Faulted(fault),

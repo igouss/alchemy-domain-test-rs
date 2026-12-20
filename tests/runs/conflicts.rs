@@ -197,9 +197,9 @@ fn a_unit_that_reads_what_another_writes_runs_first_in_another_order() {
     // counts only what each commits to, runs them in one order.
     let failure = Story::new()
         .when(Go)
-        .then(&Start::at("s"), [StartEvent::Went])
-        .then(&Door::at("d"), [DoorEvent::Closed])
-        .then(&Log::at("l"), [LogEvent::Noted("closed: true")])
+        .then(Start::at("s"), [StartEvent::Went])
+        .then(Door::at("d"), [DoorEvent::Closed])
+        .then(Log::at("l"), [LogEvent::Noted("closed: true")])
         .outcome_on(&in_memory(
             Model::builder("Conflicts").policy(|_| CloseDoor).policy(|_| PeekDoor),
         ))
@@ -221,8 +221,8 @@ fn a_command_refused_in_one_order_is_accepted_in_another() {
     // does not try it first. Deciding it reads the door, which the close writes.
     let failure = Story::new()
         .when(Go)
-        .then(&Start::at("s"), [StartEvent::Went])
-        .then(&Door::at("d"), [DoorEvent::Closed])
+        .then(Start::at("s"), [StartEvent::Went])
+        .then(Door::at("d"), [DoorEvent::Closed])
         .outcome_on(&in_memory(
             Model::builder("Conflicts").policy(|_| CloseDoor).policy(|_| KnockDoor),
         ))
@@ -240,10 +240,10 @@ fn units_that_only_read_the_same_stream_commute() {
     let counted = orders.clone();
     Story::new()
         .when(Go)
-        .then(&Start::at("s"), [StartEvent::Went])
-        .then(&Log::at("l"), [LogEvent::Noted("closed: false")])
-        .then(&Log::at("m"), [LogEvent::Noted("closed: false")])
-        .state_is(&Door::at("d"), move |_| {
+        .then(Start::at("s"), [StartEvent::Went])
+        .then(Log::at("l"), [LogEvent::Noted("closed: false")])
+        .then(Log::at("m"), [LogEvent::Noted("closed: false")])
+        .state_is(Door::at("d"), move |_| {
             counted.set(counted.get() + 1);
             true
         })
@@ -257,16 +257,13 @@ fn units_that_only_read_the_same_stream_commute() {
 #[story]
 fn two_schedules_alike_but_for_their_command_are_each_tried_first() {
     let scheduled = || {
-        Story::new()
-            .when(Go)
-            .then(&Start::at("s"), [StartEvent::Went])
-            .clock("2026-01-01T01:00:00Z")
+        Story::new().when(Go).then(Start::at("s"), [StartEvent::Went]).clock("2026-01-01T01:00:00Z")
     };
     scheduled()
-        .then(&Log::at("l"), [any_order([LogEvent::Noted("a"), LogEvent::Noted("b")])])
+        .then(Log::at("l"), [any_order([LogEvent::Noted("a"), LogEvent::Noted("b")])])
         .check_on(&in_memory(Model::builder("Conflicts").policy(|_| Remind)));
     let failure = scheduled()
-        .then(&Log::at("l"), [LogEvent::Noted("a"), LogEvent::Noted("b")])
+        .then(Log::at("l"), [LogEvent::Noted("a"), LogEvent::Noted("b")])
         .outcome_on(&in_memory(Model::builder("Conflicts").policy(|_| Remind)))
         .expect_err("the second schedule can fire first");
     assert_eq!(failure.order().len(), 1, "{failure}");
@@ -281,8 +278,8 @@ fn two_schedules_alike_but_for_their_command_are_each_tried_first() {
 fn a_shred_and_an_open_of_one_subject_run_both_ways() {
     let failure = Story::new()
         .when(Go)
-        .then(&Start::at("s"), [StartEvent::Went])
-        .then(&Log::at("l"), [LogEvent::Noted("Some(1)")])
+        .then(Start::at("s"), [StartEvent::Went])
+        .then(Log::at("l"), [LogEvent::Noted("Some(1)")])
         .outcome_on(&in_memory(
             Model::builder("Conflicts").policy(|_| OpenSealed).policy(|_| ShredP),
         ))
@@ -299,8 +296,8 @@ fn a_signal_and_the_run_waiting_for_it_run_both_ways() {
     let failure = Story::new()
         .start(Listen, "k", ())
         .when(Go)
-        .then(&Start::at("s"), [StartEvent::Went])
-        .then(&Log::at("l"), [LogEvent::Noted("b")])
+        .then(Start::at("s"), [StartEvent::Went])
+        .then(Log::at("l"), [LogEvent::Noted("b")])
         .saga(Listen, "k", SagaStatus::Completed(()))
         .outcome_on(&in_memory(
             Model::builder("Conflicts")
@@ -325,7 +322,7 @@ impl Projects<Log> for AllNotes {
     fn keys(_: &Ref<Log>, _: &LogEvent, (): &()) -> Vec<To> {
         vec![To::key("all")]
     }
-    fn project(&self, _: &Fold<'_, Log>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&mut self, _: &Fold<'_, Log>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
@@ -337,10 +334,10 @@ fn a_projection_whose_inputs_meet_on_one_key_adds_no_order() {
     let counted = orders.clone();
     Story::new()
         .when(Go)
-        .then(&Start::at("s"), [StartEvent::Went])
-        .then(&Log::at("l"), [LogEvent::Noted("closed: false")])
-        .then(&Log::at("m"), [LogEvent::Noted("closed: false")])
-        .state_is(&Door::at("d"), move |_| {
+        .then(Start::at("s"), [StartEvent::Went])
+        .then(Log::at("l"), [LogEvent::Noted("closed: false")])
+        .then(Log::at("m"), [LogEvent::Noted("closed: false")])
+        .state_is(Door::at("d"), move |_| {
             counted.set(counted.get() + 1);
             true
         })

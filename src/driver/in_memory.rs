@@ -198,7 +198,7 @@ impl InMemory {
 impl InMemory {
     /// What a verification of the model runs with.
     pub(crate) fn config(&self) -> Config {
-        Config::of(&self.model, &self.wiring)
+        Config::of(&self.model, Rc::clone(&self.wiring))
     }
 }
 
@@ -283,7 +283,7 @@ impl Drives for InMemory {
     }
 
     fn run_story<'a>(&'a self, story: &'a DynStory) -> DriverFuture<'a, Result<(), Halt>> {
-        Box::pin(run_in_memory(&self.model, &self.wiring, story))
+        Box::pin(run_in_memory(&self.model, Rc::clone(&self.wiring), story))
     }
 }
 
@@ -299,7 +299,8 @@ struct Kept {
 
 impl Kept {
     fn of(host: &Host) -> Kept {
-        Kept { failures: host.failures().len(), deaths: host.deaths().len() }
+        let (failures, deaths) = host.failure_and_death_counts();
+        Kept { failures, deaths }
     }
 }
 
@@ -307,16 +308,10 @@ impl Kept {
 /// not settle, or when what ran since `kept` failed.
 async fn settle(host: &Host, kept: Kept) -> Result<(), Defect> {
     host.settle().await.map_err(|error| Defect::new(error.to_string()))?;
-    if let Some(failure) = host.failures().get(kept.failures) {
-        return Err(Defect::new(format!("what it set off failed: {failure}")));
+    match host.first_new_fault(kept.failures, kept.deaths) {
+        Some(defect) => Err(defect),
+        None => Ok(()),
     }
-    if let Some(death) = host.deaths().get(kept.deaths) {
-        return Err(Defect::new(format!(
-            "what it set off failed: saga {} run {} died with {}",
-            death.saga, death.key, death.defect
-        )));
-    }
-    Ok(())
 }
 
 fn died<R: Debug>(error: HostError<R>) -> Defect {

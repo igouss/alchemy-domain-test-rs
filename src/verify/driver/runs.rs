@@ -7,36 +7,49 @@ use crate::story::ScriptStep;
 
 use super::super::contexts::{Contexts, Declared, Pick};
 use super::super::search::{Bounds, Halt, NO_COMMANDS, Tally};
-use super::super::{Action, Answered, NotVerified, Report, RuleId, RuleKind};
-use super::report::{Property, failures, report};
-use super::{Claim, Probed};
+use super::super::{Action, Answered, NotVerified, Report};
+use super::report::{failures, report};
+use super::{Claim, NoReference, Probed, WithReference};
 
 /// The most request contexts a story provides as one value: a tuple of four.
 const MOST_CARRIED: usize = 4;
 
-/// The reference a driver verification compares the system with, if it has one: `()`, or the
-/// reference's driver.
-pub trait Compared<D> {
+/// The reference a driver verification compares the system with, if it has one:
+/// [`NoReference`], or [`WithReference`].
+pub(crate) trait Compared<D> {
     type Driver: Driver;
-    fn compared(&self) -> Option<&Self::Driver>;
+    fn compared(&self) -> Option<(&Self::Driver, &[Probed])>;
 }
 
-impl<D: Driver> Compared<D> for () {
+impl<D: Driver> Compared<D> for NoReference {
     type Driver = D;
-    fn compared(&self) -> Option<&D> {
+    fn compared(&self) -> Option<(&D, &[Probed])> {
         None
     }
 }
 
-impl<D, R: Driver> Compared<D> for &R {
+impl<D, R: Driver> Compared<D> for WithReference<'_, R> {
     type Driver = R;
-    fn compared(&self) -> Option<&R> {
-        Some(*self)
+    fn compared(&self) -> Option<(&R, &[Probed])> {
+        Some((self.driver, &self.probes))
     }
 }
 
-/// The sequences a driver verification runs, each on fresh sessions of the
-/// system and its reference.
+/// Each property a driver verification holds the system (and its reference) to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(super) enum DriverProperty {
+    /// The invariant at this index in `invariants`.
+    Invariant(usize),
+    /// No command, query, or clock move ends in a defect or panic on the system.
+    SystemNeverDies,
+    /// The system answers every command and probe query as its reference does.
+    Conforms,
+    /// No command, query, or clock move ends in a defect or panic on the reference.
+    ReferenceNeverDies,
+}
+
+/// The validated sequences a driver verification runs, each on fresh sessions
+/// of the system and its reference.
 pub(super) struct DriverRuns<'s, D, R> {
     pub(super) system: &'s D,
     pub(super) reference: Option<&'s R>,
@@ -48,12 +61,6 @@ pub(super) struct DriverRuns<'s, D, R> {
     pub(super) acts: Vec<Act>,
     /// What a sequence carries before its first command: a value of each context.
     pub(super) provided: Vec<Pick>,
-    /// Why no sequence can run.
-    unrunnable: Vec<String>,
-    /// What it looks for, each a finding's `property` by its place here:
-    /// the invariants, in the order given, then the system never dies, then
-    /// with a reference, it conforms and the reference never dies.
-    properties: Vec<Property>,
 }
 
 /// An action, and the value of each request context its command declares
@@ -65,24 +72,29 @@ pub(super) struct Act {
 
 /// How a finding shows its sequence: the steps of the story that breaks the
 /// property again, and for a divergence, what each side answered.
-pub(super) struct Shown {
-    pub(super) steps: Vec<ScriptStep>,
-    pub(super) answered: Option<Answered>,
+pub(super) enum Shown {
+    Story(Vec<ScriptStep>),
+    Diverged { steps: Vec<ScriptStep>, answered: Answered },
 }
 
 impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
-    pub(super) fn new(
+    /// Validate inputs and construct a runnable `DriverRuns`, or return every
+    /// reason no sequence can run.
+    pub(super) fn prepare(
         system: &'s D,
-        reference: Option<&'s R>,
-        probes: &'s [Probed],
+        reference: Option<(&'s R, &'s [Probed])>,
         actions: &'s [Action],
         contexts: &'s Contexts,
         invariants: &'s [Claim],
-    ) -> DriverRuns<'s, D, R> {
+        require_actions: bool,
+    ) -> Result<DriverRuns<'s, D, R>, Vec<String>> {
+        if require_actions && actions.is_empty() {
+            return Err(vec![NO_COMMANDS.to_string()]);
+        }
         let declares: Vec<Vec<ContextKey>> =
             actions.iter().map(|action| system.declares(&action.sending.key)).collect();
         let commands: Vec<Declared<'_>> = (actions.iter().zip(&declares))
-            .map(|(action, declared)| (&action.sending.key.name, declared.as_slice()))
+            .map(|(action, declared)| (action.sending.key.name(), declared.as_slice()))
             .collect();
         let mut unrunnable = contexts.unprovided(&commands);
         unrunnable.extend(contexts.repeated(&commands));
@@ -93,75 +105,64 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
                 provided.len()
             ));
         }
+        if !unrunnable.is_empty() {
+            return Err(unrunnable);
+        }
         let acts = (declares.iter().enumerate())
             .flat_map(|(action, declared)| {
                 contexts.ways(declared).into_iter().map(move |picks| Act { action, picks })
             })
             .collect();
-        let claims = (invariants.iter())
-            .map(|claim| (Some(RuleId::unowned(claim.name.clone())), RuleKind::Invariant));
-        let against = [(None, RuleKind::Conforms), (None, RuleKind::ReferenceNeverDies)];
-        let properties = claims
-            .chain([(None, RuleKind::SystemNeverDies)])
-            .chain(against.into_iter().filter(|_| reference.is_some()))
-            .collect();
-        DriverRuns {
-            system,
-            reference,
-            probes,
-            actions,
-            contexts,
-            invariants,
-            acts,
-            provided,
-            unrunnable,
-            properties,
-        }
+        let (reference, probes) = match reference {
+            Some((driver, probes)) => (Some(driver), probes),
+            None => (None, &[][..]),
+        };
+        Ok(DriverRuns { system, reference, probes, actions, contexts, invariants, acts, provided })
     }
 
-    pub(super) fn never_dies(&self) -> usize {
-        self.invariants.len()
-    }
-
-    pub(super) fn conforms(&self) -> usize {
-        self.invariants.len() + 1
-    }
-
-    pub(super) fn reference_never_dies(&self) -> usize {
-        self.invariants.len() + 2
-    }
-
-    pub(super) async fn verify(&self, bounds: &Bounds) -> Result<Report, NotVerified> {
+    pub(super) async fn verify(
+        system: &'s D,
+        reference: Option<(&'s R, &'s [Probed])>,
+        actions: &'s [Action],
+        contexts: &'s Contexts,
+        invariants: &'s [Claim],
+        bounds: &Bounds,
+    ) -> Result<Report, NotVerified> {
+        let has_reference = reference.is_some();
         let mut tally = Tally::default();
         let mut undone = Vec::new();
-        if self.actions.is_empty() {
-            undone.push(NO_COMMANDS.to_string());
-        } else if !self.unrunnable.is_empty() {
-            undone.extend(self.unrunnable.iter().cloned());
-        } else {
-            match tally.search(self, bounds).await {
+        match Self::prepare(system, reference, actions, contexts, invariants, true) {
+            Ok(mut runs) => match tally.search(&mut runs, bounds).await {
                 Ok(()) => {}
                 Err(Halt::Budget(why)) => undone.push(why),
-                Err(Halt::Stopped { stop, .. }) => undone.push(stop.to_string()),
-            }
+                Err(Halt::Stopped(stopped_at)) => undone.push(stopped_at.stop.to_string()),
+            },
+            Err(reasons) => undone = reasons,
         }
-        let report = report(&self.properties, tally, bounds);
+        let report = report(invariants, has_reference, tally, bounds);
         NotVerified::unless(failures(&report, undone), report)
     }
 
-    pub(super) async fn verify_trace(&self, bounds: &Bounds) -> Result<Report, NotVerified> {
+    pub(super) async fn verify_trace(
+        system: &'s D,
+        reference: Option<(&'s R, &'s [Probed])>,
+        actions: &'s [Action],
+        contexts: &'s Contexts,
+        invariants: &'s [Claim],
+        bounds: &Bounds,
+    ) -> Result<Report, NotVerified> {
+        let has_reference = reference.is_some();
         let mut tally = Tally::default();
         let mut undone = Vec::new();
-        if self.unrunnable.is_empty() {
-            match tally.run_trace(self).await {
-                Ok(()) => {}
-                Err(Halt::Budget(why)) => undone.push(why),
-                Err(Halt::Stopped { stop, .. }) => undone.push(stop.to_string()),
+        match Self::prepare(system, reference, actions, contexts, invariants, false) {
+            Ok(mut runs) => {
+                if let Err(stopped_at) = tally.run_trace(&mut runs).await {
+                    undone.push(stopped_at.stop.to_string());
+                }
             }
-        } else {
-            undone.extend(self.unrunnable.iter().cloned());
+            Err(reasons) => undone = reasons,
         }
-        let report = report(&self.properties, tally, bounds);
+        let report = report(invariants, has_reference, tally, bounds);
         NotVerified::unless(failures(&report, undone), report)
     }
 }

@@ -20,8 +20,10 @@ fn a_decision_is_sent_and_decided_under_its_name() {
         .rejected(Short { balance: 70 })
         .check_on(&InMemory::new(wallets()).telemetry(recorder.clone()));
 
-    let [send, refused_send] = recorder.named("Domain.send Pay").try_into().expect("two sends");
-    let [decide, refused] = recorder.named("Domain.decide Pay").try_into().expect("two decides");
+    let [send, refused_send] =
+        recorder.named(SpanName::send_decision::<Payment>()).try_into().expect("two sends");
+    let [decide, refused] =
+        recorder.named(SpanName::decide_decision::<Payment>()).try_into().expect("two decides");
     assert_eq!((send.kind, parent(&send)), (SpanKind::Client, None));
     assert_eq!(
         send.attributes,

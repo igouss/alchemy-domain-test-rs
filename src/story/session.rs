@@ -8,7 +8,7 @@ use crate::model::Services;
 use crate::time::ClockAt;
 
 use super::{
-    Carried, DynStory, Fail, InSession, Outcome, ProbeCheck, QueryAnswer, QueryStep, Replies,
+    ClientStep, DynStory, Fail, InSession, Outcome, ProbeCheck, QueryAnswer, QueryStep, Replies,
     Sending, Step, StepFailed, StoryFailure, check_holds, failing, with_carried,
 };
 
@@ -45,8 +45,18 @@ impl<D: Driver> SessionRun<'_, D> {
         let dialect = &*self.story.dialect;
         for (index, step) in self.story.steps.iter().enumerate() {
             let at = index + 1;
-            (self.replies).before_step(dialect, matches!(step, Step::Rejected { .. }))?;
-            self.step(at, step, failing(at, step.kind())).await?;
+            let is_rejected = matches!(step, Step::Client(ClientStep::Rejected { .. }));
+            self.replies.before_step(dialect, is_rejected)?;
+            let fail = failing(at, step.kind());
+            match step {
+                Step::Client(client) => self.step(at, client, fail).await?,
+                Step::Model(inside) => {
+                    return Err(fail(format!(
+                        "only the model in memory runs this step: it looks inside the model, and a driver shows only what a client sees ({})",
+                        inside.describe(dialect)
+                    )));
+                }
+            }
         }
         match self.replies.unasserted(dialect) {
             Some(unasserted) => Err(unasserted),
@@ -54,29 +64,31 @@ impl<D: Driver> SessionRun<'_, D> {
         }
     }
 
-    async fn step(&mut self, at: usize, step: &Step, fail: impl Fail) -> Result<(), StepFailed> {
+    async fn step(
+        &mut self,
+        at: usize,
+        step: &ClientStep,
+        fail: impl Fail,
+    ) -> Result<(), StepFailed> {
         let dialect = &*self.story.dialect;
         match step {
-            Step::When { command, command_id: None, carried: None } => {
-                self.when(at, command, None, fail).await
+            ClientStep::When { command, carried } => {
+                self.when(at, command, carried.as_ref(), fail).await
             }
-            Step::When { command, command_id: None, carried: Some(Carried::Value(carried)) } => {
-                self.when(at, command, Some(carried), fail).await
-            }
-            Step::Replied { reply } => self.replies.replied(dialect, reply, fail),
-            Step::Rejected { rejection } => self.replies.rejected(dialect, rejection, fail),
-            Step::Query(query) => self.query(at, query, fail).await,
-            Step::Carry { carries, .. } if !carries.computed() => {
-                carries.carry(&mut self.services, &mut Vec::new());
+            ClientStep::Replied { reply } => self.replies.replied(dialect, reply, fail),
+            ClientStep::Rejected { rejection } => self.replies.rejected(dialect, rejection, fail),
+            ClientStep::Query(query) => self.query(at, query, fail).await,
+            ClientStep::Carry { carry, .. } => {
+                if carry.replace_shown.is_some() {
+                    self.services = carry.contexts.clone();
+                } else {
+                    self.services = std::mem::take(&mut self.services).overlaid(&carry.contexts);
+                }
                 Ok(())
             }
-            Step::Clock { at } => self.clock(at, fail).await,
-            Step::Advance { by } => self.advance(by, fail).await,
-            Step::Holds { name, check, .. } => self.holds(name, check, fail).await,
-            inside => Err(fail(format!(
-                "only the model in memory runs this step: it looks inside the model, and a driver shows only what a client sees ({})",
-                inside.describe(dialect)
-            ))),
+            ClientStep::Clock { at } => self.clock(at, fail).await,
+            ClientStep::Advance { by } => self.advance(by, fail).await,
+            ClientStep::Holds { name, check } => self.holds(name, check, fail).await,
         }
     }
 

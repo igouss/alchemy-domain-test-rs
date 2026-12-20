@@ -38,7 +38,7 @@ impl Tags {
     pub(crate) fn holds(&self, tag: &str) -> bool {
         match self {
             Tags::Any => true,
-            Tags::Only(tags) => tags.iter().any(|known| known == tag),
+            Tags::Only(tags) => tags.contains(tag),
         }
     }
 
@@ -75,8 +75,9 @@ impl Declares {
     /// declares, and every service named at run time (a model defined at run
     /// time declares none). Its rules read no other, as its `decide` can't.
     pub(crate) fn serving(&self, services: &Services) -> Services {
-        services
-            .only(|key| key.ty.is_none() || self.context.iter().any(|context| context.key == *key))
+        services.only(|key| {
+            key.ty().is_none() || self.context.iter().any(|context| context.key == *key)
+        })
     }
 
     /// Whether `command` was sent with `services` that hold every request

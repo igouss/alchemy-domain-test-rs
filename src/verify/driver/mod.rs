@@ -4,6 +4,7 @@ mod counterexample;
 mod report;
 mod runs;
 mod sequence;
+mod sessions;
 
 use crate::RequestContext;
 use crate::block::Name;
@@ -26,12 +27,28 @@ impl Verify {
             bounds: Bounds::default(),
             of: OfDriver {
                 system: driver,
-                reference: (),
-                probes: Vec::new(),
+                reference: NoReference,
                 contexts: Contexts::default(),
                 invariants: Vec::new(),
             },
         }
+    }
+}
+
+/// Marker for [`OfDriver`] when verifying a driver without a reference.
+#[derive(Debug)]
+pub struct NoReference;
+
+/// A reference driver and the probe queries asked of both it and the system
+/// under test, produced by [`Verify::conforms_to`].
+pub struct WithReference<'a, R> {
+    pub(super) driver: &'a R,
+    pub(super) probes: Vec<Probed>,
+}
+
+impl<R> std::fmt::Debug for WithReference<'_, R> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WithReference").field("probes", &self.probes.len()).finish_non_exhaustive()
     }
 }
 
@@ -110,33 +127,32 @@ impl Verify {
 /// }
 /// ```
 ///
-/// `Reference` is `()`, or the reference's driver `conforms_to` names.
-pub struct OfDriver<'a, D, Reference = ()> {
+/// `Ref` is [`NoReference`], or [`WithReference`] after calling [`Verify::conforms_to`].
+pub struct OfDriver<'a, D, Ref = NoReference> {
     system: &'a D,
-    reference: Reference,
-    probes: Vec<Probed>,
+    reference: Ref,
     contexts: Contexts,
     invariants: Vec<Claim>,
 }
 
-impl<D, Reference> std::fmt::Debug for OfDriver<'_, D, Reference> {
+impl<D, Ref> std::fmt::Debug for OfDriver<'_, D, Ref> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("OfDriver").finish_non_exhaustive()
     }
 }
 
 pub(crate) struct Claim {
-    name: Name,
-    check: ProbeCheck,
+    pub(super) name: Name,
+    pub(super) check: ProbeCheck,
 }
 
 /// A query asked of the system and its reference, to compare their answers.
 #[derive(Clone)]
 pub(crate) struct Probed {
-    query: Key,
-    input: Val,
+    pub(super) query: Key,
+    pub(super) input: Val,
     /// The page asked for: `None` for a query's first page at its default size.
-    page: Option<PageOptions>,
+    pub(super) page: Option<PageOptions>,
 }
 
 impl<D: Driver, Ref> Verify<OfDriver<'_, D, Ref>> {
@@ -186,11 +202,11 @@ impl<D: Driver, Ref> Verify<OfDriver<'_, D, Ref>> {
     /// ```
     pub fn invariant(
         mut self,
-        name: &str,
+        name: impl Into<Name>,
         check: impl AsyncFn(&mut Probe<'_, AsProvided>) -> Result<(), Violation> + 'static,
     ) -> Self {
         let check = as_provided(check);
-        self.of.invariants.push(Claim { name: Name::new(name), check });
+        self.of.invariants.push(Claim { name: name.into(), check });
         self
     }
 }
@@ -202,22 +218,30 @@ impl<'a, D: Driver> Verify<OfDriver<'a, D>> {
     /// is meant to behave as, say). Every command goes to both, and so does
     /// every clock move; they must answer it the same, as they must each
     /// query given with [`probe`](Verify::probe).
-    pub fn conforms_to<R: Driver>(self, reference: &'a R) -> Verify<OfDriver<'a, D, &'a R>> {
-        let OfDriver { system, probes, contexts, invariants, .. } = self.of;
+    pub fn conforms_to<R: Driver>(
+        self,
+        reference: &'a R,
+    ) -> Verify<OfDriver<'a, D, WithReference<'a, R>>> {
+        let OfDriver { system, contexts, invariants, .. } = self.of;
         Verify {
             actions: self.actions,
             bounds: self.bounds,
-            of: OfDriver { system, reference, probes, contexts, invariants },
+            of: OfDriver {
+                system,
+                reference: WithReference { driver: reference, probes: Vec::new() },
+                contexts,
+                invariants,
+            },
         }
     }
 }
 
-impl<'a, D: Driver, R: Driver> Verify<OfDriver<'a, D, &'a R>> {
+impl<'a, D: Driver, R: Driver> Verify<OfDriver<'a, D, WithReference<'a, R>>> {
     /// Ask the query `Q` of both, on the fresh sessions and after every
     /// command: their answers (or rejections) must be equal. A paged query
     /// answers its first page, at its default size.
     pub fn probe<Q: Query>(mut self, _: Q, input: impl Into<Q::Input>) -> Self {
-        self.of.probes.push(Probed {
+        self.of.reference.probes.push(Probed {
             query: Key::query::<Q>(),
             input: Val::new(input.into()),
             page: None,
@@ -232,7 +256,7 @@ impl<'a, D: Driver, R: Driver> Verify<OfDriver<'a, D, &'a R>> {
         input: impl Into<Q::Input>,
         page: PageOptions,
     ) -> Self {
-        self.of.probes.push(Probed {
+        self.of.reference.probes.push(Probed {
             query: Key::query::<Q>(),
             input: Val::new(input.into()),
             page: Some(page),
@@ -244,16 +268,15 @@ impl<'a, D: Driver, R: Driver> Verify<OfDriver<'a, D, &'a R>> {
 impl<D: Driver, Ref: Compared<D>> Verifiable for OfDriver<'_, D, Ref> {
     async fn verify(verify: Verify<Self>) -> Result<Report, NotVerified> {
         let of = &verify.of;
-        let reference = of.reference.compared();
-        let runs = DriverRuns::new(
+        DriverRuns::verify(
             of.system,
-            reference,
-            &of.probes,
+            of.reference.compared(),
             &verify.actions,
             &of.contexts,
             &of.invariants,
-        );
-        runs.verify(&verify.bounds).await
+            &verify.bounds,
+        )
+        .await
     }
 
     async fn verify_trace(
@@ -261,15 +284,14 @@ impl<D: Driver, Ref: Compared<D>> Verifiable for OfDriver<'_, D, Ref> {
         actions: &[super::Action],
     ) -> Result<Report, NotVerified> {
         let of = &verify.of;
-        let reference = of.reference.compared();
-        let runs = DriverRuns::new(
+        DriverRuns::verify_trace(
             of.system,
-            reference,
-            &of.probes,
+            of.reference.compared(),
             actions,
             &of.contexts,
             &of.invariants,
-        );
-        runs.verify_trace(&verify.bounds).await
+            &verify.bounds,
+        )
+        .await
     }
 }

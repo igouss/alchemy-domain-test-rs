@@ -1,10 +1,11 @@
 use crate::Defect;
+use crate::dynamic::Fault;
 use std::future::poll_fn;
 use std::task::{Context, Poll};
 
 use super::{
-    Access, Death, Ended, Failure, Inner, Note, Polling, Ready, RunStatus, Runtime, RuntimeFailure,
-    TaskKey, TaskState, Unit, Unsettled,
+    AccessSet, ActivePoll, Death, Ended, Failure, Inner, Note, Ready, Run, Runtime, RuntimeFailure,
+    SagaOutcome, TaskKey, TaskState, Unit, Unsettled,
 };
 
 /// Picks which ready unit runs next, and learns what each one read and
@@ -13,7 +14,7 @@ pub(crate) trait Scheduler {
     /// Called only when more than one is ready: the index of the one to run.
     fn choose(&mut self, ready: &[Ready]) -> usize;
     /// A unit ran, or ran on after it waited: what it read and wrote this time.
-    fn ran(&mut self, unit: &Unit, access: Access);
+    fn ran(&mut self, unit: &Unit, access: AccessSet);
     fn tracks_access(&self) -> bool {
         false
     }
@@ -25,7 +26,17 @@ impl Scheduler for InOrder {
     fn choose(&mut self, _: &[Ready]) -> usize {
         0
     }
-    fn ran(&mut self, _: &Unit, _: Access) {}
+    fn ran(&mut self, _: &Unit, _: AccessSet) {}
+}
+
+/// What the next iteration of [`drive`] should do, decided under a single
+/// borrow of the runtime's state.
+enum DriveStep {
+    Faulted(Fault),
+    RunBusy(u64),
+    RunReady(u64),
+    PollExternal(Vec<u64>),
+    Idle,
 }
 
 /// Run the task `id` until it ends, yields its turn, or waits, and tell the
@@ -41,8 +52,7 @@ fn run_unit(
         let mut inner = rt.state_mut();
         let task = inner.tasks.remove(&id)?;
         let tracks = scheduler.tracks_access() || task.key.redelivered().is_some();
-        inner.polling =
-            Polling { task: Some(id), access: Access::tracking(tracks), ..Polling::default() };
+        rt.begin_poll(id, tracks);
         task
     };
     // Its span starts as it first runs, before its future is made in it.
@@ -52,18 +62,17 @@ fn run_unit(
     let ran = task.unit();
     let mut fut = match task.start.take() {
         Some(start) => start(rt),
-        None => rt.futures.borrow_mut().remove(&id)?,
+        None => rt.running.borrow_mut().remove(&id)?,
     };
     let poll = fut.as_mut().poll(cx);
+    let ActivePoll { note, external, access, .. } = rt.finish_poll()?;
     let mut died = None;
-    let (left, access, released) = {
+    let (left, released) = {
         let mut inner = rt.state_mut();
-        let Polling { note, external, access, .. } = std::mem::take(&mut inner.polling);
         let goes_on = match (poll, note) {
             (Poll::Ready(()), _) => false,
             (Poll::Pending, Some(Note::Yielded(what))) => {
-                task.state = TaskState::Ready;
-                task.ticket = inner.next();
+                task.state = TaskState::Ready { ticket: inner.next() };
                 task.turn += 1;
                 task.yielded = Some(what);
                 true
@@ -72,22 +81,18 @@ fn run_unit(
                 task.state = TaskState::Busy;
                 true
             }
-            (Poll::Pending, Some(Note::Parked { wake_at, signal })) => {
+            (Poll::Pending, Some(Note::Parked(wait))) => {
                 // A branch still waits on a real call: poll it when that ends.
-                task.state = if external {
-                    TaskState::External
-                } else {
-                    TaskState::Parked { wake_at, signal }
-                };
+                task.state = if external { TaskState::External } else { TaskState::Parked(wait) };
                 true
             }
             (Poll::Pending, Some(Note::Died(defect))) => {
-                inner.died(id, &task.key, &task.base, defect.clone());
+                inner.died(rt, id, &task.key, &task.base, defect.clone());
                 died = Some(Ended::Died(defect));
                 false
             }
             (Poll::Pending, Some(Note::Interrupted)) => {
-                inner.interrupted(id, &task.key, &task.base);
+                inner.interrupted(rt, id, &task.key, &task.base);
                 died = Some(Ended::Interrupted);
                 false
             }
@@ -99,17 +104,17 @@ fn run_unit(
         if goes_on {
             let left = task.state.clone();
             inner.tasks.insert(id, task);
-            (Some(left), access, None)
+            (Some(left), None)
         } else {
             let released = task.span.take().map(|span| {
                 let ended = died.unwrap_or_else(|| inner.ended(&task.key));
-                (span, ended, inner.now)
+                (span, ended, rt.now())
             });
-            (None, access, released)
+            (None, released)
         }
     };
     if left.is_some() {
-        rt.futures.borrow_mut().insert(id, fut);
+        rt.running.borrow_mut().insert(id, fut);
     } else {
         drop(fut);
     }
@@ -117,18 +122,20 @@ fn run_unit(
     if let Some((span, ended, now)) = released {
         span.release(now, ended);
     }
-    scheduler.ran(&ran, access);
+    if let Some(access) = access {
+        scheduler.ran(&ran, access);
+    }
     left
 }
 
 impl Inner {
     /// A task died with a defect: its calls go, and a saga run ends with it;
     /// any other task fails the story.
-    fn died(&mut self, id: u64, task: &TaskKey, base: &str, defect: Defect) {
-        self.calls.retain(|call| call.how.task != id);
+    fn died(&mut self, rt: &Run, id: u64, task: &TaskKey, base: &str, defect: Defect) {
+        self.drop_task_waits(id);
         match task {
             TaskKey::Saga(run) => {
-                self.end_run(run, RunStatus::Died(defect.clone()));
+                self.end_run(rt, run, SagaOutcome::Died(defect.clone()));
                 self.deaths.push(Death { run: run.clone(), defect });
             }
             _ => self.failures.push(Failure::Died { task: base.to_string(), defect }),
@@ -138,13 +145,42 @@ impl Inner {
     /// A task ended interrupted: its calls go, and a saga run ends
     /// interrupted (which is no death); any other task fails the story, as
     /// upstream's interrupted reaction is one of its failures.
-    fn interrupted(&mut self, id: u64, task: &TaskKey, base: &str) {
-        self.calls.retain(|call| call.how.task != id);
+    fn interrupted(&mut self, rt: &Run, id: u64, task: &TaskKey, base: &str) {
+        self.drop_task_waits(id);
         match task {
-            TaskKey::Saga(run) => self.end_run(run, RunStatus::Interrupted),
+            TaskKey::Saga(run) => self.end_run(rt, run, SagaOutcome::Interrupted),
             _ => self.failures.push(Failure::Interrupted { task: base.to_string() }),
         }
     }
+}
+
+fn next_step(rt: &Runtime, scheduler: &mut dyn Scheduler) -> DriveStep {
+    if let Some(fault) = rt.faulted() {
+        return DriveStep::Faulted(fault);
+    }
+    let mut inner = rt.state_mut();
+    // A task in the middle of its turn finishes it before anything else
+    // runs, however long its host takes to get there.
+    if let Some(id) = inner.first(|state| matches!(state, TaskState::Busy)) {
+        return DriveStep::RunBusy(id);
+    }
+    inner.fire_due(rt);
+    let ready = inner.ready();
+    match ready.as_slice() {
+        [] => {}
+        [(id, _)] => return DriveStep::RunReady(*id),
+        _ => {
+            let choices: Vec<Ready> = ready.iter().map(|(_, task)| task.ready()).collect();
+            let choice = scheduler.choose(&choices);
+            return DriveStep::RunReady(ready[choice.min(ready.len() - 1)].0);
+        }
+    }
+    // Real calls take real time: wait for them instead of spinning.
+    let waiting: Vec<u64> = (inner.tasks.iter())
+        .filter(|(_, task)| matches!(task.state, TaskState::External))
+        .map(|(id, _)| *id)
+        .collect();
+    if waiting.is_empty() { DriveStep::Idle } else { DriveStep::PollExternal(waiting) }
 }
 
 /// Run the model until it is idle: every policy, saga and scheduled command
@@ -157,50 +193,27 @@ pub(crate) fn drive(
     cx: &mut Context<'_>,
 ) -> Poll<Result<(), Unsettled>> {
     for _ in 0..10_000 {
-        if let Some(fault) = &rt.state().fault {
-            return Poll::Ready(Err(Unsettled::Faulted(fault.clone())));
-        }
-        // A task in the middle of its turn finishes it before anything else
-        // runs, however long its host takes to get there.
-        let busy = rt.state().first(|state| matches!(state, TaskState::Busy));
-        if let Some(id) = busy {
-            if matches!(run_unit(rt, id, scheduler, cx), Some(TaskState::Busy)) {
-                return Poll::Pending;
-            }
-            continue;
-        }
-        let next = {
-            let mut inner = rt.state_mut();
-            inner.fire_due();
-            let ready = inner.ready();
-            match ready.as_slice() {
-                [] => None,
-                [(id, _)] => Some(*id),
-                _ => {
-                    let choices: Vec<Ready> = ready.iter().map(|(_, task)| task.ready()).collect();
-                    let choice = scheduler.choose(&choices);
-                    Some(ready[choice.min(ready.len() - 1)].0)
+        match next_step(rt, scheduler) {
+            DriveStep::Faulted(fault) => return Poll::Ready(Err(Unsettled::Faulted(fault))),
+            DriveStep::RunBusy(id) => {
+                if matches!(run_unit(rt, id, scheduler, cx), Some(TaskState::Busy)) {
+                    return Poll::Pending;
                 }
             }
-        };
-        if let Some(id) = next {
-            run_unit(rt, id, scheduler, cx);
-            continue;
-        }
-        // Real calls take real time: wait for them instead of spinning.
-        let waiting: Vec<u64> = (rt.state().tasks.iter())
-            .filter(|(_, task)| matches!(task.state, TaskState::External))
-            .map(|(id, _)| *id)
-            .collect();
-        if waiting.is_empty() {
-            return Poll::Ready(Ok(()));
-        }
-        let mut progressed = false;
-        for id in waiting {
-            progressed |= !matches!(run_unit(rt, id, scheduler, cx), Some(TaskState::External));
-        }
-        if !progressed {
-            return Poll::Pending;
+            DriveStep::RunReady(id) => {
+                run_unit(rt, id, scheduler, cx);
+            }
+            DriveStep::PollExternal(waiting) => {
+                let mut progressed = false;
+                for id in waiting {
+                    progressed |=
+                        !matches!(run_unit(rt, id, scheduler, cx), Some(TaskState::External));
+                }
+                if !progressed {
+                    return Poll::Pending;
+                }
+            }
+            DriveStep::Idle => return Poll::Ready(Ok(())),
         }
     }
     Poll::Ready(Err(Unsettled::DidNotSettle))
@@ -217,7 +230,7 @@ pub(crate) async fn settle(
     scheduler: &mut dyn Scheduler,
 ) -> Result<(), RuntimeFailure> {
     (poll_fn(|cx| drive(rt, scheduler, cx)).await).map_err(RuntimeFailure::Halted)?;
-    failed(rt)
+    first_failure(&rt.state())
 }
 
 /// Hand every batch the run holds over, as a story's step ends.
@@ -225,15 +238,16 @@ pub(crate) async fn settle(
 /// # Errors
 /// A host callback's fault, or a failure.
 pub(crate) fn handed_over(rt: &Runtime) -> Result<(), RuntimeFailure> {
-    rt.state_mut().hand_over(&rt.setup);
-    if let Some(fault) = &rt.state().fault {
-        return Err(RuntimeFailure::Halted(Unsettled::Faulted(fault.clone())));
+    let mut inner = rt.state_mut();
+    inner.hand_over(rt);
+    if let Some(fault) = rt.faulted() {
+        return Err(RuntimeFailure::Halted(Unsettled::Faulted(fault)));
     }
-    failed(rt)
+    first_failure(&inner)
 }
 
-fn failed(rt: &Runtime) -> Result<(), RuntimeFailure> {
-    match rt.state().failures.first() {
+fn first_failure(inner: &Inner) -> Result<(), RuntimeFailure> {
+    match inner.failures.first() {
         Some(failure) => Err(RuntimeFailure::Failed(failure.clone())),
         None => Ok(()),
     }
@@ -375,9 +389,9 @@ mod tests {
         let seen = runs.clone();
         Story::new()
             .when(Kick)
-            .then(&Source::at("s"), [SourceEvent::Kicked])
+            .then(Source::at("s"), [SourceEvent::Kicked])
             .then(
-                &Registry::at("r"),
+                Registry::at("r"),
                 [any_order([RegistryEvent::Put("slow"), RegistryEvent::Put("quick")])],
             )
             .resource::<RefCell<Vec<String>>>(move |log| {

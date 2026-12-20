@@ -9,15 +9,16 @@ mod rules;
 mod sagas;
 
 use crate::block::{Name, StreamRef};
-use crate::dynamic::{Key, Val};
-use crate::model::{ModelDef, NotInModel, Services};
+use crate::dynamic::Val;
+use crate::model::{ModelDef, NotInModel};
 use crate::runtime::{Inner, RunKey, Runtime, Scheduler};
 use crate::story::{
-    Config, Dialect, Fail, Provider, Reach, Replies, Step, StepFailed, failing, hand_over, settle,
-    shown, summarize, summarize_all,
+    Carried, ClientStep, Config, Dialect, Fail, ModelStep, Reach, Replies, Step, StepFailed,
+    StepKind, failing, hand_over, settle, shown, summarize, summarize_all,
 };
 use std::collections::{HashMap, HashSet};
 
+use environment::{ClockPhase, ServiceEnv, WhenCarried};
 pub(super) use rules::Held;
 
 /// Run a story's steps, then check what none of them accounted for.
@@ -31,16 +32,16 @@ pub(super) async fn run_steps(
     let mut run = StoryRun {
         rt,
         config,
-        steps,
+        step_count: steps.len(),
         scheduler,
         touched,
         step: 0,
+        clock_phase: ClockPhase::Initial,
         cursors: HashMap::new(),
         stream_cursors: HashMap::new(),
         committed_at: Vec::new(),
         replies: Replies::default(),
-        provided: Services::default(),
-        computed: Vec::new(),
+        services: ServiceEnv::default(),
         asserted_deaths: HashSet::new(),
         held: Held::of(steps),
     };
@@ -55,12 +56,14 @@ pub(super) async fn run_steps(
 struct StoryRun<'a, 's> {
     rt: &'a Runtime,
     config: &'a Config,
-    steps: &'a [Step],
+    step_count: usize,
     scheduler: &'a mut (dyn Scheduler + 's),
     /// The streams the story touched, for the report's "events so far".
     touched: &'a mut Vec<StreamRef>,
     /// The step running, from 1.
     step: usize,
+    /// Whether any non-`Provide` step has already run at the current time.
+    clock_phase: ClockPhase,
     /// How far the `then` steps read each instance's stream.
     cursors: HashMap<StreamRef, usize>,
     /// How far the `streamed` steps read each stream key.
@@ -68,9 +71,7 @@ struct StoryRun<'a, 's> {
     /// The step that committed each event, in the order of the runtime's commits.
     committed_at: Vec<usize>,
     replies: Replies,
-    provided: Services,
-    /// What `provide_with` computes at each `when`, by the service's type.
-    computed: Vec<(Key, Provider)>,
+    services: ServiceEnv,
     asserted_deaths: HashSet<RunKey>,
     held: Held,
 }
@@ -82,45 +83,77 @@ impl<'a> StoryRun<'a, '_> {
             let commits = self.rt.state().commits.len();
             self.committed_at.resize(commits, index);
         }
-        (self.replies).before_step(self.dialect(), matches!(s, Step::Rejected { .. }))?;
-        let fail = failing(self.step, s.kind());
+        let is_rejected = matches!(s, Step::Client(ClientStep::Rejected { .. }));
+        self.replies.before_step(self.dialect(), is_rejected)?;
+        let kind = s.kind();
+        let fail = failing(self.step, kind);
         match s {
-            Step::Clock { at } => self.clock(index, at, fail).await,
-            Step::Advance { by } => self.advance(by, fail).await,
-            Step::Shred { subject } => self.shred(subject).await,
-            Step::Carry { carries, .. } => {
-                carries.carry(&mut self.provided, &mut self.computed);
+            Step::Client(client) => self.client_step(client, fail).await?,
+            Step::Model(model) => self.model_step(model, fail).await?,
+        }
+        if kind != StepKind::Provide {
+            self.clock_phase = ClockPhase::Running;
+        }
+        Ok(())
+    }
+
+    async fn client_step(&mut self, s: &'a ClientStep, fail: impl Fail) -> Result<(), StepFailed> {
+        match s {
+            ClientStep::Clock { at } => self.clock(at, fail).await,
+            ClientStep::Advance { by } => self.advance(by, fail).await,
+            ClientStep::Carry { carry, .. } => {
+                self.services.apply_static(carry);
                 Ok(())
             }
-            Step::Given { stream, commit, .. } => self.given(stream, &**commit, fail).await,
-            Step::When { command, command_id, carried } => {
-                self.when(command, command_id.as_deref(), carried.as_ref(), fail).await
+            ClientStep::When { command, carried } => {
+                self.when(command, None, carried.as_ref().map(WhenCarried::Static), fail).await
             }
-            Step::Then { stream, events } => self.then(stream, events, fail),
-            Step::Rejected { rejection } => self.rejected(rejection, fail),
-            Step::Replied { reply } => self.replied(reply, fail),
-            Step::State { stream, check } => self.state(stream, check, fail),
-            Step::View { view, key, check } => self.view(view, key, check.as_ref(), fail),
-            Step::Emitted { view, key, check, .. } => self.emitted(view, key, &**check, fail),
-            Step::Query(step) => self.query(step, fail),
-            Step::Read(step) => self.read(step, fail),
-            Step::Holds { name, check, .. } => self.holds(name, check, fail).await,
-            Step::HoldsRule { rule } => self.holds_rule(rule, fail),
-            Step::Streamed { stream, key, check, .. } => {
-                self.streamed(stream.clone(), key, &**check, fail)
+            ClientStep::Rejected { rejection } => self.rejected(rejection, fail),
+            ClientStep::Replied { reply } => self.replied(reply, fail),
+            ClientStep::Query(step) => self.query(step, fail),
+            ClientStep::Holds { name, check } => self.holds(name, check, fail).await,
+        }
+    }
+
+    async fn model_step(&mut self, s: &'a ModelStep, fail: impl Fail) -> Result<(), StepFailed> {
+        match s {
+            ModelStep::Shred { subject } => self.shred(subject).await,
+            ModelStep::Carry { carry, .. } => {
+                self.services.apply_computed(carry);
+                Ok(())
             }
-            Step::Revise { stream, run, quietly, .. } => {
-                self.revise(stream, &**run, *quietly, fail).await
+            ModelStep::Given { stream, events } => self.given(stream, events, fail).await,
+            ModelStep::WhenAs { command, command_id, carried } => {
+                let carried = carried.as_ref().map(|carried| match carried {
+                    Carried::Value(services) => WhenCarried::Static(services),
+                    Carried::Computed(make) => WhenCarried::Computed(make),
+                });
+                self.when(command, Some(command_id), carried, fail).await
             }
-            Step::Call { op, check } => self.call(op, check, fail),
-            Step::Answer { op, answer } => self.answer(op, answer, fail).await,
-            Step::Returned { op, expected } => self.returned(op, expected, fail),
-            Step::Start { saga, key, input } => self.start(saga, key, input, fail).await,
-            Step::Signal { saga, key, signal, value } => {
+            ModelStep::WhenComputed { command, carried } => {
+                self.when(command, None, Some(WhenCarried::Computed(carried)), fail).await
+            }
+            ModelStep::Then { stream, events } => self.then(stream, events, fail),
+            ModelStep::State { stream, check } => self.state(stream, check, fail),
+            ModelStep::View { view, key, expect } => self.view(view, key, expect, fail),
+            ModelStep::Emitted { view, key, expect } => self.emitted(view, key, expect, fail),
+            ModelStep::Read(step) => self.read(step, fail),
+            ModelStep::HoldsRule { rule } => self.holds_rule(rule, fail),
+            ModelStep::Streamed { stream, key, expected } => {
+                self.streamed(stream, key, expected, fail)
+            }
+            ModelStep::Revise { stream, revision, quietly } => {
+                self.revise(stream, revision, *quietly, fail).await
+            }
+            ModelStep::Call { op, check } => self.call(op, check, fail),
+            ModelStep::Answer { op, answer } => self.answer(op, answer, fail).await,
+            ModelStep::Returned { op, expected } => self.returned(op, expected, fail),
+            ModelStep::Start { saga, key, input } => self.start(saga, key, input, fail).await,
+            ModelStep::Signal { saga, key, signal, value } => {
                 self.signal(saga, key, signal, value, fail).await
             }
-            Step::Saga { saga, key, check, .. } => self.saga(saga, key, check, fail),
-            Step::Resource { check, .. } => self.resource(&**check, fail),
+            ModelStep::Saga { saga, key, check, .. } => self.saga(saga, key, check, fail),
+            ModelStep::Resource { check, .. } => self.resource(&**check, fail),
         }
     }
 
@@ -206,7 +239,7 @@ impl<'a> StoryRun<'a, '_> {
     /// Every committed event past its stream's cursor: one no `then` asserts.
     fn loose(&mut self, inner: &Inner) -> Vec<String> {
         let dialect = self.dialect();
-        self.committed_at.resize(inner.commits.len(), self.steps.len());
+        self.committed_at.resize(inner.commits.len(), self.step_count);
         let mut loose: Vec<String> = Vec::new();
         for (at, stream) in inner.streams.iter().enumerate() {
             let name = stream.source.clone();

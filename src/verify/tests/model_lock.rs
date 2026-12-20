@@ -24,8 +24,7 @@ fn counting(rule: Rule, file: &Path, mode: LockMode) -> Result<Report, NotVerifi
     Verify::new(&InMemory::new(model.build().unwrap()))
         .commands([act(Add(1)), act(Add(-1))])
         .walks(2, 3)
-        .lock(file)
-        .lock_mode(mode)
+        .lock_with(file, mode)
         .run()
 }
 

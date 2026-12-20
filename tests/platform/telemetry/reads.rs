@@ -27,7 +27,7 @@ fn a_validator_judges_each_read_in_a_span_that_continues_the_read() {
         closed: false,
     };
     Story::new()
-        .given(&Account::at("a-1"), [opened_by("sam")])
+        .given(Account::at("a-1"), [opened_by("sam")])
         .provide(CurrentActor::Customer("sam"))
         .read(AccountSummary, "a-1", summary)
         .provide(CurrentActor::Customer("kim"))
@@ -35,7 +35,7 @@ fn a_validator_judges_each_read_in_a_span_that_continues_the_read() {
         .rejected(NotOwner)
         .check_on(&story.continuing(test.clone()));
 
-    let judged = recorder.named("Domain.validate AccountSummary");
+    let judged = recorder.named(SpanName::validate::<AccountSummary>());
     let exits: Vec<&SpanExit> = judged.iter().map(exit).collect();
     assert_eq!(exits, [&SpanExit::Success, &SpanExit::Failure("NotOwner".to_string())]);
     for span in &judged {
@@ -64,7 +64,7 @@ fn a_list_of_a_stream_is_judged_in_the_mode_list_and_an_unguarded_read_is_not_tr
     let listed = one(&recorder, "Domain.validate AccountCard");
     assert_eq!(text(&listed, DomainAttribute::Read).as_deref(), Some("AccountCard"));
     assert_eq!(text(&listed, DomainAttribute::Mode).as_deref(), Some("list"));
-    assert_eq!(recorder.named("Domain.validate LargeMovements"), []);
+    assert_eq!(recorder.named(SpanName::validate::<LargeMovements>()), []);
     all_ended_well(&recorder);
 }
 
@@ -89,7 +89,7 @@ fn a_callers_read_continues_the_span_it_is_made_in_else_is_a_root() {
     host.entries_as(AccountCard, "a-1", &in_request).unwrap();
     host.entries_as(AccountCard, "a-1", &sam).unwrap();
 
-    let judged = recorder.named("Domain.validate AccountCard");
+    let judged = recorder.named(SpanName::validate::<AccountCard>());
     let parents: Vec<Option<&SpanContext>> = judged.iter().map(parent).collect();
     assert_eq!(parents, [Some(&request), None]);
 }

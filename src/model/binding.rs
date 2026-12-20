@@ -27,7 +27,10 @@ impl<'a> World<'a> {
     /// with its state: for a model defined at run time.
     pub(crate) fn view_states(&self, view: &str) -> impl Iterator<Item = (&'a str, &'a Val)> + 'a {
         let held = self.held(self.model.view_of(&Key::named(view.to_string()))).is_some();
-        held.then(|| self.inner.views.iter_of(view)).into_iter().flatten()
+        held.then(|| self.inner.views.iter_of(view))
+            .into_iter()
+            .flatten()
+            .map(|(key, slot)| (key, &slot.state))
     }
 }
 
@@ -38,9 +41,5 @@ impl Services {
     pub(crate) fn with_named(mut self, name: Name, value: Rc<dyn Any>) -> Self {
         self.insert(Key::named(name), value);
         self
-    }
-
-    pub(crate) fn remove(&mut self, key: &Key) {
-        Rc::make_mut(&mut self.0).remove(key);
     }
 }

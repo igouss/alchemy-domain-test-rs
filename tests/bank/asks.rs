@@ -69,7 +69,7 @@ fn a_query_whose_handler_reads_a_view_the_model_does_not_hold_dies_of_it() {
         .build()
         .unwrap();
     let failure = Story::new()
-        .given(&Account::at("sam-1"), [opened_by("sam")])
+        .given(Account::at("sam-1"), [opened_by("sam")])
         .query(
             AccountGlance,
             ForAccount { account: "sam-1" },

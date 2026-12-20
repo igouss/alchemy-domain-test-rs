@@ -79,7 +79,7 @@ struct Openings(Rc<Openers>);
 impl Projects<Tab> for Openings {
     const ON: Variants<TabEvent> = variants![TabEvent::Opened];
 
-    fn project(&self, input: &Fold<'_, Tab>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&mut self, input: &Fold<'_, Tab>, _: &mut StreamWrites) -> Result<(), Defect> {
         match input.event {
             TabEvent::Opened { by } => self.0.0.borrow_mut().push(by.clone()),
             TabEvent::Noted { note } => return Err(Defect::new(format!("given a note: {note}"))),

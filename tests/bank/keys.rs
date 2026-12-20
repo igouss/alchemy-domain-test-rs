@@ -137,7 +137,7 @@ impl Projects<Tour> for OrgFeedWriter {
     fn keys(_: &Ref<Tour>, event: &TourEvent, (): &()) -> Vec<To> {
         vec![To::key(event.org_id())]
     }
-    fn project(&self, input: &Fold<'_, Tour>, writes: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&mut self, input: &Fold<'_, Tour>, writes: &mut StreamWrites) -> Result<(), Defect> {
         if let TourEvent::TourBooked { unit, .. } = input.event {
             let unit = format!("{}:{unit}", input.key);
             writes.append(OrgFeed, FeedItem { tour: input.source.id().to_string(), unit });
@@ -221,13 +221,13 @@ fn tours() -> InMemory {
 fn folds_every_aggregate_s_events_into_the_org_they_name() {
     Story::new()
         .when(BookTour { id: "t-1", org_id: "acme", unit: "1A" })
-        .then(&Tour::at("t-1"), [TourEvent::TourBooked { org_id: "acme", unit: "1A" }])
+        .then(Tour::at("t-1"), [TourEvent::TourBooked { org_id: "acme", unit: "1A" }])
         .when(BookTour { id: "t-2", org_id: "acme", unit: "2B" })
-        .then(&Tour::at("t-2"), [TourEvent::TourBooked { org_id: "acme", unit: "2B" }])
+        .then(Tour::at("t-2"), [TourEvent::TourBooked { org_id: "acme", unit: "2B" }])
         .when(BookTour { id: "t-3", org_id: "globex", unit: "9Z" })
-        .then(&Tour::at("t-3"), [TourEvent::TourBooked { org_id: "globex", unit: "9Z" }])
+        .then(Tour::at("t-3"), [TourEvent::TourBooked { org_id: "globex", unit: "9Z" }])
         .when(CancelTour { id: "t-1", org_id: "acme" })
-        .then(&Tour::at("t-1"), [TourEvent::TourCancelled { org_id: "acme" }])
+        .then(Tour::at("t-1"), [TourEvent::TourCancelled { org_id: "acme" }])
         .view(OrgSchedule, "acme", Schedule { org: "acme", tours: [("t-2", "2B")] })
         .view(OrgSchedule, "globex", Schedule { org: "globex", tours: [("t-3", "9Z")] })
         .view_none(OrgSchedule, "initech")
@@ -237,10 +237,10 @@ fn folds_every_aggregate_s_events_into_the_org_they_name() {
             [ScheduleChanged { open: 1 }, ScheduleChanged { open: 2 }, ScheduleChanged { open: 1 }],
         )
         .then(
-            &Board::at("acme"),
+            Board::at("acme"),
             [BoardEvent::Noted { tour: "t-1" }, BoardEvent::Noted { tour: "t-2" }],
         )
-        .then(&Board::at("globex"), [BoardEvent::Noted { tour: "t-3" }])
+        .then(Board::at("globex"), [BoardEvent::Noted { tour: "t-3" }])
         .check_on(&tours());
 }
 
@@ -250,14 +250,14 @@ fn folds_every_aggregate_s_events_into_the_org_they_name() {
 fn a_view_keyed_by_the_same_key_follows_it_without_keys() {
     Story::new()
         .when(BookTour { id: "t-1", org_id: "acme", unit: "1A" })
-        .then(&Tour::at("t-1"), [TourEvent::TourBooked { org_id: "acme", unit: "1A" }])
+        .then(Tour::at("t-1"), [TourEvent::TourBooked { org_id: "acme", unit: "1A" }])
         .view(OrgBusy, "acme", Busy { org: "acme", busy: false })
         .when(BookTour { id: "t-2", org_id: "acme", unit: "2B" })
-        .then(&Tour::at("t-2"), [TourEvent::TourBooked { org_id: "acme", unit: "2B" }])
+        .then(Tour::at("t-2"), [TourEvent::TourBooked { org_id: "acme", unit: "2B" }])
         .view(OrgBusy, "acme", Busy { org: "acme", busy: true })
         .view_none(OrgBusy, "globex")
         .then(
-            &Board::at("acme"),
+            Board::at("acme"),
             [BoardEvent::Noted { tour: "t-1" }, BoardEvent::Noted { tour: "t-2" }],
         )
         .check_on(&tours());
@@ -269,11 +269,11 @@ fn a_view_keyed_by_the_same_key_follows_it_without_keys() {
 fn a_projection_keyed_by_a_value_writes_a_stream_keyed_by_it() {
     Story::new()
         .when(BookTour { id: "t-1", org_id: "acme", unit: "1A" })
-        .then(&Tour::at("t-1"), [TourEvent::TourBooked { org_id: "acme", unit: "1A" }])
+        .then(Tour::at("t-1"), [TourEvent::TourBooked { org_id: "acme", unit: "1A" }])
         .when(BookTour { id: "t-3", org_id: "globex", unit: "9Z" })
-        .then(&Tour::at("t-3"), [TourEvent::TourBooked { org_id: "globex", unit: "9Z" }])
+        .then(Tour::at("t-3"), [TourEvent::TourBooked { org_id: "globex", unit: "9Z" }])
         .when(BookTour { id: "t-2", org_id: "acme", unit: "2B" })
-        .then(&Tour::at("t-2"), [TourEvent::TourBooked { org_id: "acme", unit: "2B" }])
+        .then(Tour::at("t-2"), [TourEvent::TourBooked { org_id: "acme", unit: "2B" }])
         .streamed(
             OrgFeed,
             "acme",
@@ -281,10 +281,10 @@ fn a_projection_keyed_by_a_value_writes_a_stream_keyed_by_it() {
         )
         .streamed(OrgFeed, "globex", [FeedItem { tour: "t-3", unit: "globex:9Z" }])
         .then(
-            &Board::at("acme"),
+            Board::at("acme"),
             [BoardEvent::Noted { tour: "t-1" }, BoardEvent::Noted { tour: "t-2" }],
         )
-        .then(&Board::at("globex"), [BoardEvent::Noted { tour: "t-3" }])
+        .then(Board::at("globex"), [BoardEvent::Noted { tour: "t-3" }])
         .check_on(&tours());
 }
 
@@ -294,13 +294,13 @@ fn a_projection_keyed_by_a_value_writes_a_stream_keyed_by_it() {
 fn a_policy_keyed_by_a_value_gets_the_value_as_its_key() {
     Story::new()
         .when(BookTour { id: "t-1", org_id: "acme", unit: "1A" })
-        .then(&Tour::at("t-1"), [TourEvent::TourBooked { org_id: "acme", unit: "1A" }])
+        .then(Tour::at("t-1"), [TourEvent::TourBooked { org_id: "acme", unit: "1A" }])
         .when(BookTour { id: "t-2", org_id: "acme", unit: "2B" })
-        .then(&Tour::at("t-2"), [TourEvent::TourBooked { org_id: "acme", unit: "2B" }])
+        .then(Tour::at("t-2"), [TourEvent::TourBooked { org_id: "acme", unit: "2B" }])
         .then(
-            &Board::at("acme"),
+            Board::at("acme"),
             [BoardEvent::Noted { tour: "t-1" }, BoardEvent::Noted { tour: "t-2" }],
         )
-        .state(&Board::at("acme"), Notes { notes: ["t-1", "t-2"] })
+        .state(Board::at("acme"), Notes { notes: ["t-1", "t-2"] })
         .check_on(&tours());
 }

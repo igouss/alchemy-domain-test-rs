@@ -39,7 +39,7 @@ impl Answers<CustomerAddress> for AddressBook {
         {
             return Exit::Failure(Forbidden { reason: "that is not your address".into() });
         }
-        let contact = ask.world().state(&ContactDetails::at(&input.customer_id));
+        let contact = ask.world().state(ContactDetails::at(&input.customer_id));
         Exit::Success(AddressReply {
             address: contact.address.and_then(|address| ask.open(&address)),
         })

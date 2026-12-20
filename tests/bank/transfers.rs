@@ -320,7 +320,7 @@ fn a_saga_is_started_from_outside_the_model() {
             &a2,
             [AccountEvent::TransferCredited { transfer_id: "t-9", amount: 20, balance_after: 20 }],
         )
-        .then_nothing(&Transfer::at("t-9"))
+        .then_nothing(Transfer::at("t-9"))
         .saga(ExecuteTransfer, "t-9", SagaStatus::Completed(()))
         .saga(ExecuteTransfer, "t-1", SagaStatus::NotStarted)
         .check_on(&in_memory());

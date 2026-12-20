@@ -47,7 +47,7 @@ impl Effects {
         args: Val,
     ) -> Result<Result<Val, Val>, Interrupted> {
         let model = self.model();
-        let declared = operation.key.ty.is_some()
+        let declared = operation.key.operation.ty().is_some()
             || model.operations.iter().any(|declared| declared.key == operation.key);
         if !declared {
             let problem = format!(
@@ -66,7 +66,7 @@ impl Effects {
         let key = Key::named(stream.origin().name().clone());
         let aggregate = self.held(self.model().aggregate_of(&key)).await;
         let inner = self.reading(Resource::Stream(stream.clone()));
-        inner.state(self.model(), aggregate, stream.key())
+        inner.instance_snapshot(self.model(), aggregate, stream.key()).0
     }
 
     /// One key of a view now, if any event reached it. A view the model
@@ -74,7 +74,7 @@ impl Effects {
     pub(crate) async fn view_of(&self, view: &Name, key: &str) -> Option<Val> {
         self.held(self.model().view_of(&Key::named(view.clone()))).await;
         let inner = self.reading(Resource::Stream(StreamRef::view(view.clone(), key)));
-        inner.views.get(view, key).cloned()
+        inner.views.get(view, key).map(|slot| slot.state.clone())
     }
 
     /// Start a run of a saga under a key, unless one runs there already: it is
@@ -97,8 +97,7 @@ impl Effects {
         input: &Val,
         options: RewriteOptions,
     ) -> Result<RewriteReceipt, InvariantBroken> {
-        let (aggregate, key) = (stream.origin().name(), Key::named(rewrite.clone()));
-        (self.rewrite_val(aggregate, &key, stream.key(), input, options)).await
+        self.rewrite_val(stream, &Key::named(rewrite.clone()), input, options).await
     }
 
     /// Compact an aggregate instance now with the model's compaction
@@ -111,8 +110,7 @@ impl Effects {
         stream: &StreamRef,
         compaction: &Name,
     ) -> Result<CompactReceipt, CompactionLossy> {
-        let (aggregate, key) = (stream.origin().name(), Key::named(compaction.clone()));
-        self.compact_val(aggregate, &key, stream.key()).await
+        self.compact_val(stream, &Key::named(compaction.clone())).await
     }
 
     /// In a saga: wait for a signal, however long it takes.
@@ -153,7 +151,7 @@ impl Effects {
 
     pub(crate) async fn saga_status(&self, saga: &Name, key: &str) -> SagaStatus<Val, Val> {
         self.held(self.model().saga_of(&Key::named(saga.clone()))).await;
-        SagaStatus::held(self.run_status(&RunKey::new(saga.clone(), key)).as_ref())
+        self.read_run(&RunKey::new(saga.clone(), key), SagaStatus::held)
     }
 
     /// Wait for the run of a saga under a key to end (see [`Run::result`](crate::saga::Run::result)):

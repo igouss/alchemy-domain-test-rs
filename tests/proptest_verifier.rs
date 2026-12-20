@@ -319,7 +319,7 @@ fn proptest_check_all_commands_covers_every_declared_command_and_catches_panics(
     match failure {
         InductiveFailure::Violation(v) => {
             assert!(v.is_panic(), "expected panic violation, got {v}");
-            let story = v.story().expect("story counterexample attached");
+            let story = v.story();
             assert!(story.contains("AddMeter"), "expected AddMeter in story: {story}");
             assert!(story.contains("delta too large"), "expected panic message in story: {story}");
         }
@@ -422,7 +422,7 @@ fn proptest_checks_bank_rewrites() {
 
     let err = check_rewrite_step(&RestateBalances { balance_after: -10 }, "a-1", &history, now)
         .expect_err("negative restated balance breaks NeverOverdrawn");
-    assert_eq!(err.rule(), &RuleId::new("Account", "NeverOverdrawn"));
+    assert_eq!(err.rule(), Some(&RuleId::new("Account", "NeverOverdrawn")));
 
     let rewrite_strategy = (0u32..=100_000).prop_map(|amount| {
         let events = vec![
@@ -501,6 +501,7 @@ fn proptest_all_commands_catches_invalid_default_state() {
         .expect_err("MeterState::default() breaks Positive invariant");
     assert!(matches!(
         failure,
-        InductiveFailure::Violation(v) if v.rule() == &RuleId::new("InvalidDefaultMeter", "Positive")
+        InductiveFailure::Violation(v)
+            if v.rule() == Some(&RuleId::new("InvalidDefaultMeter", "Positive"))
     ));
 }

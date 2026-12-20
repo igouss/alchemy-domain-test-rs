@@ -65,7 +65,7 @@ impl App for TodoApp {
     }
 
     fn advance(&mut self, by: Duration) -> impl Future<Output = Result<(), Defect>> {
-        self.now = self.now + by;
+        self.now += by;
         ready(Ok(()))
     }
 }

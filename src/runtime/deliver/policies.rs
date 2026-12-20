@@ -4,8 +4,8 @@ use crate::block::Name;
 use crate::dynamic::{OperationRef, PolicyHandler, TriggerVal};
 use crate::model::Services;
 use crate::runtime::{
-    Consumer, DeliveryId, Effects, Inner, LocalFut, RunTelemetry, Serial, Setup, Shared, TaskKey,
-    TaskSpan, Within,
+    Consumer, DeliveryAttempt, DeliveryId, Effects, EffectsOwner, Inner, LocalFut, Run,
+    RunTelemetry, Shared, TaskKey, TaskSpan, Within,
 };
 use crate::telemetry::{DomainAttribute, SpanKind, SpanName, SpanStart};
 use crate::verify::RepeatedCall;
@@ -19,13 +19,14 @@ impl Inner {
     /// Queue a policy's reaction to one delivery of one of its sources: a
     /// task per key and route it goes to, none when it does not react. The
     /// routes to one key share one span (upstream's one per delivery and key).
-    pub(super) fn react(&mut self, setup: &Setup, p: usize, s: usize, delivery: &Delivery) {
+    pub(super) fn react(&mut self, rt: &Run, p: usize, s: usize, delivery: &Delivery) {
+        let setup = &rt.setup;
         let policy = &setup.model.policies[p];
         let source = &policy.sources[s];
         if !source.on.holds(delivery.event.tag()) {
             return;
         }
-        match self.answered((source.reacts)(&delivery.event)) {
+        match rt.answered((source.reacts)(&delivery.event)) {
             Some(true) => {}
             Some(false) | None => return,
         }
@@ -37,7 +38,7 @@ impl Inner {
             state: delivery.state.clone(),
             envelope: delivery.envelope_buf(),
         };
-        let Some(targets) = self.answered((source.keys)(&trigger)) else {
+        let Some(targets) = rt.answered((source.keys)(&trigger)) else {
             return;
         };
         // The source's id, unless the policy keys its triggers otherwise.
@@ -72,7 +73,7 @@ impl Inner {
                 base,
                 span,
                 correlation: delivery.cause.correlation_id.clone(),
-                again: false,
+                attempt: DeliveryAttempt::First,
             };
             reacting.spawn(self);
         }
@@ -93,82 +94,103 @@ struct Reacting {
     span: Option<Rc<TaskSpan>>,
     /// The flow of what it reacts to, which what it sends belongs to.
     correlation: Rc<str>,
-    again: bool,
+    attempt: DeliveryAttempt,
 }
 
 impl Reacting {
     fn spawn(self, inner: &mut Inner) {
-        let label: Rc<str> = if self.again {
-            format!("{}, handling its event again", self.base).into()
-        } else {
-            self.base.clone()
+        let label: Rc<str> = match self.attempt {
+            DeliveryAttempt::First => self.base.clone(),
+            DeliveryAttempt::Redelivery => {
+                format!("{}, handling its event again", self.base).into()
+            }
         };
         let key: Rc<str> = self.trigger.key.as_str().into();
-        let serial = Serial { policy: self.policy.clone(), key: key.clone() };
         let task = TaskKey::Policy {
             policy: self.policy.clone(),
             key,
             route: self.trigger.route.clone(),
             delivery: self.delivery.clone(),
-            again: self.again,
+            attempt: self.attempt,
         };
         let span = self.span.clone();
-        inner.spawn(label, Some(serial), task, span, Box::new(move |rt: &Shared| self.run(rt)));
+        inner.spawn(label, task, span, Box::new(move |rt: &Shared| self.run(rt)));
     }
 
     fn run(self, rt: &Shared) -> LocalFut {
         let within = Within {
             span: self.span.as_ref().and_then(|span| span.active()),
             host: None,
-            cause: None,
             correlation: Some(self.correlation.clone()),
         };
-        let mut cx = Effects::new(rt.clone(), Services::default(), self.base.clone(), None, within);
         if !rt.setup.wiring.redeliver {
-            return (self.handler)(self.source, cx, self.trigger.clone());
+            let cx = Effects::new(
+                rt.clone(),
+                Services::default(),
+                self.base.clone(),
+                EffectsOwner::Policy { handling: None },
+                within,
+            );
+            return (self.handler)(self.source, cx, self.trigger);
         }
-        let handling = Rc::new(Handling {
-            again: self.again.then(|| self.policy.clone()),
-            differs: Cell::default(),
+        let handling = Rc::new(match self.attempt {
+            DeliveryAttempt::First => Handling::First { may_differ: Cell::new(false) },
+            DeliveryAttempt::Redelivery => Handling::Redelivery { policy: self.policy.clone() },
         });
-        cx.handling = Some(handling.clone());
+        let cx = Effects::new(
+            rt.clone(),
+            Services::default(),
+            self.base.clone(),
+            EffectsOwner::Policy { handling: Some(handling.clone()) },
+            within,
+        );
         let reaction = (self.handler)(self.source, cx, self.trigger.clone());
         let rt = rt.clone();
         Box::pin(async move {
             reaction.await;
-            if !self.again && handling.differs.get() {
-                Reacting { again: true, ..self }.spawn(&mut rt.state_mut());
+            if handling.should_redeliver() {
+                Reacting { attempt: DeliveryAttempt::Redelivery, ..self }
+                    .spawn(&mut rt.state_mut());
             }
         })
     }
 }
 
 /// A policy's handling of one delivery of an event, as `redeliver` follows it.
-pub(crate) struct Handling {
-    /// The policy, when it handles the event a second time: each call it makes is repeated.
-    again: Option<Name>,
-    /// It called an external system or had a command refused: handled again, it may do otherwise.
-    differs: Cell<bool>,
+pub(crate) enum Handling {
+    /// First delivery: notes whether it called an external system or had a
+    /// command refused, in which case handling it again may do otherwise.
+    First { may_differ: Cell<bool> },
+    /// Second delivery: each external call it makes is recorded as repeated.
+    Redelivery { policy: Name },
 }
 
 impl Handling {
     pub(crate) fn called(&self, rt: &Shared, operation: &OperationRef) {
-        self.differs.set(true);
-        if let Some(policy) = &self.again {
-            let call = RepeatedCall {
-                system: operation.key.system.clone(),
-                operation: operation.key.name.clone(),
-                policy: policy.clone(),
-            };
-            let repeated = &mut rt.state_mut().repeated;
-            if !repeated.contains(&call) {
-                repeated.push(call);
+        match self {
+            Handling::First { may_differ } => may_differ.set(true),
+            Handling::Redelivery { policy } => {
+                let call = RepeatedCall {
+                    system: operation.key.system().clone(),
+                    operation: operation.key.name().clone(),
+                    policy: policy.clone(),
+                };
+                let repeated = &mut rt.state_mut().repeated;
+                if !repeated.contains(&call) {
+                    repeated.push(call);
+                }
             }
         }
     }
 
     pub(crate) fn refused(&self) {
-        self.differs.set(true);
+        if let Handling::First { may_differ } = self {
+            may_differ.set(true);
+        }
+    }
+
+    fn should_redeliver(&self) -> bool {
+        matches!(self, Handling::First { may_differ } if may_differ.get())
     }
 }
 

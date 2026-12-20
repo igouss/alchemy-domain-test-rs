@@ -4,7 +4,6 @@
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{OperationRef, Val};
 use crate::{Defect, Exit, Timestamp};
-use std::cell::RefCell;
 use std::fmt::{self, Debug};
 use std::future::Future;
 use std::pin::Pin;
@@ -28,32 +27,53 @@ mod run;
 mod telemetry;
 mod wiring;
 
-pub(crate) use access::{Access, Accesses, Resource};
+pub(crate) use access::{AccessSet, Accesses, Resource};
 pub(crate) use client::{
-    Asking, Judging, ReadOf, Scheduling, Starting, Unschedulable, ask, judge, schedule, start,
-    unschedule,
+    Asking, Judging, ReadOf, ReadTarget, Scheduling, Starting, Unschedulable, ask, judge_read,
+    schedule, start, unschedule,
 };
 pub(crate) use decide::{Decided, Parent, SendMeta, Undecided, decide, send, targets};
 pub(crate) use deliver::{
-    Batch, Delivery, DeliveryId, EmittedLog, Logged, Provenance, Revision, RouteChange, Row, Views,
+    Batch, Delivery, DeliveryId, EmissionVal, Handling, Logged, Provenance, Revision, RevisionKind,
+    RewriteJournal, RouteChange, Row, ViewKeyState,
 };
-pub(crate) use deliver::{EmissionVal, Handling};
 pub(crate) use drive::*;
 pub use effects::*;
 pub(crate) use failure::{Failure, RuntimeFailure, Unbuilt, Unsettled};
 pub(crate) use handlers::{Handlers, refusal};
-pub(crate) use hash::FastMap;
+pub(crate) use hash::{FastMap, FastSet};
 pub(crate) use host::{
-    Cause, Inner, Instance, Polling, Recorded, Rules, StoredDecision, StoredReceipt, Violation,
+    Cause, Inner, Instance, Recorded, Rules, StoredDecision, StoredReceipt, Violation,
 };
 pub(crate) use keys::{KeyedMap, RunKey, ScheduleKey, SignalKey};
 pub(crate) use rewrite::{RanRewrite, RewriteFailure, RewriteRecord, RewriteRun, Untaken};
-pub(crate) use run::{Run, Runtime, Setup, new_runtime};
-pub(crate) use telemetry::{Consumer, Ended, RunTelemetry, TaskSpan, millis_between};
+pub(crate) use run::{ActivePoll, Run, Runtime, Setup, new_runtime};
+pub(crate) use telemetry::{
+    Consumer, ConsumerKind, Ended, MetricOutcome, RunTelemetry, TaskSpan, millis_between,
+};
 pub(crate) use wiring::{Holding, Wired, Wiring};
 
 pub(crate) type Shared = Rc<Run>;
 pub(crate) type LocalFut = Pin<Box<dyn Future<Output = ()>>>;
+/// What a parked task waits on: the clock, a signal, or an external/saga event.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Wait {
+    pub wake_at: Option<Timestamp>,
+    pub signal: Option<Name>,
+}
+
+impl Wait {
+    fn merge(self, other: Wait) -> Wait {
+        Wait {
+            wake_at: match (self.wake_at, other.wake_at) {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (a, b) => a.or(b),
+            },
+            signal: self.signal.or(other.signal),
+        }
+    }
+}
+
 /// What a task said as its poll returned `Pending`. Nothing said: it waits on the outside world.
 /// When several branches of one task (see [`crate::all`](crate::effects::all)) pause in one poll, their notes merge:
 /// see [`Note::merge`].
@@ -65,10 +85,7 @@ pub(crate) enum Note {
     /// runs until it does: its turn ends where a native task's would.
     Busy,
     /// It waits for the story: an answer, a signal, or the clock.
-    Parked {
-        wake_at: Option<Timestamp>,
-        signal: Option<Name>,
-    },
+    Parked(Wait),
     /// It ends interrupted: a saga run interrupted where it waits, or a task
     /// that waited for a run that was.
     Interrupted,
@@ -85,26 +102,24 @@ impl Note {
             (Note::Interrupted, _) | (_, Note::Interrupted) => Note::Interrupted,
             (yielded @ Note::Yielded(_), _) | (_, yielded @ Note::Yielded(_)) => yielded,
             (Note::Busy, _) | (_, Note::Busy) => Note::Busy,
-            (
-                Note::Parked { wake_at: first, signal },
-                Note::Parked { wake_at: second, signal: other },
-            ) => Note::Parked {
-                wake_at: match (first, second) {
-                    (Some(a), Some(b)) => Some(a.min(b)),
-                    (a, b) => a.or(b),
-                },
-                signal: signal.or(other),
-            },
+            (Note::Parked(first), Note::Parked(second)) => Note::Parked(first.merge(second)),
         }
     }
 }
 
 #[derive(Clone)]
 pub(crate) enum TaskState {
-    Ready,
-    Parked { wake_at: Option<Timestamp>, signal: Option<Name> },
+    Ready { ticket: u64 },
+    Parked(Wait),
     External,
     Busy,
+}
+
+/// Whether a policy delivery is its first run or its redelivery under fault injection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum DeliveryAttempt {
+    First,
+    Redelivery,
 }
 
 /// What a task is, as every replay of a story knows it: where it came from,
@@ -116,8 +131,7 @@ pub(crate) enum TaskKey {
         key: Rc<str>,
         route: Option<Name>,
         delivery: Rc<DeliveryId>,
-        /// It handles the event a second time.
-        again: bool,
+        attempt: DeliveryAttempt,
     },
     Saga(RunKey),
     /// A scheduled command firing, by its instance's stream and the id it is
@@ -132,8 +146,16 @@ impl TaskKey {
     /// The policy, when it is a policy handling its event a second time.
     pub(crate) fn redelivered(&self) -> Option<&Name> {
         match self {
-            TaskKey::Policy { policy, again: true, .. } => Some(policy),
+            TaskKey::Policy { policy, attempt: DeliveryAttempt::Redelivery, .. } => Some(policy),
             _ => None,
+        }
+    }
+
+    /// A policy's key: its triggers for one key run one at a time, in order.
+    pub(crate) fn serial(&self) -> Option<(&Name, &str)> {
+        match self {
+            TaskKey::Policy { policy, key, .. } => Some((policy, key)),
+            TaskKey::Saga(_) | TaskKey::Scheduled { .. } => None,
         }
     }
 }
@@ -171,18 +193,9 @@ pub(crate) struct Ready {
     pub label: TaskLabel,
 }
 
-/// A policy's key: its triggers for one key run one at a time, in order.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub(crate) struct Serial {
-    pub policy: Name,
-    pub key: Rc<str>,
-}
-
 pub(crate) struct Task {
     pub base: Rc<str>,
     pub yielded: Option<Rc<str>>,
-    pub serial: Option<Serial>,
-    pub ticket: u64,
     pub state: TaskState,
     pub key: TaskKey,
     pub turn: u32,
@@ -190,8 +203,8 @@ pub(crate) struct Task {
     /// records telemetry: it starts as the task first runs, and the task
     /// lets go of it as it ends.
     pub span: Option<Rc<TaskSpan>>,
-    /// What makes its future, until it first runs: then the runtime holds that.
-    start: Option<Start>,
+    /// What makes its future, until it first runs.
+    pub start: Option<Start>,
 }
 
 impl Task {
@@ -213,21 +226,47 @@ impl Task {
 
 pub(crate) type Start = Box<dyn FnOnce(&Shared) -> LocalFut>;
 
+/// Identifier for one external call within a run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct CallId(pub(crate) u64);
+
+/// Whether a story step has matched an external call, and any tag `call_as` gave it.
+pub(crate) enum CallMatch {
+    Unmatched,
+    Matched { tag: Option<String> },
+}
+
+impl CallMatch {
+    pub(crate) fn is_matched(&self) -> bool {
+        matches!(self, CallMatch::Matched { .. })
+    }
+
+    pub(crate) fn tag(&self) -> Option<&str> {
+        match self {
+            CallMatch::Unmatched => None,
+            CallMatch::Matched { tag } => tag.as_deref(),
+        }
+    }
+}
+
+/// Whether a real external call is still running or has completed.
+pub(crate) enum CallOutcome {
+    InFlight,
+    Completed(Exit<Val, Val>),
+}
+
 /// A call to an external operation, and how far a story got with it.
 pub(crate) struct Call<T> {
     /// The operation: two operations may share a system and a name.
     pub operation: OperationRef,
     pub args: Val,
-    /// The name a `call_as` step gave it.
-    pub tag: Option<String>,
-    /// A `call` step checked its arguments.
-    pub expected: bool,
+    pub matched: CallMatch,
     pub how: T,
 }
 
 impl<T> Call<T> {
     fn new(operation: OperationRef, args: Val, how: T) -> Self {
-        Call { operation, args, tag: None, expected: false, how }
+        Call { operation, args, matched: CallMatch::Unmatched, how }
     }
 
     pub(crate) fn shown(&self, show: &dyn Fn(&Val) -> String) -> String {
@@ -237,43 +276,48 @@ impl<T> Call<T> {
 
 /// A call to a stubbed operation waits for the story's answer.
 pub(crate) struct Waiting {
-    pub slot: Rc<RefCell<Option<Exit<Val, Val>>>>,
+    pub id: CallId,
     pub task: u64,
 }
 
 /// A call to an operation that is not stubbed ran through its adapter.
 pub(crate) struct Ran {
-    id: u64,
-    pub exit: Option<Exit<Val, Val>>,
+    pub id: CallId,
+    pub outcome: CallOutcome,
 }
 
-pub(crate) struct Scheduled {
-    pub at: Timestamp,
-    pub name: String,
-    pub armed: ScheduleKey,
-    /// The id the command is sent with when it fires.
-    pub command_id: Rc<str>,
-    pub order: u64,
-    start: Start,
+/// Lifecycle of a scheduled command slot.
+pub(crate) enum ScheduleState {
+    Pending { order: u64, name: String, start: Start },
+    Fired,
+    Executed,
+    Cancelled,
 }
 
 /// The latest command scheduled under one id on one instance, kept after it
-/// fires: upstream's `scheduled` entry (InMemory.ts), which `unschedule`
-/// reads. It ran when its instance keeps a receipt under its command id.
-pub(crate) struct Armed {
+/// fires: upstream's `scheduled` entry (InMemory.ts), which `unschedule` reads.
+pub(crate) struct ScheduleSlot {
     /// The id the command is sent with when it fires: derived, as a send's is.
     pub command_id: Rc<str>,
     pub at: Timestamp,
-    pub cancelled: bool,
+    pub state: ScheduleState,
 }
 
+/// Terminal outcome of a saga run.
 #[derive(Clone)]
-pub(crate) enum RunStatus {
-    Running,
+pub(crate) enum SagaOutcome {
     /// Its output, or its rejection.
     Ended(Result<Val, Val>),
     Interrupted,
     Died(Defect),
+}
+
+/// Consolidated runtime state for one saga run: waiters before start, active run
+/// state (interruption flag and waiters), or terminal outcome.
+pub(crate) enum SagaEntry {
+    Unstarted { waiters: Vec<u64> },
+    Running { interrupted: bool, waiters: Vec<u64> },
+    Finished(SagaOutcome),
 }
 
 pub(crate) struct Death {

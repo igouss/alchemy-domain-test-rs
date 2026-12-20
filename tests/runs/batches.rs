@@ -9,7 +9,9 @@ use alchemy_domain_test::model::{DefinitionProblem, ModelBuilder};
 use alchemy_domain_test::projection::{Batches, Projection, Projects, Rewrites, Rewritten};
 use alchemy_domain_test::rewrite::Rewrite;
 use alchemy_domain_test::stream::{Stream, StreamWrites};
-use alchemy_domain_test::telemetry::{AttributeValue, DomainAttribute, Histogram, Recorder};
+use alchemy_domain_test::telemetry::{
+    AttributeValue, DomainAttribute, Histogram, Recorder, SpanName,
+};
 use alchemy_domain_test::view::To;
 use alchemy_domain_test::{
     Aggregate, Block, Command, Cx, Defect, Effects, Envelope, Fold, Handles, InMemory, Message,
@@ -110,7 +112,7 @@ type Runs = RefCell<Vec<Vec<Seen>>>;
 #[derive(Debug, Projection)]
 #[projection(sources(Tally, Memo), rewrites(Tally), writes(Totals), batches)]
 struct Tallies {
-    run: RefCell<Vec<Seen>>,
+    run: Vec<Seen>,
     runs: Rc<Runs>,
 }
 
@@ -119,9 +121,13 @@ impl Projects<Tally> for Tallies {
         let TallyEvent::Added { n } = event;
         if *n == 0 { Vec::new() } else { vec![To::key(source.id())] }
     }
-    fn project(&self, input: &Fold<'_, Tally>, writes: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(
+        &mut self,
+        input: &Fold<'_, Tally>,
+        writes: &mut StreamWrites,
+    ) -> Result<(), Defect> {
         let TallyEvent::Added { n } = input.event;
-        self.run.borrow_mut().push(Seen::Added(*n));
+        self.run.push(Seen::Added(*n));
         writes.append(Totals, Total { n: *n });
         Ok(())
     }
@@ -132,31 +138,31 @@ impl Projects<Memo> for Tallies {
         let MemoEvent::Noted { tally } = event;
         vec![To::key(*tally)]
     }
-    fn project(&self, _: &Fold<'_, Memo>, _: &mut StreamWrites) -> Result<(), Defect> {
-        self.run.borrow_mut().push(Seen::Noted);
+    fn project(&mut self, _: &Fold<'_, Memo>, _: &mut StreamWrites) -> Result<(), Defect> {
+        self.run.push(Seen::Noted);
         Ok(())
     }
 }
 
 impl Rewrites<Tally> for Tallies {
     fn rewrite(
-        &self,
+        &mut self,
         input: &Rewritten<'_, Tally>,
         writes: &mut StreamWrites,
     ) -> Result<(), Defect> {
         let n = |event: Option<&TallyEvent>| event.map(|TallyEvent::Added { n }| *n);
-        self.run.borrow_mut().push(Seen::Rewritten(n(input.before), n(input.after)));
-        writes.replace(Totals, input.after.map(|TallyEvent::Added { n }| Total { n: *n }));
+        self.run.push(Seen::Rewritten(n(input.change.before()), n(input.change.after())));
+        writes.replace(Totals, input.change.after().map(|TallyEvent::Added { n }| Total { n: *n }));
         Ok(())
     }
 }
 
 impl Batches for Tallies {
-    fn flush(&self) -> Result<(), Defect> {
-        if self.run.borrow().contains(&Seen::Added(-1)) {
+    fn flush(&mut self) -> Result<(), Defect> {
+        if self.run.contains(&Seen::Added(-1)) {
             return Err(Defect::new("a run with a -1 is not written"));
         }
-        self.runs.borrow_mut().push(self.run.take());
+        self.runs.borrow_mut().push(std::mem::take(&mut self.run));
         Ok(())
     }
 }
@@ -168,7 +174,7 @@ fn tallies(size: usize) -> ModelBuilder {
         .aggregate(Memo)
         .rewrite::<Bump>()
         .stream(Totals)
-        .projection_in_batches(size, |r| Tallies { run: RefCell::default(), runs: r.shared() })
+        .projection_in_batches(size, |r| Tallies { run: Vec::new(), runs: r.shared() })
 }
 
 /// A story's `resource` step that keeps each read of the runs written into `read`.
@@ -210,7 +216,7 @@ fn a_given_of_several_events_is_one_batch() {
     let read = Read::default();
     Story::new()
         .given(
-            &Tally::at("t-1"),
+            Tally::at("t-1"),
             [TallyEvent::Added { n: 1 }, TallyEvent::Added { n: 2 }, TallyEvent::Added { n: 3 }],
         )
         .resource::<Runs>(reads(&read))
@@ -253,8 +259,8 @@ fn inputs_of_two_sources_keep_their_order_in_one_batch() {
     let read = Read::default();
     Story::new()
         .when(Add { id: "t-1", ns: vec![1, 2] })
-        .then(&Tally::at("t-1"), [TallyEvent::Added { n: 1 }, TallyEvent::Added { n: 2 }])
-        .then(&Memo::at("m-1"), [MemoEvent::Noted { tally: "t-1" }])
+        .then(Tally::at("t-1"), [TallyEvent::Added { n: 1 }, TallyEvent::Added { n: 2 }])
+        .then(Memo::at("m-1"), [MemoEvent::Noted { tally: "t-1" }])
         .resource::<Runs>(reads(&read))
         .check_on(&InMemory::new(tallies(10).policy(|_| Jotter).build().unwrap()));
     assert_eq!(*read.borrow(), [vec![vec![Seen::Added(1), Seen::Added(2), Seen::Noted]]]);
@@ -285,7 +291,7 @@ fn a_policy_that_reads_a_stream_reads_what_is_held_written() {
     let model = tallies(10).policy(|r| Reader { counted: r.shared() }).build().unwrap();
     Story::new()
         .when(Add { id: "t-1", ns: vec![1, 2] })
-        .then(&Tally::at("t-1"), [TallyEvent::Added { n: 1 }, TallyEvent::Added { n: 2 }])
+        .then(Tally::at("t-1"), [TallyEvent::Added { n: 1 }, TallyEvent::Added { n: 2 }])
         .resource::<Counted>(|counted| *counted.borrow() == [2])
         .check_on(&InMemory::new(model));
 }
@@ -322,8 +328,8 @@ fn a_story_reads_a_held_input_in_each_order_of_the_read_and_its_writer() {
         tallies(10).policy(|_| Adder).policy(move |_| Peeker { counted: kept.clone() }).build();
     Story::new()
         .when(Jot { tally: "t-1" })
-        .then(&Memo::at("m-1"), [MemoEvent::Noted { tally: "t-1" }])
-        .then(&Tally::at("t-1"), [TallyEvent::Added { n: 5 }])
+        .then(Memo::at("m-1"), [MemoEvent::Noted { tally: "t-1" }])
+        .then(Tally::at("t-1"), [TallyEvent::Added { n: 5 }])
         .check_on(&InMemory::new(model.unwrap()));
     // The read before the 5 is added, and after it, held or not.
     let mut counted = counted.take();
@@ -375,7 +381,7 @@ fn a_rewrite_hands_over_what_is_held_first() {
     let model = tallies(10).policy(|_| Bumper).build().unwrap();
     Story::new()
         .when(Add { id: "t-1", ns: vec![1] })
-        .then(&Tally::at("t-1"), [TallyEvent::Added { n: 2 }])
+        .then(Tally::at("t-1"), [TallyEvent::Added { n: 2 }])
         .resource::<Runs>(reads(&read))
         .check_on(&InMemory::new(model).telemetry(recorder.clone()));
     let rewritten = vec![Seen::Rewritten(Some(1), Some(2))];
@@ -390,7 +396,7 @@ fn a_rewrite_hands_over_what_is_held_first() {
 fn a_failing_flush_fails_the_story() {
     let failure = Story::new()
         .when(Add { id: "t-1", ns: vec![1, -1] })
-        .then(&Tally::at("t-1"), [TallyEvent::Added { n: 1 }, TallyEvent::Added { n: -1 }])
+        .then(Tally::at("t-1"), [TallyEvent::Added { n: 1 }, TallyEvent::Added { n: -1 }])
         .outcome_on(&InMemory::new(tallies(10).build().unwrap()))
         .unwrap_err();
     assert_eq!(
@@ -417,7 +423,7 @@ fn hosted(runs: &Rc<Runs>) -> Host {
         .aggregate(Tally)
         .aggregate(Memo)
         .stream(Totals)
-        .projection_in_batches(10, move |_| Tallies { run: RefCell::default(), runs: runs.clone() })
+        .projection_in_batches(10, move |_| Tallies { run: Vec::new(), runs: runs.clone() })
         .build()
         .unwrap();
     Host::builder(model).build().unwrap()
@@ -474,7 +480,7 @@ fn a_batch_of_two_flows_names_both_and_links_each_row() {
         .then(&t1, [TallyEvent::Added { n: 2 }])
         .rewrite(&t1, Bump)
         .check_on(&InMemory::new(tallies(10).build().unwrap()).telemetry(recorder.clone()));
-    let batches = recorder.named("Domain.projection Tallies");
+    let batches = recorder.named(SpanName::projection::<Tallies>());
     let [.., revised] = batches.as_slice() else {
         panic!("the rewrite's batch: {batches:?}");
     };

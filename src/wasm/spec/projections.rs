@@ -5,6 +5,7 @@ use crate::dynamic::{
     ProjectionSpec, RewrittenVal, Stopped, StreamSpec, Val,
 };
 use crate::model::Resources;
+use crate::projection::RewriteChange;
 use crate::wasm::callbacks::{self, Projecting, Revised, Written};
 use crate::wasm::def::ModelDef;
 use crate::wasm::run_handle::RunHandle;
@@ -20,8 +21,8 @@ pub(super) fn projection(def: &Rc<ModelDef>, p: usize) -> ProjectionSpec {
             let run = RunHandle::of(&def, resources)?;
             let rewrite = callbacks::rewrite_of(&def, p, &run)?;
             let batch = callbacks::batch_of(&def, p, &run)?;
-            Ok(Rc::new(JsProjection { def: def.clone(), index: p, run, rewrite, batch })
-                as Rc<dyn ProjectionHandler>)
+            Ok(Box::new(JsProjection { def: def.clone(), index: p, run, rewrite, batch })
+                as Box<dyn ProjectionHandler>)
         }
     };
     let mut spec = ProjectionSpec::new(projection.name.clone(), build);
@@ -96,14 +97,14 @@ impl ProjectionHandler for JsProjection {
         self.rewrite.is_some()
     }
 
-    fn project(&self, run: &mut [Handed<InputVal<'_>>]) -> Handled {
+    fn project(&mut self, run: &mut [Handed<InputVal<'_>>]) -> Handled {
         let inputs =
             run.iter().map(|handed| projecting(&handed.input)).collect::<Result<Vec<_>, _>>()?;
         let answered = callbacks::project(&self.def, self.index, &self.run, &inputs)?;
         Ok(ended(run, answered))
     }
 
-    fn rewrite(&self, run: &mut [Handed<RewrittenVal<'_>>]) -> Handled {
+    fn rewrite(&mut self, run: &mut [Handed<RewrittenVal<'_>>]) -> Handled {
         let Some(rewrite) = &self.rewrite else {
             return Ok(Ok(()));
         };
@@ -128,16 +129,24 @@ fn projecting<'a>(input: &'a InputVal<'_>) -> Result<Projecting<'a>, Fault> {
 }
 
 fn revised<'a>(input: &'a RewrittenVal<'_>) -> Result<Revised<'a>, Fault> {
+    let (before, after, state) = match input.change {
+        RewriteChange::Added { event, state } => {
+            (None, Some(js_of(event, "an event")?), source_state(input.source, state)?)
+        }
+        RewriteChange::Replaced { before, after, state } => (
+            Some(js_of(before, "an event")?),
+            Some(js_of(after, "an event")?),
+            source_state(input.source, state)?,
+        ),
+        RewriteChange::Removed { before } => (Some(js_of(before, "an event")?), None, None),
+    };
     Ok(Revised {
         source: input.source,
         key: input.key,
         route: input.route,
-        before: input.before.map(|event| js_of(event, "an event")).transpose()?,
-        after: input.after.map(|event| js_of(event, "an event")).transpose()?,
-        state: match input.state {
-            Some(state) => source_state(input.source, state)?,
-            None => None,
-        },
+        before,
+        after,
+        state,
         envelope: &input.envelope,
         position: input.position,
     })

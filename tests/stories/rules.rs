@@ -190,7 +190,7 @@ fn an_aggregates_invariant_is_held_at_each_commit() {
     let failure = fails(
         &Story::new()
             .when(Drain { id: "t-1", by: 5 })
-            .then(&Tank::at("t-1"), [TankEvent::Drained { by: 5 }])
+            .then(Tank::at("t-1"), [TankEvent::Drained { by: 5 }])
             .holds_rule("Tank", "NeverBelowZero"),
     );
     assert_eq!(failed_at(&failure), (3, StepKind::Holds, "Tank.NeverBelowZero"));
@@ -206,7 +206,7 @@ fn an_aggregates_transition_is_held_at_each_commit() {
     let failure = fails(
         &Story::new()
             .when(Fill { id: "t-1", by: 12 })
-            .then(&Tank::at("t-1"), [TankEvent::Filled { by: 12 }])
+            .then(Tank::at("t-1"), [TankEvent::Filled { by: 12 }])
             .holds_rule("Tank", "FillsAtMostTen"),
     );
     assert_eq!(failed_at(&failure), (3, StepKind::Holds, "Tank.FillsAtMostTen"));
@@ -222,8 +222,8 @@ fn a_decisions_transition_is_held_at_each_commit() {
     let failure = fails(
         &Story::new()
             .when(Pour { from: "t-1", to: "t-2", by: 12 })
-            .then(&Tank::at("t-1"), [TankEvent::Drained { by: 12 }])
-            .then(&Tank::at("t-2"), [TankEvent::Filled { by: 10 }])
+            .then(Tank::at("t-1"), [TankEvent::Drained { by: 12 }])
+            .then(Tank::at("t-2"), [TankEvent::Filled { by: 10 }])
             .holds_rule("Pour", "PouringKeepsWater"),
     );
     assert_eq!(failed_at(&failure), (4, StepKind::Holds, "Pour.PouringKeepsWater"));
@@ -239,9 +239,9 @@ fn a_model_invariant_is_held_whenever_nothing_is_left_to_react() {
     let failure = fails(
         &Story::new()
             .when(Fill { id: "t-1", by: 10 })
-            .then(&Tank::at("t-1"), [TankEvent::Filled { by: 10 }])
+            .then(Tank::at("t-1"), [TankEvent::Filled { by: 10 }])
             .when(Fill { id: "t-2", by: 6 })
-            .then(&Tank::at("t-2"), [TankEvent::Filled { by: 6 }])
+            .then(Tank::at("t-2"), [TankEvent::Filled { by: 6 }])
             .holds_rule("Tanks", "AtMostFifteenInAll"),
     );
     assert_eq!(failed_at(&failure), (5, StepKind::Holds, "Tanks.AtMostFifteenInAll"));
@@ -257,9 +257,9 @@ fn a_relation_is_held_whenever_nothing_is_left_to_react() {
     let failure = fails(
         &Story::new()
             .when(Fill { id: "t-1", by: 3 })
-            .then(&Tank::at("t-1"), [TankEvent::Filled { by: 3 }])
+            .then(Tank::at("t-1"), [TankEvent::Filled { by: 3 }])
             .when(Fill { id: "t-2", by: 3 })
-            .then(&Tank::at("t-2"), [TankEvent::Filled { by: 3 }])
+            .then(Tank::at("t-2"), [TankEvent::Filled { by: 3 }])
             .holds_rule("Tanks", "NoTwoTanksAtOneLevel"),
     );
     assert_eq!(failed_at(&failure), (5, StepKind::Holds, "Tanks.NoTwoTanksAtOneLevel"));
@@ -275,11 +275,11 @@ fn an_eventually_is_held_once_everything_has_run() {
     let failure = fails(
         &Story::new()
             .when(Fill { id: "t-1", by: 5 })
-            .then(&Tank::at("t-1"), [TankEvent::Filled { by: 5 }])
+            .then(Tank::at("t-1"), [TankEvent::Filled { by: 5 }])
             .when(Drain { id: "t-1", by: 5 })
-            .then(&Tank::at("t-1"), [TankEvent::Drained { by: 5 }])
+            .then(Tank::at("t-1"), [TankEvent::Drained { by: 5 }])
             .clock("2026-01-01T01:00:00.000Z")
-            .then(&Tank::at("t-1"), [TankEvent::Drained { by: 5 }])
+            .then(Tank::at("t-1"), [TankEvent::Drained { by: 5 }])
             .holds_rule("Tanks", "EveryTankEndsEmpty"),
     );
     assert_eq!(failed_at(&failure), (7, StepKind::Holds, "Tanks.EveryTankEndsEmpty"));
@@ -296,9 +296,9 @@ fn a_rule_broken_on_the_way_fails_though_the_end_keeps_it() {
     let failure = fails(
         &Story::new()
             .when(Fill { id: "t-1", by: 12 })
-            .then(&Tank::at("t-1"), [TankEvent::Filled { by: 12 }])
+            .then(Tank::at("t-1"), [TankEvent::Filled { by: 12 }])
             .when(Drain { id: "t-1", by: 12 })
-            .then(&Tank::at("t-1"), [TankEvent::Drained { by: 12 }])
+            .then(Tank::at("t-1"), [TankEvent::Drained { by: 12 }])
             .holds_rule("Tank", "FillsAtMostTen"),
     );
     assert_eq!(failed_at(&failure), (5, StepKind::Holds, "Tank.FillsAtMostTen"));
@@ -314,7 +314,7 @@ fn an_eventually_with_work_still_scheduled_fails_and_says_so() {
     let failure = fails(
         &Story::new()
             .when(Fill { id: "t-1", by: 5 })
-            .then(&Tank::at("t-1"), [TankEvent::Filled { by: 5 }])
+            .then(Tank::at("t-1"), [TankEvent::Filled { by: 5 }])
             .holds_rule("Tanks", "EveryTankEndsEmpty"),
     );
     assert_eq!(failed_at(&failure), (3, StepKind::Holds, "Tanks.EveryTankEndsEmpty"));
@@ -346,7 +346,7 @@ fn an_eventually_with_a_call_waiting_fails_and_says_so() {
 fn a_given_history_that_breaks_a_held_invariant_fails_the_step() {
     let failure = fails(
         &Story::new()
-            .given(&Tank::at("t-1"), [TankEvent::Drained { by: 5 }])
+            .given(Tank::at("t-1"), [TankEvent::Drained { by: 5 }])
             .holds_rule("Tank", "NeverBelowZero"),
     );
     assert_eq!(failed_at(&failure), (2, StepKind::Holds, "Tank.NeverBelowZero"));
@@ -376,7 +376,7 @@ fn a_rule_the_model_does_not_have_fails_the_step() {
 fn a_story_that_enforces_invariants_holds_a_transition() {
     let failure = Story::new()
         .when(Fill { id: "t-1", by: 12 })
-        .then(&Tank::at("t-1"), [TankEvent::Filled { by: 12 }])
+        .then(Tank::at("t-1"), [TankEvent::Filled { by: 12 }])
         .holds_rule("Tank", "FillsAtMostTen")
         .outcome_on(&tanks().enforce_invariants())
         .expect_err("the fill is over ten");
@@ -388,12 +388,12 @@ fn a_story_that_enforces_invariants_holds_a_transition() {
 fn a_story_whose_rules_hold_passes() {
     Story::new()
         .when(Fill { id: "t-1", by: 5 })
-        .then(&Tank::at("t-1"), [TankEvent::Filled { by: 5 }])
+        .then(Tank::at("t-1"), [TankEvent::Filled { by: 5 }])
         .holds_rule("Tank", "NeverBelowZero")
         .holds_rule("Tank", "FillsAtMostTen")
         .holds_rule("Tanks", "AtMostFifteenInAll")
         .clock("2026-01-01T01:00:00.000Z")
-        .then(&Tank::at("t-1"), [TankEvent::Drained { by: 5 }])
+        .then(Tank::at("t-1"), [TankEvent::Drained { by: 5 }])
         .holds_rule("Tanks", "EveryTankEndsEmpty")
         .check_on(&tanks());
 }

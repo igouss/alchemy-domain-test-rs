@@ -1,9 +1,16 @@
-use super::{AggregateList, Decision, DecisionStates, DecisionStep, Log, Reader, Reads, Slot};
+use super::{AggregateList, Decision, DecisionStates, DecisionStep, Log, Reads, Slot, SlotReader};
 use crate::block::Name;
-use crate::dynamic::Val;
-use crate::verify::{RuleId, RuleKind, StepViolation};
+use crate::dynamic::{Fault, Val};
+use crate::verify::{InvariantViolation, RuleId, StepViolation, StepViolationKind};
 use crate::{Aggregate, Block, Command, Cx, Envelope};
 use std::marker::PhantomData;
+
+/// What failed while folding a decision's recorded events onto a single slot.
+#[derive(Debug)]
+pub struct StepFoldError {
+    pub(crate) kind: StepViolationKind,
+    pub(crate) detail: String,
+}
 
 impl<A: Aggregate> Reads for Slot<A> {
     type Keys = String;
@@ -12,11 +19,14 @@ impl<A: Aggregate> Reads for Slot<A> {
     fn aggregates(list: &mut AggregateList) {
         list.add::<A>();
     }
-    fn read(id: String, reader: &mut Reader<'_>) -> Self {
+    fn names(id: String, out: &mut Vec<(Name, String)>) {
+        out.push((Name::of_static(A::NAME), id));
+    }
+    fn read(id: String, reader: &mut SlotReader<'_>) -> Result<Self, Fault> {
         reader.slot(id)
     }
 
-    fn check_invariants(state: &A::State) -> Result<(), StepViolation> {
+    fn check_invariants(state: &A::State) -> Result<(), InvariantViolation> {
         crate::verify::check_invariants::<A>(state)
     }
 
@@ -35,7 +45,7 @@ impl<A: Aggregate> Reads for Slot<A> {
             state: state.clone(),
             version: 0,
             read,
-            log: log.clone(),
+            log: Some(log.clone()),
             aggregate: PhantomData,
         }
     }
@@ -46,7 +56,7 @@ impl<A: Aggregate> Reads for Slot<A> {
         slots_meta: &[(Name, String)],
         now: crate::Timestamp,
         command_id: &str,
-    ) -> Result<(Self, A::State), StepViolation> {
+    ) -> Result<(Self, A::State), StepFoldError> {
         let stream = format!("{}/{}", A::NAME, before.id);
         let my_agg = Name::of_static(A::NAME);
         let mut after = before.state.clone();
@@ -60,28 +70,35 @@ impl<A: Aggregate> Reads for Slot<A> {
             }
             if let Some(event) = val.downcast_ref::<A::Event>() {
                 if let Some(subject) = crate::Message::unsealed(event) {
-                    return Err(StepViolation::new(
-                        RuleId::new(A::NAME, "Unsealed"),
-                        RuleKind::Settles,
-                        format!(
-                            "event {} holds a value for {subject} that was never sealed",
-                            crate::Message::tag(event)
+                    let tag = crate::Message::tag(event).to_string();
+                    return Err(StepFoldError {
+                        kind: StepViolationKind::Unsealed {
+                            block: my_agg,
+                            event: tag.clone(),
+                            subject: subject.to_string(),
+                        },
+                        detail: format!(
+                            "event {tag} holds a value for {subject} that was never sealed"
                         ),
-                        None,
-                    ));
+                    });
                 }
                 seq = seq.saturating_add(1);
                 let envelope = Envelope::new(&before.id, &stream, seq, now, command_id, command_id);
                 after = A::evolve(after, event, &envelope);
             }
         }
-        crate::verify::check_invariants::<A>(&after)?;
+        if let Err(violation) = crate::verify::check_invariants::<A>(&after) {
+            return Err(StepFoldError {
+                kind: StepViolationKind::Invariant(violation.rule),
+                detail: violation.detail,
+            });
+        }
         let slot = Slot {
             id: before.id.clone(),
             state: after.clone(),
             version: seq,
             read: before.read,
-            log: Log::default(),
+            log: None,
             aggregate: PhantomData,
         };
         Ok((slot, after))
@@ -95,11 +112,14 @@ impl<A: Aggregate> Reads for Vec<Slot<A>> {
     fn aggregates(list: &mut AggregateList) {
         list.add::<A>();
     }
-    fn read(ids: Vec<String>, reader: &mut Reader<'_>) -> Self {
+    fn names(ids: Vec<String>, out: &mut Vec<(Name, String)>) {
+        out.extend(ids.into_iter().map(|id| (Name::of_static(A::NAME), id)));
+    }
+    fn read(ids: Vec<String>, reader: &mut SlotReader<'_>) -> Result<Self, Fault> {
         ids.into_iter().map(|id| reader.slot(id)).collect()
     }
 
-    fn check_invariants(states: &Vec<A::State>) -> Result<(), StepViolation> {
+    fn check_invariants(states: &Vec<A::State>) -> Result<(), InvariantViolation> {
         for state in states {
             crate::verify::check_invariants::<A>(state)?;
         }
@@ -128,7 +148,7 @@ impl<A: Aggregate> Reads for Vec<Slot<A>> {
         slots_meta: &[(Name, String)],
         now: crate::Timestamp,
         command_id: &str,
-    ) -> Result<(Self, Vec<A::State>), StepViolation> {
+    ) -> Result<(Self, Vec<A::State>), StepFoldError> {
         let mut slots = Vec::with_capacity(before.len());
         let mut states = Vec::with_capacity(before.len());
         for slot in before {
@@ -150,10 +170,13 @@ macro_rules! tuple_reads {
             fn aggregates(list: &mut AggregateList) {
                 $($r::aggregates(list);)+
             }
-            fn read(($($k,)+): Self::Keys, reader: &mut Reader<'_>) -> Self {
-                ($($r::read($k, reader),)+)
+            fn names(($($k,)+): Self::Keys, out: &mut Vec<(Name, String)>) {
+                $($r::names($k, out);)+
             }
-            fn check_invariants(($($s,)+): &Self::States) -> Result<(), StepViolation> {
+            fn read(($($k,)+): Self::Keys, reader: &mut SlotReader<'_>) -> Result<Self, Fault> {
+                Ok(($($r::read($k, reader)?,)+))
+            }
+            fn check_invariants(($($s,)+): &Self::States) -> Result<(), InvariantViolation> {
                 $($r::check_invariants($s)?;)+
                 Ok(())
             }
@@ -172,7 +195,7 @@ macro_rules! tuple_reads {
                 slots_meta: &[(Name, String)],
                 now: crate::Timestamp,
                 command_id: &str,
-            ) -> Result<(Self, Self::States), StepViolation> {
+            ) -> Result<(Self, Self::States), StepFoldError> {
                 $(let ($a, $as) = $r::fold_step($b, events, slots_meta, now, command_id)?;)+
                 Ok((($($a,)+), ($($as,)+)))
             }
@@ -202,7 +225,7 @@ tuple_reads!(
 /// Check every aggregate's invariants on the starting states of a [`Decision`].
 pub(crate) fn check_decision_invariants_inner<D: Decision>(
     states: &DecisionStates<D>,
-) -> Result<(), StepViolation> {
+) -> Result<(), InvariantViolation> {
     D::Reads::check_invariants(states)
 }
 
@@ -217,17 +240,11 @@ pub(crate) fn check_decision_step_inner<D: Decision>(
     let log = Log::default();
     let mut next_read = 0usize;
     let mut slots_meta = Vec::new();
-    let mut slots =
-        D::Reads::build_step(keys.clone(), states, &log, &mut next_read, &mut slots_meta);
+    let mut slots = D::Reads::build_step(keys, states, &log, &mut next_read, &mut slots_meta);
     let Ok(()) = D::decide(&mut slots, command, cx) else {
         return Ok(None);
     };
     let recorded = log.borrow();
-    let before = {
-        let mut nr = 0usize;
-        let mut sm = Vec::new();
-        D::Reads::build_step(keys, states, &Log::default(), &mut nr, &mut sm)
-    };
     let story = |outcome: &str| {
         format!(
             "Story::new()\n    .clock(\"{}\")\n    // from {states:?}\n    .when({})\n    // {outcome}",
@@ -236,14 +253,16 @@ pub(crate) fn check_decision_step_inner<D: Decision>(
         )
     };
     let (after, after_states) =
-        match D::Reads::fold_step(&before, &recorded, &slots_meta, cx.now(), cx.command_id()) {
+        match D::Reads::fold_step(&slots, &recorded, &slots_meta, cx.now(), cx.command_id()) {
             Ok(pair) => pair,
-            Err(violation) => return Err(violation.with_story(story("broke aggregate rule"))),
+            Err(StepFoldError { kind, detail }) => {
+                return Err(StepViolation { kind, detail, story: story("broke aggregate rule") });
+            }
         };
     if !recorded.is_empty() {
         let events: Vec<Val> = recorded.iter().map(|(_, val)| val.clone()).collect();
         let step = DecisionStep {
-            before: &before,
+            before: &slots,
             after: &after,
             command,
             events: &events,
@@ -253,15 +272,17 @@ pub(crate) fn check_decision_step_inner<D: Decision>(
         for rule in D::transitions() {
             if !(rule.holds)(&step) {
                 let outcome = format!("-> {after_states:?}");
-                return Err(StepViolation::new(
-                    RuleId::new(decision_name, rule.name),
-                    RuleKind::DecisionTransition,
-                    format!(
+                return Err(StepViolation {
+                    kind: StepViolationKind::DecisionTransition(RuleId::new(
+                        decision_name,
+                        rule.name,
+                    )),
+                    detail: format!(
                         "{} went from {states:?} to {after_states:?}",
                         crate::message::value::code(command),
                     ),
-                    Some(story(&outcome)),
-                ));
+                    story: story(&outcome),
+                });
             }
         }
     }

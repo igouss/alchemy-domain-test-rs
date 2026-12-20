@@ -120,12 +120,17 @@ impl Contexts {
     pub(super) fn ways(&self, declared: &[ContextKey]) -> Vec<Vec<Pick>> {
         let mut ways = vec![Vec::new()];
         for at in declared.iter().filter_map(|context| self.at(context)) {
-            ways = (ways.iter())
-                .flat_map(|way: &Vec<Pick>| {
-                    (0..self.0[at].values.len())
-                        .map(move |value| [way.clone(), vec![(at, value)]].concat())
-                })
-                .collect();
+            let count = self.0[at].values.len();
+            let mut next = Vec::with_capacity(ways.len() * count);
+            for way in &ways {
+                for value in 0..count {
+                    let mut extended = Vec::with_capacity(way.len() + 1);
+                    extended.extend_from_slice(way);
+                    extended.push((at, value));
+                    next.push(extended);
+                }
+            }
+            ways = next;
         }
         ways
     }

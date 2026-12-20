@@ -3,7 +3,10 @@
 
 mod rule;
 
-pub use rule::{Answered, Breach, Rule, RuleKind, Sequence, Standing};
+pub use rule::{
+    Answered, Breach, BuiltinRule, HoldOutcome, NamedRuleKind, Rule, RuleKind, RuleSubject,
+    Sequence, Standing,
+};
 
 use super::RuleId;
 use super::builder::Injected;
@@ -80,7 +83,7 @@ impl Report {
     /// The rule of that id.
     #[must_use]
     pub fn rule(&self, id: &RuleId) -> Option<&Rule> {
-        self.rules.iter().find(|rule| rule.id.as_ref() == Some(id))
+        self.rules.iter().find(|rule| rule.id() == Some(id))
     }
 
     /// How many sequences were run: short ones and walks.
@@ -132,8 +135,8 @@ impl fmt::Display for Report {
         match &self.ran {
             Ran::Model { relocked, faults, repeated } => {
                 for rule in &self.rules {
-                    let (mark, standing) = rule.standing.shown();
-                    let (title, seen) = (rule.title(), rule.seen);
+                    let (mark, standing) = rule.standing().shown();
+                    let (title, seen) = (rule.title(), rule.seen());
                     writeln!(f, "  {mark} {title}: {standing}, looked at {seen} times")?;
                 }
                 if !relocked.is_empty() {
@@ -165,8 +168,8 @@ impl fmt::Display for Report {
             }
             Ran::Driver(searched) => {
                 for rule in &self.rules {
-                    let (mark, standing) = rule.standing.shown();
-                    let (title, seen) = (rule.title(), many(rule.seen, "time"));
+                    let (mark, standing) = rule.standing().shown();
+                    let (title, seen) = (rule.title(), many(rule.seen(), "time"));
                     writeln!(f, "  {mark} {title}: {standing}, looked at {seen}")?;
                 }
                 let depth = match searched.depth {
@@ -239,7 +242,7 @@ impl fmt::Display for NotVerified {
 impl std::error::Error for NotVerified {}
 
 pub(super) fn broken(rule: &Rule) -> Vec<String> {
-    let Some(breach) = &rule.breach else { return Vec::new() };
+    let Some(breach) = rule.breach() else { return Vec::new() };
     let mut lines = vec![format!("{} is broken: {}", rule.title(), breach.detail())];
     lines.push(format!("  The sequence that breaks it, {}as a story:", unreplayed(breach)));
     lines.extend(story_lines(breach.sequence().steps(), "    "));

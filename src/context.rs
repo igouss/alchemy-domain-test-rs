@@ -225,7 +225,7 @@ impl<T: RequestContext, W: 'static> CarriesFor<(), W> for Computed<T> {
 
 /// A request context a command or a query declares.
 /// See [the module's example](crate::context#examples).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ContextKey {
     pub(crate) key: Key,
 }
@@ -238,10 +238,19 @@ impl ContextKey {
     }
 
     /// Its name as a failure shows it: `CurrentActor`.
-    pub(crate) fn name(&self) -> &Name {
-        &self.key.name
+    #[must_use]
+    pub fn name(&self) -> &Name {
+        self.key.name()
     }
 }
+
+impl fmt::Display for ContextKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "missing request context {}", self.key.name())
+    }
+}
+
+impl std::error::Error for ContextKey {}
 
 pub(crate) fn unprovided<'k>(
     declared: &'k [ContextKey],

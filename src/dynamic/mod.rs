@@ -22,7 +22,7 @@ mod view;
 
 pub(crate) use aggregate::{AggregateSpec, CommandSpec, StepVal, TransitionSpec};
 pub(crate) use aggregate::{UndeclaredEvent, Unstorable};
-pub(crate) use decision::{DecisionSpec, Log, ReadsVal, SlotVal};
+pub(crate) use decision::{DecisionSpec, ReadsVal, RecordedOutcome, SlotVal};
 pub(crate) use declared::{Tags, UndeclaredDecision, UnreadRecord};
 pub use fault::Fault;
 pub(crate) use key::Key;
@@ -30,19 +30,20 @@ pub(crate) use model::{ModelSpec, Related};
 pub(crate) use policy::{PolicyHandler, PolicySourceSpec, PolicySpec, Reaction, TriggerVal};
 pub(crate) use projection::{
     EntryVal, Handed, Handled, InputVal, ProjectionHandler, ProjectionSourceSpec, ProjectionSpec,
-    RewrittenVal, Stopped, StreamSpec, each,
+    RewrittenVal, Stopped, StreamDef, StreamSpec, each,
 };
 pub(crate) use query::{
     AnswerPage, BuiltQuery, PageSizes, PageVal, PagedQueryHandler, QueryHandler, QuerySpec, Wait,
+    WaitKind,
 };
-pub(crate) use read::{ReadGuard, Validate};
+pub(crate) use read::{ReadGuard, Validate, ValidatedRead};
 pub(crate) use rewrite::{BatchVal, CompactionHandler, CompactionSpec, Listing, RewriteSpec};
 pub(crate) use saga::{
     OperationAdapter, OperationKey, OperationRef, SagaHandler, SagaRun, SagaSpec,
 };
 pub(crate) use time::Advance;
 pub(crate) use val::Val;
-pub(crate) use view::{DeliveryVal, FoldVal, ViewSourceSpec, ViewSpec};
+pub(crate) use view::{DeliveryVal, FoldVal, ViewDef, ViewSourceSpec, ViewSpec};
 
 pub(crate) use crate::runtime::EmissionVal;
 pub(crate) use crate::story::report::Halt;

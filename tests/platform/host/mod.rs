@@ -74,7 +74,7 @@ impl Bank {
 
     /// An account's stored events, as `(seq, event)`.
     fn stored(&self, id: &str) -> Vec<(u64, AccountEvent)> {
-        (self.host.events(&Account::at(id)).unwrap().into_iter())
+        (self.host.events(Account::at(id)).unwrap().into_iter())
             .map(|stored| (stored.seq, stored.event))
             .collect()
     }

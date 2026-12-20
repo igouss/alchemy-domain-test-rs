@@ -15,7 +15,7 @@ pub enum NotInModel {
     /// The model has no block of that kind and name.
     Absent {
         /// The model's name.
-        model: String,
+        model: Name,
         /// The block named: its kind, and a name no block of the kind has.
         block: BlockRef,
     },
@@ -23,14 +23,14 @@ pub enum NotInModel {
     /// the one named.
     OtherType {
         /// The model's name.
-        model: String,
+        model: Name,
         /// The block named: its kind, and the name the model's block and the one named share.
         block: BlockRef,
     },
     /// Nothing in the model decides the command.
     Undecided {
         /// The model's name.
-        model: String,
+        model: Name,
         /// The command nothing decides.
         command: Name,
     },
@@ -315,7 +315,7 @@ impl fmt::Display for DefinitionProblem {
 #[non_exhaustive]
 pub struct DefinitionError {
     /// The name of the model refused.
-    pub model: String,
+    pub model: Name,
     /// Each problem `build` found in its declaration.
     pub problems: Vec<DefinitionProblem>,
 }

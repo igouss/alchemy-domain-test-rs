@@ -22,7 +22,7 @@ fn overspending() -> Story<WhiteBox, impl Sized> {
 #[test]
 fn without_the_option_a_command_may_break_an_invariant() {
     overspending()
-        .state_is(&Purse::at("p-1"), |purse| purse.balance == -20)
+        .state_is(Purse::at("p-1"), |purse| purse.balance == -20)
         .check_on(&InMemory::new(purses()));
 }
 

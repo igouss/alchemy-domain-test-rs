@@ -33,8 +33,10 @@
 //! # use alchemy_domain_test::story::{AsProvided, Probe, Violation};
 //! # use bank_domain::*;
 //! use alchemy_domain_test::story::{Probing, ScriptStep};
-//! use alchemy_domain_test::verify::{Breach, Found, NotVerified, Report, Rule, RuleId, RuleKind};
-//! use alchemy_domain_test::verify::{Sequence, Standing};
+//! use alchemy_domain_test::verify::{
+//!     Breach, BuiltinRule, Found, HoldOutcome, NamedRuleKind, NotVerified, Report, Rule, RuleId,
+//!     RuleKind, RuleSubject, Sequence, Standing,
+//! };
 //!
 //! #[story]
 //! async fn at_most_forty(probe: &mut Probe<'_, AsProvided>) -> Result<(), Violation> {
@@ -59,15 +61,25 @@
 //!         .expect_err("a deposit of 50 breaks it");
 //!
 //!     let report: &Report = failed.report();
+//!     assert!(report.rules().iter().any(|rule| matches!(
+//!         rule,
+//!         Rule::Hold { subject: RuleSubject::Builtin(BuiltinRule::SystemNeverDies), .. }
+//!     )));
 //!     let rule: &Rule = (report.rules().iter())
 //!         .find(|rule| rule.standing() == Standing::Broken)
 //!         .expect("the rule broken");
-//!     let id: &RuleId = rule.id().expect("an invariant's name");
+//!     let Rule::Hold {
+//!         subject: RuleSubject::Named { id, kind: NamedRuleKind::Invariant },
+//!         outcome: HoldOutcome::Broken { breach, .. },
+//!     } = rule
+//!     else {
+//!         unreachable!("an invariant broke");
+//!     };
+//!     let (id, breach): (&RuleId, &Breach) = (id, breach);
 //!     assert_eq!((rule.kind(), id.to_string()), (RuleKind::Invariant, "AtMostForty".to_string()));
-//!     let breach: &Breach = rule.breach().expect("its breach");
 //!     assert_eq!((breach.found(), breach.commands()), (Found::Searched, 2));
 //!     // The steps of a story that does it again, ending with the check that fails.
-//!     let Sequence::Driver(steps) = breach.sequence() else { unreachable!("a driver's") };
+//!     let Sequence::Driver { steps, .. } = breach.sequence() else { unreachable!("a driver's") };
 //!     let Some(ScriptStep::Holds { name, probing }) = steps.last() else { unreachable!("a check") };
 //!     assert_eq!((name.as_str(), *probing), ("AtMostForty", Probing::AsProvided));
 //!     println!("{}", breach.sequence());
@@ -100,16 +112,17 @@ mod tests;
 mod trace;
 
 pub use builder::{Action, Injected, OfModel};
-pub use driver::OfDriver;
+pub use driver::{NoReference, OfDriver, WithReference};
 pub use lock::LockMode;
 pub use report::{
-    Answered, Breach, NotVerified, RepeatedCall, Report, Rule, RuleKind, Sequence, Standing,
+    Answered, Breach, BuiltinRule, HoldOutcome, NamedRuleKind, NotVerified, RepeatedCall, Report,
+    Rule, RuleKind, RuleSubject, Sequence, Standing,
 };
 pub use rule_id::RuleId;
 pub use search::Found;
 pub use step::{
-    StepViolation, check_aggregate_step, check_aggregate_step_catching, check_compaction_step,
-    check_compaction_step_catching, check_decision_invariants, check_decision_step,
-    check_decision_step_catching, check_invariants, check_rewrite_step,
-    check_rewrite_step_catching,
+    InvariantViolation, StepViolation, StepViolationKind, check_aggregate_step,
+    check_aggregate_step_catching, check_compaction_step, check_compaction_step_catching,
+    check_decision_invariants, check_decision_step, check_decision_step_catching, check_invariants,
+    check_rewrite_step, check_rewrite_step_catching,
 };

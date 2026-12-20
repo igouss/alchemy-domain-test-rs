@@ -1,24 +1,14 @@
 use crate::dynamic::Val;
-use crate::runtime::{Cause, Run};
-use crate::story::{Carried, Expected, ExpectedEvents, Sending, Step, StreamId, summarize_all};
+use crate::story::{
+    Carried, ClientStep, Expected, ExpectedEvents, ModelStep, Sending, Step, StreamId,
+};
 use std::rc::Rc;
 
 use super::DynStory;
 
 impl DynStory {
     pub(in crate::story) fn given_on(self, stream: StreamId, events: Vec<Val>) -> Self {
-        let shown = events.clone();
-        let id = stream.stream.key().to_string();
-        self.step(Step::Given {
-            stream,
-            shown: Rc::new(move |dialect| summarize_all(dialect, &shown, "nothing new")),
-            commit: Rc::new(move |run: &Run, aggregate| {
-                let mut inner = run.state_mut();
-                let given = Cause::untraced("given");
-                inner.commit(&run.setup, aggregate, &id, &events, &given)?;
-                Ok(inner.instance(aggregate, &id).map_or(0, |instance| instance.events.len()))
-            }),
-        })
+        self.step(Step::Model(ModelStep::Given { stream, events }))
     }
 
     pub(in crate::story) fn sending(
@@ -27,20 +17,32 @@ impl DynStory {
         command_id: Option<String>,
         carried: Option<Carried>,
     ) -> Self {
-        self.step(Step::When { command, command_id, carried })
+        let step = match (command_id, carried) {
+            (None, None) => Step::Client(ClientStep::When { command, carried: None }),
+            (None, Some(Carried::Value(carried))) => {
+                Step::Client(ClientStep::When { command, carried: Some(carried) })
+            }
+            (None, Some(Carried::Computed(carried))) => {
+                Step::Model(ModelStep::WhenComputed { command, carried })
+            }
+            (Some(command_id), carried) => {
+                Step::Model(ModelStep::WhenAs { command, command_id, carried })
+            }
+        };
+        self.step(step)
     }
 
     pub(in crate::story) fn then_on(self, stream: StreamId, events: Vec<Expected<Val>>) -> Self {
-        self.step(Step::Then { stream, events: Rc::new(ExpectedEvents(events)) })
+        self.step(Step::Model(ModelStep::Then { stream, events: Rc::new(ExpectedEvents(events)) }))
     }
 
     /// The last command (or query) was rejected with exactly this rejection.
     pub(crate) fn rejected(self, rejection: Val) -> Self {
-        self.step(Step::Rejected { rejection })
+        self.step(Step::Client(ClientStep::Rejected { rejection }))
     }
 
     /// The last command's reply.
     pub(crate) fn replied(self, reply: Val) -> Self {
-        self.step(Step::Replied { reply })
+        self.step(Step::Client(ClientStep::Replied { reply }))
     }
 }

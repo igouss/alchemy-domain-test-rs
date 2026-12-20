@@ -29,11 +29,11 @@ fn the_clock_never_moves_back() {
     let failed = Story::new()
         .clock("2026-01-02T00:00:00Z")
         .when(Increment { id: "c-1", by: 1 })
-        .then(&Counter::at("c-1"), [CounterEvent::Incremented { by: 1, total: 1 }])
+        .then(Counter::at("c-1"), [CounterEvent::Incremented { by: 1, total: 1 }])
         .clock("2026-01-01T12:00:00Z")
         .outcome_on(&counters())
         .expect_err("it is already the 2nd");
-    assert_eq!(failed.step(), 4);
+    assert_eq!(failed.step(), Some(4));
     assert_eq!(
         failed.reason(),
         "Clock: the clock cannot move back, from 2026-01-02T00:00:00.000Z to 2026-01-01T12:00:00.000Z"
@@ -47,7 +47,7 @@ fn the_clock_never_moves_back() {
 fn a_command_at_the_start_time_keeps_the_clock_from_moving_before_it() {
     let failed = Story::new()
         .when(Increment { id: "c-1", by: 1 })
-        .then(&Counter::at("c-1"), [CounterEvent::Incremented { by: 1, total: 1 }])
+        .then(Counter::at("c-1"), [CounterEvent::Incremented { by: 1, total: 1 }])
         .clock("2025-12-31T00:00:00Z")
         .outcome_on(&counters())
         .expect_err("the command ran at the start time");
@@ -65,7 +65,7 @@ fn the_first_clock_step_may_set_any_time_and_the_same_time_again() {
         .provide(Operator("sam"))
         .clock("2025-06-01T00:00:00Z")
         .when(Increment { id: "c-1", by: 1 })
-        .then(&Counter::at("c-1"), [CounterEvent::Incremented { by: 1, total: 1 }])
+        .then(Counter::at("c-1"), [CounterEvent::Incremented { by: 1, total: 1 }])
         .clock("2025-06-01T00:00:00Z")
         .check_on(&counters());
 }
@@ -92,7 +92,7 @@ fn advance_moves_the_clock_forward_by_a_duration() {
 fn a_clock_step_that_is_not_a_time_fails() {
     let story = Story::new().clock("tomorrow");
     let failed = story.outcome_on(&counters()).expect_err("tomorrow is no time");
-    assert_eq!(failed.step(), 1);
+    assert_eq!(failed.step(), Some(1));
     assert_eq!(failed.reason(), "Clock: tomorrow is not a time");
     assert_snapshot!("a_clock_step_that_is_not_a_time_fails", failed.to_string());
     assert_eq!(story.to_string(), "Story::new()\n    .clock(\"tomorrow\")");

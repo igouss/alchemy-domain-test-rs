@@ -20,8 +20,8 @@ fn a_command_sent_again_under_its_id_answers_its_first_receipt() {
     assert_eq!(again.commits, first.commits);
     assert_eq!(again.events_of(Account), first.events_of(Account));
     // Applied once.
-    assert_eq!(host.version(&Account::at("a-1")).unwrap(), 2);
-    assert_eq!(host.state(&Account::at("a-1")).unwrap().balance, 100);
+    assert_eq!(host.version(Account::at("a-1")).unwrap(), 2);
+    assert_eq!(host.state(Account::at("a-1")).unwrap().balance, 100);
 }
 
 #[test]
@@ -40,7 +40,7 @@ fn another_command_under_a_used_id_is_refused_and_not_applied() {
         error.to_string(),
         "CommandIdReused: the command id d-1 was sent before with another command"
     );
-    assert_eq!(host.state(&Account::at("a-1")).unwrap().balance, 100);
+    assert_eq!(host.state(Account::at("a-1")).unwrap().balance, 100);
 }
 
 #[test]
@@ -55,7 +55,7 @@ fn an_id_the_host_derived_is_refused_to_another_command() {
         error.to_string(),
         "CommandIdReused: the command id host:1 was sent before with another command"
     );
-    assert_eq!(host.state(&Account::at("a-1")).unwrap().balance, 100);
+    assert_eq!(host.state(Account::at("a-1")).unwrap().balance, 100);
 }
 
 /// Upstream: Rewrite.test.ts.
@@ -71,7 +71,7 @@ fn a_command_sent_again_after_a_rewrite_answers_with_its_events_as_they_are_now(
         vec![AccountEvent::Opened { customer_id: "c-9", owner: "Alex" }]
     );
     let forget = ForgetOwner { customer_id: "c-9" };
-    host.rewrite(&Account::at("a-9"), forget).unwrap();
+    host.rewrite(Account::at("a-9"), forget).unwrap();
     let again = host.send_with(open, SendOptions::id("open-a-9")).unwrap();
     assert_eq!(again.commits, first.commits);
     assert_eq!(
@@ -89,7 +89,7 @@ fn a_command_whose_events_a_rewrite_removed_answers_with_none() {
         host.send_with(Note { id: "a-1", text: "a third" }, SendOptions::id("note-3")).unwrap();
     assert_eq!(noted.events_of(Account).len(), 1);
     let forget = ForgetOwner { customer_id: "c-1" };
-    host.rewrite(&Account::at("a-1"), forget).unwrap();
+    host.rewrite(Account::at("a-1"), forget).unwrap();
     let again =
         host.send_with(Note { id: "a-1", text: "a third" }, SendOptions::id("note-3")).unwrap();
     assert_eq!(again.commits, noted.commits);

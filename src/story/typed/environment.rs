@@ -7,10 +7,13 @@ use crate::RequestContext;
 use crate::Story;
 use crate::block::Name;
 use crate::context::{CarriesFor, Computed, Context, Provided};
-use crate::dynamic::{Advance, Key};
+use crate::dynamic::Advance;
 use crate::message::short_type_names;
 use crate::model::Services;
-use crate::story::{Carried, Carries, Computes, NotProvided, Provider, Sent, Step, WhiteBox};
+use crate::story::{
+    Carried, ClientStep, ComputedCarry, Computes, ModelStep, NotProvided, Sent, StaticCarry, Step,
+    WhiteBox,
+};
 use crate::time::ClockAt;
 use std::error::Error;
 use std::marker::PhantomData;
@@ -45,39 +48,6 @@ impl<X> Carrying<X> {
         match self {
             Carrying::Value(carrier) => carrier.carried_for(),
             Carrying::Computed(_) => Services::default(),
-        }
-    }
-}
-
-/// What a typed story carries from here on, instead of what it carried before.
-enum Provision {
-    /// What its type says ([`Story::provide`]): its steps take what they declare of it.
-    Value {
-        /// What it gives a step that declares nothing, provided.
-        contexts: Services,
-        shown: String,
-    },
-    /// What its `provide_with` computes at each `when`: the `when` computes it.
-    Computed,
-}
-
-impl Carries for Provision {
-    fn computed(&self) -> bool {
-        matches!(self, Provision::Computed)
-    }
-
-    fn carry(&self, provided: &mut Services, computed: &mut Vec<(Key, Provider)>) {
-        computed.clear();
-        *provided = match self {
-            Provision::Value { contexts, .. } => contexts.clone(),
-            Provision::Computed => Services::default(),
-        };
-    }
-
-    fn shown(&self) -> Option<&str> {
-        match self {
-            Provision::Value { shown, .. } => Some(shown),
-            Provision::Computed => None,
         }
     }
 }
@@ -153,10 +123,10 @@ impl<R, L, X> Story<R, L, X> {
         let carrier = Rc::new(carrier);
         let shown = carrier.shown();
         let contexts = carrier.clone().contexts(Services::default());
-        let carry = Step::Carry {
+        let carry = Step::Client(ClientStep::Carry {
             carrier: carrier_name::<T>(),
-            carries: Rc::new(Provision::Value { contexts, shown }),
-        };
+            carry: StaticCarry { contexts, replace_shown: Some(shown) },
+        });
         Story {
             steps: self.steps.step(carry),
             carried: Carrying::Value(carrier),
@@ -186,7 +156,10 @@ impl<R, L, X> Story<R, L, X> {
         make: impl Fn(&Sent<'_>) -> Result<T, Box<dyn Error + Send + Sync>> + 'static,
     ) -> Story<WhiteBox, L, Computed<T>> {
         let carrier = carrier_name::<T>();
-        let carry = Step::Carry { carrier: carrier.clone(), carries: Rc::new(Provision::Computed) };
+        let carry = Step::Model(ModelStep::Carry {
+            carrier: carrier.clone(),
+            carry: ComputedCarry { overlay: None },
+        });
         let make = Rc::new(move |sent: &Sent<'_>| {
             make(sent).map(Computed).map_err(|why| NotProvided::new(carrier.clone(), why))
         });

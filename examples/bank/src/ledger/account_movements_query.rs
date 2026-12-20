@@ -50,7 +50,7 @@ impl AnswersPages<AccountMovements> for LedgerMovements {
         // which account, nor its rows.
         ask.annotate("query.take", page.take);
         if let (CurrentActor::Customer(caller), AccountState::Open(open)) =
-            (ask.context(), ask.world().state(&Account::at(&input.account)))
+            (ask.context(), ask.world().state(Account::at(&input.account)))
             && *caller != open.customer_id
         {
             return Exit::Failure(NotYourAccount { account: input.account.clone() });

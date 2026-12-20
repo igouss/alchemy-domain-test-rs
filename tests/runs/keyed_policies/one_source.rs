@@ -188,8 +188,8 @@ fn fanned(keyed: bool) -> (InMemory, Story<WhiteBox, After<BookTwo>>) {
     let booked = BookingEvent::Booked { org: "acme", guest: None };
     let story = Story::new()
         .when(BookTwo { org: "acme" })
-        .then(&Booking::at("b-1"), [booked.clone()])
-        .then(&Booking::at("b-2"), [booked])
+        .then(Booking::at("b-1"), [booked.clone()])
+        .then(Booking::at("b-2"), [booked])
         .then(
             &acme,
             [
@@ -263,14 +263,14 @@ fn one_instances_triggers_run_in_order_by_default() {
     Story::new()
         .when(BookTwo { org: "acme" })
         .then(
-            &Booking::at("b-1"),
+            Booking::at("b-1"),
             [
                 BookingEvent::Booked { org: "acme", guest: Some("first") },
                 BookingEvent::Booked { org: "acme", guest: Some("second") },
             ],
         )
         .then(
-            &Feed::at("acme"),
+            Feed::at("acme"),
             [
                 FeedEvent::Noted { booking: "two", route: None },
                 noted("first", "guest"),

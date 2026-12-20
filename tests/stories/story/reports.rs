@@ -24,7 +24,7 @@ fn a_failed_then_reports_every_step_and_the_events_so_far() {
         .replied(Total { total: 6 })
         .outcome_on(&counters())
         .expect_err("it was incremented by 3");
-    assert_eq!(failed.step(), 4);
+    assert_eq!(failed.step(), Some(4));
     assert_eq!(
         failed.reason(),
         "Then: on Counter/c-1\n  expected [CounterEvent::Incremented { by: 4, total: 6 }]\n  actual   [CounterEvent::Incremented { by: 3, total: 5 }]"
@@ -57,7 +57,7 @@ fn an_unasserted_rejection_is_marked_on_its_command() {
         .then_nothing(&c1)
         .outcome_on(&counters())
         .expect_err("TooBig is not asserted");
-    assert_eq!(failed.step(), 2);
+    assert_eq!(failed.step(), Some(2));
     assert_eq!(failed.steps()[2].status, StepStatus::NotRun);
     assert_snapshot!("an_unasserted_rejection_is_marked_on_its_command", failed.to_string());
 }
@@ -101,12 +101,12 @@ fn a_failed_policy_is_marked_on_the_step_that_ran_it() {
         .when(Increment { id: "c-1", by: 1 })
         .when(Cap { id: "c-1" })
         .then(
-            &Counter::at("c-1"),
+            Counter::at("c-1"),
             [CounterEvent::Incremented { by: 1, total: 1 }, CounterEvent::Capped],
         )
         .outcome_on(&breaks)
         .expect_err("Boom died");
-    assert_eq!(failed.step(), 2);
+    assert_eq!(failed.step(), Some(2));
     assert_eq!(
         failed.reason(),
         "a policy or projection failed: policy Boom ← Capped (Counter/c-1#2) died: boom"
@@ -119,12 +119,12 @@ fn a_failed_policy_is_marked_on_the_step_that_ran_it() {
 #[story]
 fn fails_on_a_committed_event_no_step_asserts() {
     let failed = Story::new()
-        .given(&Counter::at("c-1"), [CounterEvent::Incremented { by: 2, total: 2 }])
+        .given(Counter::at("c-1"), [CounterEvent::Incremented { by: 2, total: 2 }])
         .when(Increment { id: "c-1", by: 3 })
         .replied(Total { total: 5 })
         .outcome_on(&counters())
         .expect_err("Incremented is not asserted");
-    assert_eq!(failed.step(), 3);
+    assert_eq!(failed.step(), None);
     assert_eq!(
         failed.reason(),
         "committed events no step asserts (assert them with then): Counter/c-1: CounterEvent::Incremented { by: 3, total: 5 } (from step 2)"
@@ -137,11 +137,11 @@ fn fails_on_a_committed_event_no_step_asserts() {
 #[story]
 fn fails_on_the_events_after_the_ones_a_then_names() {
     let failed = Story::new()
-        .given(&Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
+        .given(Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
         .when(Increment { id: "c-1", by: 6 })
         .call(Check { total: 16 })
         .succeed::<Check>(Approved { ok: true })
-        .then(&Counter::at("c-1"), [CounterEvent::Incremented { by: 6, total: 16 }])
+        .then(Counter::at("c-1"), [CounterEvent::Incremented { by: 6, total: 16 }])
         .outcome_on(&counters())
         .expect_err("Capped is not asserted");
     assert_eq!(
@@ -156,7 +156,7 @@ fn fails_on_the_events_after_the_ones_a_then_names() {
 fn fails_on_events_a_policy_commits_on_a_stream_no_step_names() {
     let failed = Story::new()
         .when(MakeMove { id: "m-1", from: "c-1", to: "c-2", amount: 30 })
-        .then(&Move::at("m-1"), [MoveEvent::Moved { from: "c-1", to: "c-2", amount: 30 }])
+        .then(Move::at("m-1"), [MoveEvent::Moved { from: "c-1", to: "c-2", amount: 30 }])
         .outcome_on(&counters())
         .expect_err("Capped is not asserted");
     assert_eq!(
@@ -181,6 +181,6 @@ fn then_nothing_fails_on_an_event_committed_on_its_stream() {
         .then_nothing(&c1)
         .outcome_on(&counters())
         .expect_err("the increment committed an event");
-    assert_eq!(failed.step(), 2);
+    assert_eq!(failed.step(), Some(2));
     assert_snapshot!("then_nothing_fails_on_an_event_committed_on_its_stream", failed.to_string());
 }

@@ -56,9 +56,9 @@ fn provide_with_sees_the_command_and_the_instances_it_is_for() {
             Ok(Operator(format!("{}@{}", sent.command, ids.join(","))))
         })
         .when(ResetCounter { id: "c-1" })
-        .then(&Counter::at("c-1"), [CounterEvent::WasReset { by: "ResetCounter@c-1" }])
+        .then(Counter::at("c-1"), [CounterEvent::WasReset { by: "ResetCounter@c-1" }])
         .when(ResetCounter { id: "c-2" })
-        .then(&Counter::at("c-2"), [CounterEvent::WasReset { by: "ResetCounter@c-2" }])
+        .then(Counter::at("c-2"), [CounterEvent::WasReset { by: "ResetCounter@c-2" }])
         .check_on(&counters());
 }
 
@@ -71,7 +71,7 @@ fn provide_with_gives_each_instance_its_own_caller() {
             Ok(Operator(if sent.targets[0].key() == "c-1" { "sam" } else { "guest" }.into()))
         })
         .when(ResetCounter { id: "c-1" })
-        .then(&Counter::at("c-1"), [CounterEvent::WasReset { by: "sam" }])
+        .then(Counter::at("c-1"), [CounterEvent::WasReset { by: "sam" }])
         .when(ResetCounter { id: "c-2" })
         .rejected(NotAnOperator)
         .check_on(&counters());
@@ -83,11 +83,11 @@ fn provide_with_gives_each_instance_its_own_caller() {
 fn provide_with_that_fails_fails_the_when_it_was_computed_for() {
     let failed = Story::new()
         .provide_with(|_| Err::<Operator, _>("no session".into()))
-        .given(&Counter::at("c-1"), [CounterEvent::Incremented { by: 1, total: 1 }])
+        .given(Counter::at("c-1"), [CounterEvent::Incremented { by: 1, total: 1 }])
         .when(ResetCounter { id: "c-1" })
         .outcome_on(&counters())
         .expect_err("no operator could be provided");
-    assert_eq!(failed.step(), 3);
+    assert_eq!(failed.step(), Some(3));
     assert_eq!(failed.reason(), "When: Operator could not be provided: no session");
 }
 
@@ -114,7 +114,7 @@ fn a_failed_story_shows_a_provide_with_step_as_computed_at_each_when() {
     let failed = Story::new()
         .provide_with(|_| Ok(Operator("sam".into())))
         .when(ResetCounter { id: "c-1" })
-        .then(&Counter::at("c-1"), [CounterEvent::WasReset { by: "alex" }])
+        .then(Counter::at("c-1"), [CounterEvent::WasReset { by: "alex" }])
         .outcome_on(&counters())
         .expect_err("sam reset it");
     assert_eq!(failed.steps()[0].summary, "Operator = (computed at each when)");
@@ -189,10 +189,10 @@ fn verify_tries_each_value_of_a_context_and_its_story_provides_each() {
     let pasted = Story::new()
         .provide(Operator("sam"))
         .when(Pass)
-        .then(&Baton::at("b-1"), [BatonEvent::Passed { by: "sam" }])
+        .then(Baton::at("b-1"), [BatonEvent::Passed { by: "sam" }])
         .provide(Operator("guest"))
         .when(Pass)
-        .then(&Baton::at("b-1"), [BatonEvent::Passed { by: "guest" }])
+        .then(Baton::at("b-1"), [BatonEvent::Passed { by: "guest" }])
         .holds_rule("Baton", "OneOperatorPassesIt");
     assert_eq!([pasted.to_string()], printed_stories(not.message()).as_slice());
     let failure = pasted.outcome_on(&relay).expect_err("guest passes it after sam");

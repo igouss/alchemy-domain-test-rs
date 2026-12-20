@@ -17,7 +17,7 @@ use std::fmt;
 /// died, or a view or projection that broke its declaration. The host goes
 /// on; its embedder reads them with [`failures`](super::Host::failures).
 /// See [the module's example](crate::host#examples).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Failure(pub(crate) runtime::Failure);
 
 impl fmt::Display for Failure {
@@ -158,7 +158,27 @@ impl<R: fmt::Debug> fmt::Display for HostError<R> {
     }
 }
 
-impl<R: fmt::Debug> std::error::Error for HostError<R> {}
+impl<R: fmt::Debug> std::error::Error for HostError<R> {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            HostError::NotInModel(err) => Some(err),
+            HostError::Defect(err) | HostError::Died(err) => Some(err),
+            HostError::Faulted(err) => Some(err),
+            HostError::Refused(err) => Some(err),
+            HostError::CommandIdReused(err) => Some(err),
+            HostError::InvariantBroken(err) => Some(err),
+            HostError::Lossy(err) => Some(err),
+            HostError::Unscheduled(err) => Some(err),
+            HostError::Rejected(_)
+            | HostError::Interrupted
+            | HostError::DidNotSettle
+            | HostError::Reentered
+            | HostError::ClockMovedBack { .. }
+            | HostError::NeverRan { .. }
+            | HostError::Untaken { .. } => None,
+        }
+    }
+}
 
 impl Unbuilt {
     pub(crate) fn host<R>(self) -> HostError<R> {

@@ -98,7 +98,7 @@ fn checks() -> InMemory {
 fn a_step_s_external_system_call_waits_until_the_story_answers_it() {
     Story::new()
         .when(request(40))
-        .then(&t1(), [requested(40)])
+        .then(t1(), [requested(40)])
         .saga(Screen, "t-1", SagaStatus::Running)
         .call(Check { wallet: "alice" })
         .succeed::<Check>(Checked { clear: false })
@@ -112,7 +112,7 @@ fn a_step_s_external_system_call_waits_until_the_story_answers_it() {
 fn a_step_s_external_system_call_fails_with_the_operation_s_declared_error() {
     Story::new()
         .when(request(40))
-        .then(&t1(), [requested(40)])
+        .then(t1(), [requested(40)])
         .call(Check { wallet: "alice" })
         .fail::<Check>(SanctionsDown)
         .saga(Screen, "t-1", SagaStatus::Rejected(ScreenRefused::ScreeningUnavailable))
@@ -125,7 +125,7 @@ fn a_step_s_external_system_call_fails_with_the_operation_s_declared_error() {
 fn a_step_s_external_system_call_that_dies_kills_the_saga() {
     Story::new()
         .when(request(40))
-        .then(&t1(), [requested(40)])
+        .then(t1(), [requested(40)])
         .call_as("t-1", Check { wallet: "alice" })
         .die_as::<Check>("t-1", "socket closed")
         .saga(Screen, "t-1", SagaExpected::Died)
@@ -138,7 +138,7 @@ fn a_step_s_external_system_call_that_dies_kills_the_saga() {
 fn a_saga_that_dies_reads_as_died() {
     Story::new()
         .when(request_with_approval(40))
-        .then(&t1(), [requested_with_approval(40)])
+        .then(t1(), [requested_with_approval(40)])
         .saga(Explode, "t-1", SagaExpected::Died)
         .check_on(&checks());
 }

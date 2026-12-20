@@ -3,7 +3,7 @@
 use crate::Defect;
 use crate::block::Name;
 use crate::dynamic::{Key, Val};
-use crate::runtime::{RunKey, RunStatus, SignalKey, Starting, start};
+use crate::runtime::{RunKey, SagaEntry, SagaOutcome, SignalKey, Starting, start};
 use crate::saga::{Saga, SagaStatus, Signal, saga_ended, saga_status};
 use crate::telemetry::SpanContext;
 use std::future::poll_fn;
@@ -116,7 +116,7 @@ impl Host {
 
     pub(super) fn interrupt_keyed(&self, saga: &Key, key: &str) -> Result<(), HostError> {
         let run = self.run_of(saga, key)?;
-        self.rt.state_mut().interrupt(&run);
+        self.rt.state_mut().interrupt(&self.rt, &run);
         Ok(())
     }
 
@@ -155,7 +155,7 @@ impl Host {
     ) -> Result<(), HostError> {
         let run = self.run_of(saga, key)?;
         let signal = SignalKey { run, signal: signal.clone() };
-        self.rt.state_mut().signal(signal, value);
+        self.rt.state_mut().signal(&self.rt, signal, value);
         Ok(())
     }
 
@@ -166,10 +166,14 @@ impl Host {
     ) -> Result<Result<Val, Val>, HostError<R>> {
         let run = self.run_of(saga, key)?;
         poll_fn(|cx| match self.rt.state().sagas.get(&run) {
-            Some(RunStatus::Ended(ended)) => Poll::Ready(Ok(ended.clone())),
-            Some(RunStatus::Died(defect)) => Poll::Ready(Err(HostError::Died(defect.clone()))),
-            Some(RunStatus::Interrupted) => Poll::Ready(Err(HostError::Interrupted)),
-            None | Some(RunStatus::Running) => {
+            Some(SagaEntry::Finished(SagaOutcome::Ended(ended))) => Poll::Ready(Ok(ended.clone())),
+            Some(SagaEntry::Finished(SagaOutcome::Died(defect))) => {
+                Poll::Ready(Err(HostError::Died(defect.clone())))
+            }
+            Some(SagaEntry::Finished(SagaOutcome::Interrupted)) => {
+                Poll::Ready(Err(HostError::Interrupted))
+            }
+            None | Some(SagaEntry::Unstarted { .. } | SagaEntry::Running { .. }) => {
                 self.waiting.borrow_mut().push(cx.waker().clone());
                 Poll::Pending
             }

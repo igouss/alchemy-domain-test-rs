@@ -2,33 +2,44 @@ use crate::Cx;
 use crate::aggregate::{Commit, Receipt};
 use crate::block::StreamRef;
 use crate::definition::BlockKind;
-use crate::dynamic::{DecisionSpec, Key, ReadsVal, SlotVal, StepVal, UnreadRecord, Val};
+use crate::dynamic::{
+    DecisionSpec, ReadsVal, RecordedOutcome, SlotVal, StepVal, UnreadRecord, Val,
+};
 use crate::model::ModelDef;
-use crate::runtime::{Inner, Provenance, Resource, StoredDecision};
+use crate::runtime::{Inner, Provenance, Resource, Run, StoredDecision};
 use crate::vault::Unsealed;
-use std::rc::Rc;
 
 use super::invariants::Change;
 use super::{Decided, Deciding, Undecided, traced};
+
+/// One distinct instance read by a decision, with its pre-commit snapshot.
+struct ReadInstance {
+    aggregate: usize,
+    id: String,
+    stream: StreamRef,
+    state: Val,
+    version: u64,
+}
 
 /// Read each instance a decision names, as it is now: one read per name,
 /// and the place of each among the instances (two reads of one instance
 /// are one instance).
 fn read_all(
-    inner: &mut Inner,
+    inner: &Inner,
+    rt: &Run,
     model: &ModelDef,
     at: usize,
     names: &[(crate::block::Name, String)],
 ) -> Result<ReadAll, Undecided> {
     let decision = &model.decisions[at];
-    let mut reads = Vec::new();
-    let mut instances: Vec<(usize, String)> = Vec::new();
-    let mut of_read = Vec::new();
+    let mut reads = Vec::with_capacity(names.len());
+    let mut instances: Vec<ReadInstance> = Vec::with_capacity(names.len());
+    let mut of_read = Vec::with_capacity(names.len());
     for (aggregate, id) in names {
         // One it lists is the one it means; one it does not is found by its name.
-        let listed = decision.aggregates.iter().find(|(listed, _)| listed == aggregate);
+        let listed = decision.aggregates.iter().find(|listed| listed.name() == aggregate);
         let found = match listed {
-            Some((name, ty)) => model.aggregate_of(&Key::of_spec(name, *ty)),
+            Some(key) => model.aggregate_of(key),
             None => model
                 .aggregate_index(aggregate)
                 .ok_or_else(|| model.absent(BlockKind::Aggregate, aggregate)),
@@ -38,20 +49,24 @@ fn read_all(
             aggregate: aggregate.clone(),
             why,
         })?;
-        let stream = StreamRef::aggregate(aggregate.clone(), id.clone());
-        inner.polling.access.read(Resource::Stream(stream.clone()));
-        let place = instances
-            .iter()
-            .position(|(other, known)| *other == a && known == id)
-            .unwrap_or_else(|| {
-                instances.push((a, id.clone()));
-                instances.len() - 1
-            });
+        let place = if let Some(existing) =
+            instances.iter().position(|inst| inst.aggregate == a && inst.id == *id)
+        {
+            rt.read_access(Resource::Stream(instances[existing].stream.clone()));
+            existing
+        } else {
+            let stream = StreamRef::aggregate(model.aggregates[a].name.clone(), id.clone());
+            rt.read_access(Resource::Stream(stream.clone()));
+            let (state, version) = inner.instance_snapshot(model, a, id);
+            instances.push(ReadInstance { aggregate: a, id: id.clone(), stream, state, version });
+            instances.len() - 1
+        };
         of_read.push(place);
+        let inst = &instances[place];
         reads.push(SlotVal {
-            stream,
-            state: inner.state(model, a, id),
-            version: inner.version(a, id),
+            stream: inst.stream.clone(),
+            state: inst.state.clone(),
+            version: inst.version,
         });
     }
     Ok(ReadAll { reads, instances, of_read })
@@ -63,26 +78,29 @@ fn read_all(
 /// recorded on.
 fn judged(
     decision: &DecisionSpec,
-    recorded: Vec<(usize, Val)>,
-    stray: Option<(usize, String)>,
+    outcome: RecordedOutcome,
 ) -> Result<Vec<(usize, Val)>, Undecided> {
-    let before = stray.as_ref().map_or(recorded.len(), |(before, _)| *before);
-    for (_, event) in &recorded[..before] {
-        (decision.declares).event(&decision.command, &decision.command, event)?;
-    }
-    match stray {
-        Some((_, returned)) => {
+    match outcome {
+        RecordedOutcome::Events(recorded) => {
+            for (_, event) in &recorded {
+                (decision.declares).event(&decision.command, &decision.command, event)?;
+            }
+            Ok(recorded)
+        }
+        RecordedOutcome::Stray { before, returned } => {
+            for (_, event) in &before {
+                (decision.declares).event(&decision.command, &decision.command, event)?;
+            }
             Err(UnreadRecord { decision: decision.command.clone(), returned }.into())
         }
-        None => Ok(recorded),
     }
 }
 
-/// What a decision read: one read per name, the instances read (by
-/// aggregate and id, each once), and each read's place among them.
+/// What a decision read: one read per name, the instances read (each once,
+/// with its pre-commit snapshot), and each read's place among them.
 struct ReadAll {
     reads: Vec<SlotVal>,
-    instances: Vec<(usize, String)>,
+    instances: Vec<ReadInstance>,
     of_read: Vec<usize>,
 }
 
@@ -96,17 +114,16 @@ impl Deciding<'_> {
         reads: Vec<SlotVal>,
     ) -> Result<Result<Vec<(usize, Val)>, Val>, Undecided> {
         (decision.declares).sent(&decision.command, self.services).map_err(Undecided::Died)?;
-        let mut recording = ReadsVal { reads, log: Rc::default(), stray: None };
-        let cx = Cx::traced(self.now(), &self.cause.command_id, self.services, self.span);
+        let mut recording = ReadsVal::new(reads);
+        let cx = Cx::traced(self.now, &self.cause.command_id, self.services, self.span);
         let decided = (decision.decide)(&mut recording, self.command, &cx);
         // The instances' states are folded in place as they commit.
-        let ReadsVal { reads, log, stray } = recording;
-        drop(reads);
-        if let Err(rejection) = self.rt.state_mut().host(decided)? {
+        let outcome = recording.into_outcome();
+        if let Err(rejection) = self.rt.host(decided)? {
             (decision.declares).rejection(&decision.command, &decision.command, &rejection)?;
             return Ok(Err(rejection));
         }
-        judged(decision, log.take(), stray).map(Ok)
+        judged(decision, outcome).map(Ok)
     }
 
     /// Whether what the decision recorded on each instance it read can
@@ -119,15 +136,22 @@ impl Deciding<'_> {
     fn committable(
         &self,
         decision: &DecisionSpec,
-        instances: &[(usize, String)],
+        instances: &[ReadInstance],
         recorded: &[Vec<Val>],
     ) -> Result<(), Undecided> {
-        for ((aggregate, _), events) in instances.iter().zip(recorded) {
-            self.model.aggregates[*aggregate].declares(events)?;
+        for (inst, events) in instances.iter().zip(recorded) {
+            self.model.aggregates[inst.aggregate].declares(events)?;
             Unsealed::check(events)?;
         }
         let changes: Vec<Change<'_>> = (instances.iter().zip(recorded))
-            .map(|((aggregate, id), events)| Change { aggregate: *aggregate, id, events })
+            .map(|(inst, events)| Change {
+                aggregate: inst.aggregate,
+                id: &inst.id,
+                stream: &inst.stream,
+                state: &inst.state,
+                version: inst.version,
+                events,
+            })
             .collect();
         self.enforce(&decision.command, &changes)
     }
@@ -150,7 +174,7 @@ impl Deciding<'_> {
                     .collect();
                 each.join(", ")
             };
-            self.rt.state_mut().hold_step(&decision.transitions, &step, states);
+            self.rt.state_mut().hold_step(self.rt, &decision.transitions, &step, states);
         }
     }
 
@@ -161,9 +185,8 @@ impl Deciding<'_> {
         let (rt, model, command) = (self.rt, self.model, self.command);
         let setup = &rt.setup;
         let decision = &model.decisions[at];
-        let names = rt.state_mut().host((decision.reads)(command))?;
-        let ReadAll { reads, instances, of_read } =
-            read_all(&mut rt.state_mut(), model, at, &names)?;
+        let names = rt.host((decision.reads)(command))?;
+        let ReadAll { reads, instances, of_read } = read_all(&rt.state(), rt, model, at, &names)?;
         // What its rules compare the instances after with, when a run holds it to them.
         let held = setup.wiring.rules.held;
         let read = (held && !decision.transitions.is_empty()).then(|| reads.clone());
@@ -182,67 +205,79 @@ impl Deciding<'_> {
             placed.push((instance, recorded[instance].len() as u64));
         }
         self.committable(decision, &instances, &recorded)?;
-        let streams: Vec<StreamRef> = instances
-            .iter()
-            .map(|(a, id)| StreamRef::aggregate(model.aggregates[*a].name.clone(), id.clone()))
-            .collect();
         let mut order: Vec<usize> = (0..instances.len()).collect();
-        order.sort_by_cached_key(|at| streams[*at].to_string());
-        let before: Vec<u64> = {
-            let inner = rt.state();
-            (instances.iter()).map(|(aggregate, id)| inner.version(*aggregate, id)).collect()
-        };
+        order.sort_by_cached_key(|at| instances[*at].stream.to_string());
         let commits: Vec<Commit> = {
             let mut inner = rt.state_mut();
             order
                 .into_iter()
-                .map(|at| {
-                    let (aggregate, id) = &instances[at];
-                    let events = std::mem::take(&mut recorded[at]);
-                    let recorded = !events.is_empty();
-                    if recorded {
-                        let spec = &model.aggregates[*aggregate];
-                        // What its transitions compare the state after with.
-                        let before = (held && !spec.transitions.is_empty())
-                            .then(|| inner.state(model, *aggregate, id));
+                .map(|place| {
+                    let inst = &instances[place];
+                    let events = std::mem::take(&mut recorded[place]);
+                    let has_events = !events.is_empty();
+                    let version = if has_events {
+                        let spec = &model.aggregates[inst.aggregate];
                         let decided = Provenance::Decided;
-                        inner.record(setup, *aggregate, id, &events, self.cause, decided);
-                        if let Some(before) = &before {
+                        inner.record(rt, inst.aggregate, &inst.id, &events, self.cause, decided);
+                        let (after_state, version) =
+                            inner.instance_snapshot(model, inst.aggregate, &inst.id);
+                        if held && !spec.transitions.is_empty() {
                             let step = StepVal {
-                                before,
-                                after: &inner.state(model, *aggregate, id),
+                                before: &inst.state,
+                                after: &after_state,
                                 command,
                                 events: &events,
                                 services: self.services,
                             };
-                            let stream = &streams[at];
-                            inner.hold_step(&spec.transitions, &step, |state| {
+                            let stream = &inst.stream;
+                            inner.hold_step(rt, &spec.transitions, &step, |state| {
                                 format!("{stream} {}", state.code())
                             });
                         }
-                    }
-                    let commit = Commit {
-                        stream: streams[at].clone(),
-                        version: inner.version(*aggregate, id),
+                        version
+                    } else {
+                        inst.version
                     };
-                    if recorded {
-                        inner.compact_when_due(setup, *aggregate, id, self.span);
+                    let commit = Commit { stream: inst.stream.clone(), version };
+                    if has_events {
+                        inner.compact_when_due(rt, inst.aggregate, &inst.id, self.span);
                     }
                     commit
                 })
                 .collect()
         };
-        traced::committed(self.span, &setup.telemetry, &decision.command, &tags, None, self.now());
-        let after = read_all(&mut rt.state_mut(), model, at, &names)?.reads;
+        traced::committed(self.span, &setup.telemetry, &decision.command, &tags, None, self.now);
+        let after: Vec<SlotVal> = {
+            let inner = rt.state();
+            let snapshots: Vec<(Val, u64)> = instances
+                .iter()
+                .map(|inst| inner.instance_snapshot(model, inst.aggregate, &inst.id))
+                .collect();
+            of_read
+                .iter()
+                .map(|&place| {
+                    let (state, version) = &snapshots[place];
+                    SlotVal {
+                        stream: instances[place].stream.clone(),
+                        state: state.clone(),
+                        version: *version,
+                    }
+                })
+                .collect()
+        };
         self.held(decision, read.as_deref(), &after, &events);
-        let reply = rt.state_mut().host((decision.reply)(&after, &events, command))?;
+        let reply = rt.host((decision.reply)(&after, &events, command))?;
         // Kept by the id it was sent under: sent again, it answers this.
         let mut inner = rt.state_mut();
-        let stream_at: Vec<Option<usize>> =
-            (streams.iter()).map(|stream| inner.stream_at(model, stream)).collect();
+        let stream_at: Vec<Option<usize>> = instances
+            .iter()
+            .map(|inst| inner.index[inst.aggregate].get(&inst.id).copied())
+            .collect();
         let at_events = placed
             .into_iter()
-            .filter_map(|(instance, nth)| Some((stream_at[instance]?, before[instance] + nth)))
+            .filter_map(|(instance, nth)| {
+                Some((stream_at[instance]?, instances[instance].version + nth))
+            })
             .collect();
         inner.decided[at].insert(
             self.cause.command_id.clone(),

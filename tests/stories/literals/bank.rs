@@ -66,7 +66,7 @@ fn a_host_answers_as_assert_eq_expects() {
         Total { total: 60, movements: 3 }
     );
     assert_eq!(
-        host.state(&Account::at("a-1")).unwrap(),
+        host.state(Account::at("a-1")).unwrap(),
         AccountState::Open(Open {
             customer_id: "sam",
             owner: "sam",

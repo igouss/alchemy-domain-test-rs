@@ -13,28 +13,38 @@ use std::hash::{Hash, Hasher};
 /// at run time by its name. A name finds only a block declared without a type: a typed key and
 /// a named one are never equal. Its `Debug` and `Display` forms are its name.
 #[derive(Clone)]
-pub struct Key {
-    pub(crate) name: Name,
-    pub(crate) ty: Option<TypeId>,
+pub enum Key {
+    /// A block or service lowered from a Rust type.
+    Typed {
+        /// Its name, as reports show it.
+        name: Name,
+        /// The Rust type it was lowered from.
+        ty: TypeId,
+    },
+    /// A block or service declared at run time by its name.
+    Named(Name),
 }
 
 impl Key {
     pub(crate) fn of<B: Block + 'static>() -> Key {
-        Key { name: Name::of_static(B::NAME), ty: Some(TypeId::of::<B>()) }
+        Key::Typed { name: Name::of_static(B::NAME), ty: TypeId::of::<B>() }
     }
 
     /// The key a block declared with this name and type is found by.
     pub(crate) fn of_spec(name: &Name, ty: Option<TypeId>) -> Key {
-        Key { name: name.clone(), ty }
+        match ty {
+            Some(ty) => Key::Typed { name: name.clone(), ty },
+            None => Key::Named(name.clone()),
+        }
     }
 
     /// The block named `name` of a model defined at run time: never a typed one.
     pub fn named(name: impl Into<Name>) -> Key {
-        Key { name: name.into(), ty: None }
+        Key::Named(name.into())
     }
 
     pub(crate) fn service<T: 'static>() -> Key {
-        Key { name: Name::of_static(short_type_name::<T>()), ty: Some(TypeId::of::<T>()) }
+        Key::Typed { name: Name::of_static(short_type_name::<T>()), ty: TypeId::of::<T>() }
     }
 
     /// The query `Q`.
@@ -46,24 +56,34 @@ impl Key {
     /// Its name, as reports show it: a typed block's `NAME`, or the name given at run time.
     #[must_use]
     pub fn name(&self) -> &Name {
-        &self.name
+        match self {
+            Key::Typed { name, .. } | Key::Named(name) => name,
+        }
+    }
+
+    /// The Rust type it was lowered from, if any.
+    #[must_use]
+    pub(crate) fn ty(&self) -> Option<TypeId> {
+        match self {
+            Key::Typed { ty, .. } => Some(*ty),
+            Key::Named(_) => None,
+        }
     }
 
     /// Whether it is the block of type `T`.
     #[must_use]
     pub fn is<T: 'static>(&self) -> bool {
-        self.ty == Some(TypeId::of::<T>())
-    }
-
-    /// What tells it apart: its type, or the name of an untyped one.
-    fn identity(&self) -> (Option<TypeId>, Option<&Name>) {
-        (self.ty, self.ty.is_none().then_some(&self.name))
+        matches!(self, Key::Typed { ty, .. } if *ty == TypeId::of::<T>())
     }
 }
 
 impl PartialEq for Key {
     fn eq(&self, other: &Key) -> bool {
-        self.identity() == other.identity()
+        match (self, other) {
+            (Key::Typed { ty: a, .. }, Key::Typed { ty: b, .. }) => a == b,
+            (Key::Named(a), Key::Named(b)) => a == b,
+            _ => false,
+        }
     }
 }
 
@@ -71,18 +91,22 @@ impl Eq for Key {}
 
 impl Hash for Key {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        self.identity().hash(state);
+        std::mem::discriminant(self).hash(state);
+        match self {
+            Key::Typed { ty, .. } => ty.hash(state),
+            Key::Named(name) => name.hash(state),
+        }
     }
 }
 
 impl fmt::Debug for Key {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.name)
+        f.write_str(self.name())
     }
 }
 
 impl fmt::Display for Key {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.name)
+        f.write_str(self.name())
     }
 }

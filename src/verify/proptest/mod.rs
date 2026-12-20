@@ -284,4 +284,11 @@ impl std::fmt::Display for ProptestFailure {
     }
 }
 
-impl std::error::Error for ProptestFailure {}
+impl std::error::Error for ProptestFailure {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            ProptestFailure::NotVerified(not) => Some(not),
+            ProptestFailure::Aborted(_) => None,
+        }
+    }
+}

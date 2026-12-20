@@ -9,7 +9,6 @@ use crate::block::{Name, StreamRef};
 use crate::dynamic::{Fault, Val};
 use crate::verify::RuleId;
 use std::fmt;
-use std::rc::Rc;
 
 use super::{Deciding, Undecided};
 
@@ -36,10 +35,14 @@ impl fmt::Display for BreaksInvariant {
     }
 }
 
-/// The events a command would record on one instance.
+/// The events a command would record on one instance, alongside its
+/// already-resolved stream, state, and version before commit.
 pub(super) struct Change<'a> {
     pub aggregate: usize,
     pub id: &'a str,
+    pub stream: &'a StreamRef,
+    pub state: &'a Val,
+    pub version: u64,
     pub events: &'a [Val],
 }
 
@@ -62,13 +65,13 @@ impl Deciding<'_> {
                 continue;
             }
             let folded = self.would_leave(change);
-            let state = self.rt.state_mut().host(folded)?;
+            let state = self.rt.host(folded)?;
             for invariant in &spec.invariants {
                 let holds = (invariant.holds)(&state);
-                if !self.rt.state_mut().host(holds)? {
+                if !self.rt.host(holds)? {
                     return Err(BreaksInvariant {
                         command: command.clone(),
-                        stream: StreamRef::aggregate(spec.name.clone(), change.id),
+                        stream: change.stream.clone(),
                         invariant: invariant.id.clone(),
                     }
                     .into());
@@ -82,25 +85,14 @@ impl Deciding<'_> {
     /// it folds it: each event with the envelope it would carry.
     fn would_leave(&self, change: &Change<'_>) -> Result<Val, Fault> {
         let spec = &self.model.aggregates[change.aggregate];
-        let (mut state, version, stream): (Val, u64, Rc<str>) = {
-            let inner = self.rt.state();
-            let stream = inner.instance(change.aggregate, change.id).map_or_else(
-                || StreamRef::aggregate(spec.name.clone(), change.id).to_string().into(),
-                |instance| instance.stream.clone(),
-            );
-            (
-                inner.state(self.model, change.aggregate, change.id),
-                inner.version(change.aggregate, change.id),
-                stream,
-            )
-        };
-        let now = self.now();
-        for (seq, event) in (version + 1..).zip(change.events) {
+        let mut state = change.state.clone();
+        let stream = change.stream.to_string();
+        for (seq, event) in (change.version + 1..).zip(change.events) {
             let envelope = Envelope::new(
                 change.id,
                 &stream,
                 seq,
-                now,
+                self.now,
                 &self.cause.command_id,
                 &self.cause.correlation_id,
             );

@@ -6,7 +6,7 @@ use crate::vault::Unsealed;
 use std::fmt;
 
 /// A failure of a delivery to a policy or a projection, which fails the story.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Failure {
     /// A task (a policy's reaction, a scheduled command) or a projection's handler died.
     Died { task: String, defect: Defect },

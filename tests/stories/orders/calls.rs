@@ -89,7 +89,7 @@ fn a_policy_waits_on_several_calls_at_once() {
     let calls = || {
         Story::new()
             .when(start("t-1"))
-            .then(&Trial::at("t-1"), [trial_started("t-1")])
+            .then(Trial::at("t-1"), [trial_started("t-1")])
             .call_as("trial", SendEmail { to: "t-1@example.com" })
             .call_as("sales", SendEmail { to: "sales@example.com" })
     };
@@ -186,7 +186,7 @@ impl Reacts<Trial> for WelcomeAndCheck {
 fn a_real_call_beside_a_stubbed_one_ends_before_the_story_goes_on() {
     Story::new()
         .when(start("t-1"))
-        .then(&Trial::at("t-1"), [trial_started("t-1")])
+        .then(Trial::at("t-1"), [trial_started("t-1")])
         .call(CheckSpam { to: "t-1@example.com" })
         // The real call ended while the stubbed one still waits.
         .call(SendEmail { to: "t-1@example.com" })
@@ -213,7 +213,7 @@ fn an_operation_with_no_stub_and_no_adapter_fails_the_policy() {
     );
     let failed = Story::new()
         .when(start("t-1"))
-        .then(&Trial::at("t-1"), [trial_started("t-1")])
+        .then(Trial::at("t-1"), [trial_started("t-1")])
         .outcome_on(&model)
         .expect_err("nothing answers the call");
     assert_eq!(

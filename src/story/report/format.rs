@@ -1,4 +1,4 @@
-use super::{FailedAt, Mismatch, StepFailedInner, StepReport, StepStatus, clipped_joined};
+use super::{FailedWhere, Mismatch, StepReport, StepStatus, clipped_joined};
 use crate::block::StreamRef;
 use std::fmt;
 
@@ -17,12 +17,12 @@ fn digits(n: usize) -> usize {
 
 pub(super) fn write_report(
     f: &mut fmt::Formatter<'_>,
-    failure: &StepFailedInner,
+    where_failed: &FailedWhere,
     steps: &[StepReport],
     events: &[(StreamRef, Vec<String>)],
 ) -> fmt::Result {
-    write_steps(f, failure, steps)?;
-    if !steps.is_empty() || failure.at == FailedAt::End {
+    write_steps(f, where_failed, steps)?;
+    if !steps.is_empty() || matches!(where_failed, FailedWhere::End { .. }) {
         f.write_str("\n")?;
     }
     f.write_str("  events so far")?;
@@ -41,7 +41,7 @@ pub(super) fn write_report(
 
 pub(super) fn write_steps(
     f: &mut fmt::Formatter<'_>,
-    failure: &StepFailedInner,
+    where_failed: &FailedWhere,
     steps: &[StepReport],
 ) -> fmt::Result {
     let width = digits(steps.len());
@@ -49,20 +49,20 @@ pub(super) fn write_steps(
         if index > 0 {
             f.write_str("\n")?;
         }
-        write_step(f, failure, step, width)?;
+        write_step(f, where_failed, step, width)?;
     }
-    if failure.at == FailedAt::End {
+    if let FailedWhere::End { detail } = where_failed {
         if !steps.is_empty() {
             f.write_str("\n")?;
         }
-        write_end_failure(f, failure.detail.as_deref(), width)?;
+        write_end_failure(f, detail.as_deref(), width)?;
     }
     Ok(())
 }
 
 fn write_step(
     f: &mut fmt::Formatter<'_>,
-    failure: &StepFailedInner,
+    where_failed: &FailedWhere,
     step: &StepReport,
     width: usize,
 ) -> fmt::Result {
@@ -71,8 +71,13 @@ fn write_step(
         StepStatus::Failed => "✗",
         StepStatus::NotRun => " ",
     };
-    let is_failed = step.status == StepStatus::Failed;
-    if is_failed && let Some(Mismatch { about, expected, actual }) = &failure.compared {
+    let (compared, detail) = match where_failed {
+        FailedWhere::Step { compared, detail, .. } if step.status == StepStatus::Failed => {
+            (compared.as_ref(), detail.as_deref())
+        }
+        _ => (None, None),
+    };
+    if let Some(Mismatch { about, expected, actual }) = compared {
         // `Ref: expected X` / `     got      Y`, with the ref (if any) kept in front.
         let head_w = head_width(width, step.kind.as_str().len());
         let label_w = about.as_ref().map_or(0, |a| a.chars().count() + 2);
@@ -89,7 +94,7 @@ fn write_step(
             write!(f, "  {mark} {:>width$} {:<KIND_WIDTH$} {summary}", step.step, step.kind)?;
         }
     }
-    if is_failed && let Some(detail) = &failure.detail {
+    if let Some(detail) = detail {
         let head_w = head_width(width, step.kind.as_str().len());
         write!(f, "\n{:head_w$}{detail}", "")?;
     }

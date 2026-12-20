@@ -51,7 +51,6 @@
 pub use crate::concurrent::{all, join, race};
 
 use crate::Aggregate;
-use crate::Block;
 use crate::Command;
 use crate::Defect;
 use crate::Effects;
@@ -70,6 +69,7 @@ use crate::rewrite::{
 use crate::runtime::{Resource, die, hold_turn, interrupt};
 use crate::saga::{Operation, Run, Saga, Signal, operation_ref};
 use crate::stream::{Entry, Stream};
+use std::borrow::Borrow;
 use std::fmt;
 use std::time::Duration;
 
@@ -142,10 +142,10 @@ impl Effects {
     /// It ran first, it was cancelled before, or nothing was scheduled under the id.
     pub fn unschedule<A: Aggregate>(
         &self,
-        instance: &Ref<A>,
+        instance: impl Borrow<Ref<A>>,
         id: &str,
     ) -> Result<(), UnscheduleError> {
-        self.unschedule_on(&instance.stream(), id)
+        self.unschedule_on(&instance.borrow().stream(), id)
     }
 
     /// Run a rewrite on one instance (upstream's `client.rewrite`). It
@@ -159,7 +159,7 @@ impl Effects {
     /// aggregate's invariants: nothing changed.
     pub async fn rewrite<R: Rewrite>(
         &self,
-        instance: &Ref<R::Aggregate>,
+        instance: impl Borrow<Ref<R::Aggregate>>,
         rewrite: R,
     ) -> Result<RewriteReceipt, InvariantBroken> {
         self.rewrite_with(instance, rewrite, RewriteOptions::default()).await
@@ -173,18 +173,12 @@ impl Effects {
     /// [`InvariantBroken`], as [`rewrite`](Self::rewrite).
     pub async fn rewrite_with<R: Rewrite>(
         &self,
-        instance: &Ref<R::Aggregate>,
+        instance: impl Borrow<Ref<R::Aggregate>>,
         rewrite: R,
         options: RewriteOptions,
     ) -> Result<RewriteReceipt, InvariantBroken> {
-        self.rewrite_val(
-            <R::Aggregate as Block>::NAME,
-            &Key::of::<R>(),
-            instance.id(),
-            &Val::new(rewrite),
-            options,
-        )
-        .await
+        self.rewrite_val(&instance.borrow().stream(), &Key::of::<R>(), &Val::new(rewrite), options)
+            .await
     }
 
     /// Compact one instance now (upstream's `client.compact`) with the
@@ -197,15 +191,16 @@ impl Effects {
     /// back: nothing changed.
     pub async fn compact<C: Compaction>(
         &self,
-        instance: &Ref<C::Aggregate>,
+        instance: impl Borrow<Ref<C::Aggregate>>,
         _: C,
     ) -> Result<CompactReceipt, CompactionLossy> {
-        self.compact_val(<C::Aggregate as Block>::NAME, &Key::of::<C>(), instance.id()).await
+        self.compact_val(&instance.borrow().stream(), &Key::of::<C>()).await
     }
 
     /// An aggregate instance's state now. An aggregate the model does not
     /// hold under `A`'s name and type ends the task with a defect.
-    pub async fn state<A: Aggregate>(&self, instance: &Ref<A>) -> A::State {
+    pub async fn state<A: Aggregate>(&self, instance: impl Borrow<Ref<A>>) -> A::State {
+        let instance = instance.borrow();
         self.held(self.model().aggregate_of(&Key::of::<A>())).await;
         state_of(self.model(), &self.reading(Resource::Stream(instance.stream())), instance)
     }
@@ -225,7 +220,7 @@ impl Effects {
     pub async fn entries<St: Stream>(&self, _: St, key: &str) -> Vec<Entry<St>> {
         self.held(self.model().stream_of(&Key::of::<St>())).await;
         let rt = self.runtime();
-        rt.state_mut().hand_over(&rt.setup);
+        rt.state_mut().hand_over(rt);
         let stream = Name::of_static(St::NAME);
         self.reading(Resource::Entries { stream, key: key.into() }).entries_at::<St>(key)
     }
@@ -315,13 +310,13 @@ impl Effects {
 
 /// When a scheduled command is due, and optionally the id it is scheduled
 /// under. A `Timestamp` or a `Duration` converts. See [the module's example](crate::effects#examples).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Due {
     pub(crate) when: When,
     pub(crate) id: Option<String>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum When {
     At(Timestamp),
     After(Duration),

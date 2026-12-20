@@ -47,9 +47,9 @@ fn registering_claims_the_username_with_it_then_opens_a_main_account() {
     Story::new()
         .provide(CurrentActor::Customer("c-1"))
         .when(register("c-1", "sam", "sam"))
-        .then(&Customer::at("c-1"), [registered("sam", "sam")])
-        .then(&UsernameClaim::at("sam"), [ClaimEvent::UsernameClaimed { customer_id: "c-1" }])
-        .then(&Account::at(main_account_id("c-1")), [main_opened("c-1", "sam")])
+        .then(Customer::at("c-1"), [registered("sam", "sam")])
+        .then(UsernameClaim::at("sam"), [ClaimEvent::UsernameClaimed { customer_id: "c-1" }])
+        .then(Account::at(main_account_id("c-1")), [main_opened("c-1", "sam")])
         .view_is(AccountSummary, "c-1-main", |summary| {
             summary.customer_id == Some(String::from("c-1"))
                 && summary.owner == Some(String::from("sam"))
@@ -94,7 +94,7 @@ fn erasing_a_customer_removes_their_name_from_everything_built_from_it() {
         )
         .start(EraseCustomer, "c-1", ())
         .saga(EraseCustomer, "c-1", SagaStatus::Completed(()))
-        .state(&Customer::at("c-1"), CustomerState::New)
+        .state(Customer::at("c-1"), CustomerState::New)
         .state(&sams, ClaimState::Free)
         // The account keeps what it did, without the name: its first event was rewritten.
         .then(
@@ -119,9 +119,9 @@ fn erasing_a_customer_removes_their_name_from_everything_built_from_it() {
         // Nothing leads to the customer by that username: someone else can take it.
         .provide(CurrentActor::Customer("c-2"))
         .when(register("c-2", "alex", "sam"))
-        .then(&Customer::at("c-2"), [registered("alex", "sam")])
+        .then(Customer::at("c-2"), [registered("alex", "sam")])
         .then(&sams, [ClaimEvent::UsernameClaimed { customer_id: "c-2" }])
-        .then(&Account::at("c-2-main"), [main_opened("c-2", "alex")])
+        .then(Account::at("c-2-main"), [main_opened("c-2", "alex")])
         .check_on(&in_memory());
 }
 
@@ -131,16 +131,16 @@ fn erasing_a_customer_removes_their_name_from_everything_built_from_it() {
 fn a_taken_username_rejects_the_registration_and_nothing_is_recorded() {
     let c2 = Customer::at("c-2");
     Story::new()
-        .given(&UsernameClaim::at("sam"), [ClaimEvent::UsernameClaimed { customer_id: "c-1" }])
+        .given(UsernameClaim::at("sam"), [ClaimEvent::UsernameClaimed { customer_id: "c-1" }])
         .provide(CurrentActor::Customer("c-2"))
         .when(register("c-2", "alex", "sam"))
         .rejected(RegistrationRejection::UsernameTaken)
         .then_nothing(&c2)
-        .then_nothing(&Account::at(main_account_id("c-2")))
+        .then_nothing(Account::at(main_account_id("c-2")))
         .when(register("c-2", "alex", "alex"))
         .then(&c2, [registered("alex", "alex")])
-        .then(&UsernameClaim::at("alex"), [ClaimEvent::UsernameClaimed { customer_id: "c-2" }])
-        .then(&Account::at(main_account_id("c-2")), [main_opened("c-2", "alex")])
+        .then(UsernameClaim::at("alex"), [ClaimEvent::UsernameClaimed { customer_id: "c-2" }])
+        .then(Account::at(main_account_id("c-2")), [main_opened("c-2", "alex")])
         .check_on(&in_memory());
 }
 
@@ -150,8 +150,8 @@ fn a_taken_username_rejects_the_registration_and_nothing_is_recorded() {
 fn only_agents_reassign_accounts_and_the_dashboards_re_key() {
     let a1 = Account::at("a-1");
     Story::new()
-        .given(&Customer::at("c-1"), [registered("sam", "sam")])
-        .given(&Customer::at("c-2"), [registered("alex", "alex")])
+        .given(Customer::at("c-1"), [registered("sam", "sam")])
+        .given(Customer::at("c-2"), [registered("alex", "alex")])
         .given(
             &a1,
             [opened("c-1"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],

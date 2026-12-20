@@ -1,9 +1,9 @@
 use crate::block::Name;
 use crate::dynamic::{Key, Val};
-use crate::runtime::RunStatus;
+use crate::runtime::SagaEntry;
 use crate::saga::{SagaExpected, SagaStatus};
-use crate::story::Step;
 use crate::story::report::Compared;
+use crate::story::{ModelStep, Step};
 use std::rc::Rc;
 
 use super::DynStory;
@@ -16,7 +16,7 @@ impl DynStory {
         signal: Name,
         value: Val,
     ) -> Self {
-        self.step(Step::Signal { saga, key: key.to_string(), signal, value })
+        self.step(Step::Model(ModelStep::Signal { saga, key: key.to_string(), signal, value }))
     }
 
     /// A `saga` step: the run is where `expected` says, as `status` reads where it is.
@@ -25,11 +25,11 @@ impl DynStory {
         saga: Key,
         key: &str,
         expected: SagaExpected<O, R>,
-        status: impl Fn(Option<&RunStatus>) -> SagaStatus<O, R> + 'static,
+        status: impl Fn(Option<&SagaEntry>) -> SagaStatus<O, R> + 'static,
         written: fn(&SagaExpected<O, R>) -> String,
     ) -> Self {
         let tag = expected.tag();
-        self.step(Step::Saga {
+        self.step(Step::Model(ModelStep::Saga {
             saga,
             key: key.to_string(),
             status: tag,
@@ -41,6 +41,6 @@ impl DynStory {
                 let actual = written(&SagaExpected::Is(actual));
                 Err(Compared { expected: written(&expected), actual })
             }),
-        })
+        }))
     }
 }

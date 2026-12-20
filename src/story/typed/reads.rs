@@ -9,8 +9,8 @@ use crate::message::short_type_name;
 use crate::query::{Page, PageOptions, PagedQuery, Query};
 use crate::runtime::EmissionVal;
 use crate::story::{
-    Check, Checking, ClientRead, Expecting, Pattern, QueryExpect, QueryStep, ReadExpect, Shown,
-    StreamId, Violation, WhiteBox, answered, rows_of,
+    Check, Checking, ClientRead, Pattern, QueryExpect, QueryStep, ReadExpect, StreamId, ViewExpect,
+    Violation, WhiteBox, rows_extract,
 };
 use crate::stream::{Stream, stream_spec};
 use crate::view::Emission;
@@ -145,19 +145,19 @@ impl<R, L, X> Story<R, L, X> {
     /// matches it as a pattern does (see [`Matches`]).
     pub fn state<A: Aggregate>(
         self,
-        instance: &Ref<A>,
+        instance: impl std::borrow::Borrow<Ref<A>>,
         expected: impl Matches<A::State>,
     ) -> Story<WhiteBox, L, X> {
-        self.then_do(|steps| steps.state_on(StreamId::of(instance), matching(expected)))
+        self.then_do(|steps| steps.state_on(StreamId::of(instance.borrow()), matching(expected)))
     }
 
     /// An aggregate instance's state passes `holds`: check the fields that matter.
     pub fn state_is<A: Aggregate>(
         self,
-        instance: &Ref<A>,
+        instance: impl std::borrow::Borrow<Ref<A>>,
         holds: impl Fn(&A::State) -> bool + 'static,
     ) -> Story<WhiteBox, L, X> {
-        self.then_do(|steps| steps.state_on(StreamId::of(instance), holds_for(holds)))
+        self.then_do(|steps| steps.state_on(StreamId::of(instance.borrow()), holds_for(holds)))
     }
 
     /// A view key's state matches `expected`: equals it, or matches it as a
@@ -168,7 +168,9 @@ impl<R, L, X> Story<R, L, X> {
         key: &str,
         expected: impl Matches<V::State>,
     ) -> Story<WhiteBox, L, X> {
-        self.then_do(|steps| steps.view_on(Key::of::<V>(), key, Some(matching(expected))))
+        self.then_do(|steps| {
+            steps.view_on(Key::of::<V>(), key, ViewExpect::Exists(matching(expected)))
+        })
     }
 
     /// A view key's state passes `holds`.
@@ -178,7 +180,9 @@ impl<R, L, X> Story<R, L, X> {
         key: &str,
         holds: impl Fn(&V::State) -> bool + 'static,
     ) -> Story<WhiteBox, L, X> {
-        self.then_do(|steps| steps.view_on(Key::of::<V>(), key, Some(holds_for(holds))))
+        self.then_do(|steps| {
+            steps.view_on(Key::of::<V>(), key, ViewExpect::Exists(holds_for(holds)))
+        })
     }
 
     /// The value of type `T` the run's handlers share (the store a
@@ -194,7 +198,7 @@ impl<R, L, X> Story<R, L, X> {
 
     /// No event has reached this view key.
     pub fn view_none<V: View>(self, _: V, key: &str) -> Story<WhiteBox, L, X> {
-        self.then_do(|steps| steps.view_on(Key::of::<V>(), key, None))
+        self.then_do(|steps| steps.view_on(Key::of::<V>(), key, ViewExpect::Absent))
     }
 
     /// Every event a view key has emitted, in order: each matches the
@@ -248,8 +252,7 @@ impl<R, L, X> Story<R, L, X> {
         self,
         input: Q::Input,
         page: Option<PageOptions>,
-        expecting: Expecting,
-        (shown, expect): (Option<Shown>, QueryExpect),
+        expect: QueryExpect,
     ) -> Story<R, Next, X>
     where
         X: CarriesFor<Q::Context, Q>,
@@ -260,8 +263,6 @@ impl<R, L, X> Story<R, L, X> {
                 query: Key::query::<Q>(),
                 input: Val::new(input),
                 page,
-                expecting,
-                shown,
                 expect,
                 carried,
             })
@@ -281,9 +282,7 @@ impl<R, L, X> Story<R, L, X> {
     where
         X: CarriesFor<Q::Context, Q>,
     {
-        let check = matching(expected);
-        let expect = answered(check.clone());
-        self.ask::<Q, ()>(input.into(), None, Expecting::Answer(check), expect)
+        self.ask::<Q, ()>(input.into(), None, QueryExpect::Answer(matching(expected)))
     }
 
     /// Ask a query, and its answer passes `check`: `Err` says why not. A
@@ -297,8 +296,7 @@ impl<R, L, X> Story<R, L, X> {
     where
         X: CarriesFor<Q::Context, Q>,
     {
-        let expect = (None, holds::<Q::Output>(check));
-        self.ask::<Q, ()>(input.into(), None, Expecting::Holds, expect)
+        self.ask::<Q, ()>(input.into(), None, holds::<Q::Output>(check))
     }
 
     /// Ask a query, and it refuses the caller: assert with what in a
@@ -307,8 +305,7 @@ impl<R, L, X> Story<R, L, X> {
     where
         X: CarriesFor<Q::Context, Q>,
     {
-        let expect = (None, QueryExpect::Rejection);
-        self.ask::<Q, Asked<Q>>(input.into(), None, Expecting::Rejection, expect)
+        self.ask::<Q, Asked<Q>>(input.into(), None, QueryExpect::Rejection)
     }
 
     /// Like [`query`](Self::query), asking a paged query for one page: the
@@ -332,9 +329,7 @@ impl<R, L, X> Story<R, L, X> {
     where
         X: CarriesFor<Q::Context, Q>,
     {
-        let check = matching(expected);
-        let expect = answered(check.clone());
-        self.ask::<Q, ()>(input.into(), Some(page), Expecting::Answer(check), expect)
+        self.ask::<Q, ()>(input.into(), Some(page), QueryExpect::Answer(matching(expected)))
     }
 
     /// Ask a paged query for a page: its rows are these, each a value or a
@@ -349,10 +344,12 @@ impl<R, L, X> Story<R, L, X> {
     where
         X: CarriesFor<Q::Context, Q>,
     {
-        let checks: Vec<_> = rows.into_iter().map(matching).collect();
-        let (shown, expect) = rows_of::<Q::Row>(checks.clone());
-        let rows = Expecting::Rows { row: short_type_name::<Q::Row>(), checks };
-        self.ask::<Q, ()>(input.into(), Some(page), rows, (Some(shown), expect))
+        let expect = QueryExpect::Rows {
+            row: short_type_name::<Q::Row>(),
+            checks: rows.into_iter().map(matching).collect(),
+            extract: rows_extract::<Q::Row>(),
+        };
+        self.ask::<Q, ()>(input.into(), Some(page), expect)
     }
 
     /// Like [`query_is`](Self::query_is), asking a paged query for one page.
@@ -366,8 +363,7 @@ impl<R, L, X> Story<R, L, X> {
     where
         X: CarriesFor<Q::Context, Q>,
     {
-        let expect = (None, holds::<Page<Q::Row>>(check));
-        self.ask::<Q, ()>(input.into(), Some(page), Expecting::Holds, expect)
+        self.ask::<Q, ()>(input.into(), Some(page), holds::<Page<Q::Row>>(check))
     }
 
     /// Like [`query_rejected`](Self::query_rejected), asking a paged query
@@ -381,8 +377,7 @@ impl<R, L, X> Story<R, L, X> {
     where
         X: CarriesFor<Q::Context, Q>,
     {
-        let expect = (None, QueryExpect::Rejection);
-        self.ask::<Q, Asked<Q>>(input.into(), Some(page), Expecting::Rejection, expect)
+        self.ask::<Q, Asked<Q>>(input.into(), Some(page), QueryExpect::Rejection)
     }
 }
 
@@ -391,19 +386,13 @@ fn emissions<V: View>(log: &[EmissionVal]) -> Vec<Emission<V>> {
 }
 
 pub(crate) fn matching<T: 'static>(expected: impl Matches<T>) -> Check {
-    let expected: Rc<dyn Matches<T>> = Rc::new(expected);
-    Check(Checking::Matches {
-        expected: Rc::new(Pattern(expected.clone())),
-        matches: Rc::new(move |actual: &Val| {
-            actual.downcast_ref::<T>().is_some_and(|actual| expected.matches(actual))
-        }),
-    })
+    Check(Checking::Matches(Rc::new(Pattern::new(expected))))
 }
 
 pub(crate) fn holds<T: 'static>(
     check: impl Fn(&T) -> Result<(), Violation> + 'static,
 ) -> QueryExpect {
-    QueryExpect::Answer(Rc::new(move |_, actual, label, fail| {
+    QueryExpect::Holds(Rc::new(move |_, actual, label, fail| {
         let actual = actual
             .downcast_ref::<T>()
             .ok_or_else(|| fail(format!("{label} answered another type")))?;

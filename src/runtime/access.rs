@@ -49,46 +49,26 @@ pub(crate) enum Resource {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Access {
-    tracking: bool,
+pub(crate) struct AccessSet {
     reads: Vec<Resource>,
     writes: Vec<Resource>,
 }
 
-impl Access {
-    pub(crate) fn tracking(enabled: bool) -> Access {
-        Access { tracking: enabled, reads: Vec::new(), writes: Vec::new() }
-    }
-
+impl AccessSet {
     pub(crate) fn read(&mut self, resource: Resource) {
-        if self.tracking && !self.reads.contains(&resource) {
+        if !self.reads.contains(&resource) {
             self.reads.push(resource);
         }
     }
 
-    pub(crate) fn read_with(&mut self, make: impl FnOnce() -> Resource) {
-        if self.tracking {
-            self.read(make());
-        }
-    }
-
     pub(crate) fn write(&mut self, resource: Resource) {
-        if self.tracking && !self.writes.contains(&resource) {
+        if !self.writes.contains(&resource) {
             self.writes.push(resource);
         }
     }
 
-    pub(crate) fn write_with(&mut self, make: impl FnOnce() -> Resource) {
-        if self.tracking {
-            self.write(make());
-        }
-    }
-
     /// Add what `more` read and wrote: a unit polled again goes on.
-    pub(crate) fn join(&mut self, more: Access) {
-        if !more.reads.is_empty() || !more.writes.is_empty() {
-            self.tracking = true;
-        }
+    pub(crate) fn join(&mut self, more: AccessSet) {
         for resource in more.reads {
             self.read(resource);
         }
@@ -102,8 +82,8 @@ impl Access {
         self.writes.iter().any(|resource| matches!(resource, Resource::Stream(_)))
     }
 
-    pub(crate) fn conflicts(&self, other: &Access) -> bool {
-        let meets = |writes: &[Resource], touched: &Access| {
+    pub(crate) fn conflicts(&self, other: &AccessSet) -> bool {
+        let meets = |writes: &[Resource], touched: &AccessSet| {
             writes.iter().any(|resource| {
                 touched.writes.contains(resource) || touched.reads.contains(resource)
             })
@@ -114,10 +94,10 @@ impl Access {
 
 /// What each unit of a run read and wrote, as it ran.
 #[derive(Default)]
-pub(crate) struct Accesses(FastMap<Unit, Access>);
+pub(crate) struct Accesses(FastMap<Unit, AccessSet>);
 
 impl Accesses {
-    pub(crate) fn ran(&mut self, unit: &Unit, access: Access) {
+    pub(crate) fn ran(&mut self, unit: &Unit, access: AccessSet) {
         self.0.entry(unit.clone()).or_default().join(access);
     }
 
@@ -129,15 +109,15 @@ impl Accesses {
 
 #[cfg(test)]
 mod tests {
-    use super::{Access, Resource};
+    use super::{AccessSet, Resource};
     use crate::block::StreamRef;
 
     fn stream(name: &'static str) -> Resource {
         Resource::Stream(StreamRef::aggregate(name, "1"))
     }
 
-    fn access(reads: &[&'static str], writes: &[&'static str]) -> Access {
-        let mut access = Access::tracking(true);
+    fn access(reads: &[&'static str], writes: &[&'static str]) -> AccessSet {
+        let mut access = AccessSet::default();
         for name in reads {
             access.read(stream(name));
         }
@@ -163,7 +143,7 @@ mod tests {
         let view_key = Resource::Stream(StreamRef::view("Account", "1"));
         let entries = Resource::Entries { stream: "Account".into(), key: "1".into() };
         let writes = |resource: &Resource| {
-            let mut access = Access::tracking(true);
+            let mut access = AccessSet::default();
             access.write(resource.clone());
             access
         };

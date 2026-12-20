@@ -1,13 +1,15 @@
 use crate::aggregate::Transition;
+use crate::block::Name;
 use crate::decision::{Decision, DecisionStep, DecisionTransition, Slot};
 use crate::model::Services;
 use crate::prelude::*;
 use crate::rewrite::{Compaction, Rewrite};
 use crate::story::{AsProvided, Probe, Violation};
 use crate::verify::{
-    RuleId, RuleKind, check_aggregate_step, check_aggregate_step_catching, check_compaction_step,
-    check_compaction_step_catching, check_decision_step, check_decision_step_catching,
-    check_invariants, check_rewrite_step, check_rewrite_step_catching,
+    RuleId, StepViolationKind, check_aggregate_step, check_aggregate_step_catching,
+    check_compaction_step, check_compaction_step_catching, check_decision_step,
+    check_decision_step_catching, check_invariants, check_rewrite_step,
+    check_rewrite_step_catching,
 };
 use std::convert::Infallible;
 
@@ -171,9 +173,12 @@ fn pure_step_checkers_validate_invariants_and_transitions() {
     let invariant_err =
         check_aggregate_step::<Wallet, _>(&after, &Withdraw { id: "w-1".into(), amount: 100 }, &cx)
             .expect_err("overdraft breaks invariant");
-    assert_eq!(invariant_err.rule(), &RuleId::new("Wallet", "NeverOverdrawn"));
-    assert_eq!(invariant_err.kind(), RuleKind::Invariant);
-    let story = invariant_err.story().expect("story counterexample attached");
+    assert_eq!(invariant_err.rule(), Some(&RuleId::new("Wallet", "NeverOverdrawn")));
+    assert_eq!(
+        invariant_err.kind(),
+        &StepViolationKind::Invariant(RuleId::new("Wallet", "NeverOverdrawn"))
+    );
+    let story = invariant_err.story();
     assert!(story.contains("Story::new()"));
     assert!(story.contains("Withdraw"));
 
@@ -181,9 +186,12 @@ fn pure_step_checkers_validate_invariants_and_transitions() {
     let transition_err =
         check_aggregate_step::<Wallet, _>(&closed, &Reopen { id: "w-1".into() }, &cx)
             .expect_err("reopen breaks transition");
-    assert_eq!(transition_err.rule(), &RuleId::new("Wallet", "ClosedStaysClosed"));
-    assert_eq!(transition_err.kind(), RuleKind::Transition);
-    assert!(transition_err.story().expect("story attached").contains("Reopen"));
+    assert_eq!(transition_err.rule(), Some(&RuleId::new("Wallet", "ClosedStaysClosed")));
+    assert_eq!(
+        transition_err.kind(),
+        &StepViolationKind::Transition(RuleId::new("Wallet", "ClosedStaysClosed"))
+    );
+    assert!(transition_err.story().contains("Reopen"));
 }
 
 #[test]
@@ -200,9 +208,9 @@ fn pure_step_checker_catches_panics_and_overflows() {
     )
     .expect_err("i64::MAX + 1 panics in debug builds");
     assert!(err.is_panic());
-    assert_eq!(err.kind(), RuleKind::NeverDies);
-    assert_eq!(err.rule(), &RuleId::new("Wallet", "NeverDies"));
-    assert!(err.story().expect("story attached").contains("panicked:"));
+    assert_eq!(err.kind(), &StepViolationKind::Panicked { block: Name::of_static("Wallet") });
+    assert_eq!(err.rule(), None);
+    assert!(err.story().contains("panicked:"));
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -289,15 +297,21 @@ fn decision_step_checker_validates_invariants_transitions_and_panics() {
     let overdraft = MoveFunds { from: "a".into(), to: "b".into(), amount: 150 };
     let inv_err = check_decision_step::<MoveDecision>(&states, &overdraft, &cx)
         .expect_err("overdraft breaks Wallet.NeverOverdrawn");
-    assert_eq!(inv_err.rule(), &RuleId::new("Wallet", "NeverOverdrawn"));
-    assert_eq!(inv_err.kind(), RuleKind::Invariant);
-    assert!(inv_err.story().expect("story attached").contains("MoveFunds"));
+    assert_eq!(inv_err.rule(), Some(&RuleId::new("Wallet", "NeverOverdrawn")));
+    assert_eq!(
+        inv_err.kind(),
+        &StepViolationKind::Invariant(RuleId::new("Wallet", "NeverOverdrawn"))
+    );
+    assert!(inv_err.story().contains("MoveFunds"));
 
     let leaky_err = check_decision_step::<LeakyMoveDecision>(&states, &cmd, &cx)
         .expect_err("leaky transfer breaks MoneyIsConserved");
-    assert_eq!(leaky_err.rule(), &RuleId::new("MoveFunds", "MoneyIsConserved"));
-    assert_eq!(leaky_err.kind(), RuleKind::DecisionTransition);
-    assert!(leaky_err.story().expect("story attached").contains("MoveFunds"));
+    assert_eq!(leaky_err.rule(), Some(&RuleId::new("MoveFunds", "MoneyIsConserved")));
+    assert_eq!(
+        leaky_err.kind(),
+        &StepViolationKind::DecisionTransition(RuleId::new("MoveFunds", "MoneyIsConserved"))
+    );
+    assert!(leaky_err.story().contains("MoveFunds"));
 
     let overflow_states = (
         WalletState { balance: 100, closed: false },
@@ -306,8 +320,11 @@ fn decision_step_checker_validates_invariants_transitions_and_panics() {
     let panic_err = check_decision_step_catching::<MoveDecision>(&overflow_states, &cmd, &cx)
         .expect_err("overflow on recipient panics");
     assert!(panic_err.is_panic());
-    assert_eq!(panic_err.kind(), RuleKind::NeverDies);
-    assert!(panic_err.story().expect("story attached").contains("panicked:"));
+    assert_eq!(
+        panic_err.kind(),
+        &StepViolationKind::Panicked { block: Name::of_static("MoveFunds") }
+    );
+    assert!(panic_err.story().contains("panicked:"));
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Block)]
@@ -339,16 +356,22 @@ fn rewrite_step_checker_validates_invariants_and_panics() {
 
     let inv_err = check_rewrite_step(&ScaleDeposits { factor: 0 }, "w-1", &history, now)
         .expect_err("zeroing deposit leaves negative balance");
-    assert_eq!(inv_err.rule(), &RuleId::new("Wallet", "NeverOverdrawn"));
-    assert_eq!(inv_err.kind(), RuleKind::Invariant);
-    assert!(inv_err.story().expect("story attached").contains("ScaleDeposits"));
+    assert_eq!(inv_err.rule(), Some(&RuleId::new("Wallet", "NeverOverdrawn")));
+    assert_eq!(
+        inv_err.kind(),
+        &StepViolationKind::Invariant(RuleId::new("Wallet", "NeverOverdrawn"))
+    );
+    assert!(inv_err.story().contains("ScaleDeposits"));
 
     let panic_err =
         check_rewrite_step_catching(&ScaleDeposits { factor: i64::MAX }, "w-1", &history, now)
             .expect_err("multiplying 50 * i64::MAX overflows");
     assert!(panic_err.is_panic());
-    assert_eq!(panic_err.kind(), RuleKind::NeverDies);
-    assert!(panic_err.story().expect("story attached").contains("panicked:"));
+    assert_eq!(
+        panic_err.kind(),
+        &StepViolationKind::Panicked { block: Name::of_static("ScaleDeposits") }
+    );
+    assert!(panic_err.story().contains("panicked:"));
 }
 
 #[derive(Debug, Block)]
@@ -407,14 +430,22 @@ fn compaction_step_checker_validates_losslessness_and_panics() {
 
     let lossy = check_compaction_step::<LossyWalletCompaction>(&closed_wallet, "w-1", 5, now)
         .expect_err("lossy compaction drops closed flag");
-    assert_eq!(lossy.rule(), &RuleId::new("LossyWalletCompaction", "Lossless"));
-    assert_eq!(lossy.kind(), RuleKind::Invariant);
-    assert!(lossy.story().expect("story attached").contains("LossyWalletCompaction"));
+    assert_eq!(lossy.rule(), None);
+    assert_eq!(
+        lossy.kind(),
+        &StepViolationKind::LossyCompaction {
+            compaction: Name::of_static("LossyWalletCompaction"),
+        }
+    );
+    assert!(lossy.story().contains("LossyWalletCompaction"));
 
     let panicked =
         check_compaction_step_catching::<PanickingCompaction>(&closed_wallet, "w-1", 5, now)
             .expect_err("panicking compaction is caught");
     assert!(panicked.is_panic());
-    assert_eq!(panicked.kind(), RuleKind::NeverDies);
-    assert!(panicked.story().expect("story attached").contains("rollup failed"));
+    assert_eq!(
+        panicked.kind(),
+        &StepViolationKind::Panicked { block: Name::of_static("PanickingCompaction") }
+    );
+    assert!(panicked.story().contains("rollup failed"));
 }

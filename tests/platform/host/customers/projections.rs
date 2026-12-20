@@ -37,7 +37,7 @@ pub(crate) struct Directory {
 }
 
 impl Projects<Customer> for Directory {
-    fn project(&self, input: &Fold<'_, Customer>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&mut self, input: &Fold<'_, Customer>, _: &mut StreamWrites) -> Result<(), Defect> {
         let CustomerEvent::Registered { name } = input.event;
         (self.tables.directory.borrow_mut()).insert(input.key.to_string(), name.clone());
         Ok(())
@@ -45,14 +45,18 @@ impl Projects<Customer> for Directory {
 }
 
 impl Rewrites<Customer> for Directory {
-    fn rewrite(&self, input: &Rewritten<'_, Customer>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn rewrite(
+        &mut self,
+        input: &Rewritten<'_, Customer>,
+        _: &mut StreamWrites,
+    ) -> Result<(), Defect> {
         self.tables.rewrote.borrow_mut().push(Rewrote::Directory {
             key: input.key.to_string(),
-            before: input.before.cloned(),
-            after: input.after.cloned(),
+            before: input.change.before().cloned(),
+            after: input.change.after().cloned(),
         });
         let mut directory = self.tables.directory.borrow_mut();
-        match input.after {
+        match input.change.after() {
             Some(CustomerEvent::Registered { name }) => {
                 directory.insert(input.key.to_string(), name.clone());
             }
@@ -75,7 +79,7 @@ impl Projects<Emitted<Summary>> for Owners {
     const ON: Variants<AccountEvent> = variants![AccountEvent::Opened];
 
     fn project(
-        &self,
+        &mut self,
         input: &Fold<'_, Emitted<Summary>>,
         _: &mut StreamWrites,
     ) -> Result<(), Defect> {
@@ -88,17 +92,17 @@ impl Projects<Emitted<Summary>> for Owners {
 
 impl Rewrites<Emitted<Summary>> for Owners {
     fn rewrite(
-        &self,
+        &mut self,
         input: &Rewritten<'_, Emitted<Summary>>,
         _: &mut StreamWrites,
     ) -> Result<(), Defect> {
         self.tables.rewrote.borrow_mut().push(Rewrote::Owners {
             key: input.key.to_string(),
-            before: input.before.cloned(),
-            after: input.after.cloned(),
+            before: input.change.before().cloned(),
+            after: input.change.after().cloned(),
         });
         let mut owners = self.tables.owners.borrow_mut();
-        match input.after {
+        match input.change.after() {
             Some(AccountEvent::Opened { owner, .. }) => {
                 owners.insert(input.key.to_string(), owner.clone());
             }
@@ -133,7 +137,7 @@ impl Projects<Emitted<Summary>> for Cards {
     const ON: Variants<AccountEvent> = variants![AccountEvent::Opened, AccountEvent::Deposited];
 
     fn project(
-        &self,
+        &mut self,
         input: &Fold<'_, Emitted<Summary>>,
         appends: &mut StreamWrites,
     ) -> Result<(), Defect> {
@@ -145,11 +149,11 @@ impl Projects<Emitted<Summary>> for Cards {
 impl Rewrites<Emitted<Summary>> for Cards {
     /// No card for an event that is gone; the card as the account now reads otherwise.
     fn rewrite(
-        &self,
+        &mut self,
         input: &Rewritten<'_, Emitted<Summary>>,
         entries: &mut StreamWrites,
     ) -> Result<(), Defect> {
-        let now = input.after.and(input.state).map(card);
+        let now = input.change.state().map(card);
         entries.replace(Card, now);
         Ok(())
     }

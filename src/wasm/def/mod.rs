@@ -131,7 +131,7 @@ impl ModelDef {
     }
 
     /// That the model has no block of a kind under a name.
-    pub(crate) fn missing(&self, kind: &str, name: &str) -> JsValue {
+    pub(crate) fn missing(&self, kind: impl std::fmt::Display, name: &str) -> JsValue {
         invalid(format!("the model {} has no {kind} {name}", self.name))
     }
 
@@ -139,14 +139,14 @@ impl ModelDef {
         &self,
         items: &'a [T],
         name_of: fn(&T) -> &Name,
-        kind: &str,
+        kind: crate::definition::BlockKind,
         name: &str,
     ) -> Result<&'a T, JsValue> {
         (items.iter()).find(|item| *name_of(item) == name).ok_or_else(|| self.missing(kind, name))
     }
 
     pub(crate) fn aggregate(&self, name: &str) -> Result<&AggregateDef, JsValue> {
-        self.find(&self.aggregates, |a| &a.name, "aggregate", name)
+        self.find(&self.aggregates, |a| &a.name, crate::definition::BlockKind::Aggregate, name)
     }
 
     /// An instance of one of the model's aggregates: its stream.
@@ -156,19 +156,19 @@ impl ModelDef {
     }
 
     pub(crate) fn view(&self, name: &str) -> Result<&ViewDef, JsValue> {
-        self.find(&self.views, |v| &v.name, "view", name)
+        self.find(&self.views, |v| &v.name, crate::definition::BlockKind::View, name)
     }
 
     pub(crate) fn query(&self, name: &str) -> Result<&QueryDef, JsValue> {
-        self.find(&self.queries, |q| &q.name, "query", name)
+        self.find(&self.queries, |q| &q.name, crate::definition::BlockKind::Query, name)
     }
 
     pub(crate) fn stream(&self, name: &str) -> Result<&Name, JsValue> {
-        self.find(&self.streams, |s| s, "stream", name)
+        self.find(&self.streams, |s| s, crate::definition::BlockKind::Stream, name)
     }
 
     pub(crate) fn saga(&self, name: &str) -> Result<&SagaDef, JsValue> {
-        self.find(&self.sagas, |s| &s.name, "saga", name)
+        self.find(&self.sagas, |s| &s.name, crate::definition::BlockKind::Saga, name)
     }
 
     /// A service, by its key: named, as the services a callback is given

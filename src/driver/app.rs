@@ -7,7 +7,7 @@ use crate::context::{Context, ContextKey};
 use crate::dynamic::{Key, Val};
 use crate::model::Services;
 use crate::query::{PageOptions, Query};
-use crate::{Defect, Exit, Message};
+use crate::{Defect, Exit};
 use std::fmt;
 use std::future::{Future, ready};
 use std::time::Duration;
@@ -151,14 +151,6 @@ pub(crate) mod sealed {
     }
 }
 
-fn erased<T: Message, E: Message>(exit: Exit<T, E>) -> Exit<Val, Val> {
-    match exit {
-        Exit::Success(value) => Exit::Success(Val::new(value)),
-        Exit::Failure(error) => Exit::Failure(Val::new(error)),
-        Exit::Die(defect) => Exit::Die(defect),
-    }
-}
-
 fn died<'a>(message: String) -> DriverFuture<'a, Exit<Val, Val>> {
     Box::pin(ready(Exit::Die(Defect::new(message))))
 }
@@ -187,7 +179,7 @@ macro_rules! listed {
                             return Some(died(format!("{} was sent a {}", $t::NAME, value.tag())));
                         };
                         return Some(Box::pin(async move {
-                            erased(Sends::<$t>::send(app, command, services).await)
+                            Sends::<$t>::send(app, command, services).await.erased()
                         }));
                     }
                 )*
@@ -212,7 +204,7 @@ macro_rules! listed {
                             )));
                         };
                         return Some(Box::pin(async move {
-                            erased(Asks::<$t>::ask(app, input, page, services).await)
+                            Asks::<$t>::ask(app, input, page, services).await.erased()
                         }));
                     }
                 )*

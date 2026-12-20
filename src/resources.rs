@@ -9,8 +9,8 @@ mod binding;
 
 use crate::dynamic::Fault;
 use std::any::{Any, TypeId};
-use std::cell::RefCell;
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::rc::Rc;
 
 /// What a run does when it ends, to release what its handlers hold.
@@ -23,7 +23,7 @@ type Release = Box<dyn FnOnce() -> Result<(), Fault>>;
 pub struct Resources {
     values: HashMap<TypeId, Rc<dyn Any>>,
     /// Run when the run ends, latest first.
-    releases: RefCell<Vec<Release>>,
+    releases: Vec<Release>,
 }
 
 impl std::fmt::Debug for Resources {
@@ -40,12 +40,21 @@ impl Resources {
 
     /// The run's `T`, made with `make` when the run first asks for it.
     pub fn shared_with<T: 'static>(&mut self, make: impl FnOnce() -> T) -> Rc<T> {
-        if let Some(value) = self.get() {
-            return value;
+        match self.values.entry(TypeId::of::<T>()) {
+            Entry::Occupied(entry) => {
+                if let Ok(value) = Rc::clone(entry.get()).downcast::<T>() {
+                    return value;
+                }
+                let value = Rc::new(make());
+                *entry.into_mut() = value.clone();
+                value
+            }
+            Entry::Vacant(entry) => {
+                let value = Rc::new(make());
+                entry.insert(value.clone());
+                value
+            }
         }
-        let value = Rc::new(make());
-        self.values.insert(TypeId::of::<T>(), value.clone());
-        value
     }
 
     /// The run's `T`, if a handler asked for one.
@@ -54,8 +63,8 @@ impl Resources {
         self.values.get(&TypeId::of::<T>())?.clone().downcast().ok()
     }
 
-    pub(crate) fn release(&self) -> Result<(), Fault> {
-        let releases = std::mem::take(&mut *self.releases.borrow_mut());
+    pub(crate) fn release(&mut self) -> Result<(), Fault> {
+        let releases = std::mem::take(&mut self.releases);
         let mut first = Ok(());
         for release in releases.into_iter().rev() {
             if let Err(fault) = release()

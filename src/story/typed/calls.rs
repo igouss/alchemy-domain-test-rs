@@ -55,13 +55,17 @@ impl<R, L, X> Story<R, L, X> {
 
     /// Fail a waiting call with a defect, as when the transport breaks: the
     /// policy or saga run that made it dies.
-    pub fn die<O: Operation>(self, defect: &str) -> Story<WhiteBox, L, X> {
-        self.answer::<O>(None, Exit::Die(Defect::new(defect)))
+    pub fn die<O: Operation>(self, defect: impl Into<Defect>) -> Story<WhiteBox, L, X> {
+        self.answer::<O>(None, Exit::Die(defect.into()))
     }
 
     /// Like [`die`](Self::die), for the call a `call_as` step named.
-    pub fn die_as<O: Operation>(self, tag: &str, defect: &str) -> Story<WhiteBox, L, X> {
-        self.answer::<O>(Some(tag), Exit::Die(Defect::new(defect)))
+    pub fn die_as<O: Operation>(
+        self,
+        tag: &str,
+        defect: impl Into<Defect>,
+    ) -> Story<WhiteBox, L, X> {
+        self.answer::<O>(Some(tag), Exit::Die(defect.into()))
     }
 
     fn ended<O: Operation>(self, tag: Option<&str>, expected: Ending) -> Story<WhiteBox, L, X> {

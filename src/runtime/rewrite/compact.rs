@@ -6,46 +6,45 @@ use crate::block::{Name, StreamRef};
 use crate::definition::BlockKind;
 use crate::dynamic::{BatchVal, CompactionHandler, Fault, Key, Val};
 use crate::rewrite::{CompactReceipt, CompactionLossy};
-use crate::runtime::{Cause, Failure, Inner, Provenance, Resource, RunTelemetry, Setup};
+use crate::runtime::{Cause, Failure, Inner, Provenance, Resource, Run};
 use crate::telemetry::{
     ActiveSpan, DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName, SpanStart,
 };
-use std::rc::Rc;
 
-use super::{RewriteFailure, failed, listed};
+use super::{RewriteFailure, failed, faulted, listed};
 
 impl Inner {
-    /// Compact one instance with the compaction `key` of the aggregate
-    /// `aggregate`: commit the roll-up, archive what it
-    /// replaces and remove it. Nothing to compact (no events, or none since
-    /// the last compaction) compacts nothing.
+    /// Compact one instance with the compaction `key`: commit the roll-up,
+    /// archive what it replaces and remove it. Nothing to compact (no events,
+    /// or none since the last compaction) compacts nothing.
     ///
     /// In a client's span (upstream's `Domain.compact`, Model.ts), in `parent`.
     pub(crate) fn compact(
         &mut self,
-        setup: &Setup,
-        aggregate: &str,
+        rt: &Run,
+        stream: &StreamRef,
         key: &Key,
-        id: &str,
         parent: Option<&SpanContext>,
     ) -> Result<CompactReceipt, RewriteFailure<CompactionLossy>> {
-        let telemetry = &setup.telemetry;
+        let aggregate = stream.origin().name();
+        let id = stream.key();
+        let telemetry = &rt.setup.telemetry;
         let span = telemetry.start(|| SpanStart {
             name: SpanName::Compact {
-                aggregate: Name::new(aggregate),
-                compaction: key.name.clone(),
+                aggregate: aggregate.clone(),
+                compaction: key.name().clone(),
             },
             kind: SpanKind::Client,
             parent: parent.cloned(),
             links: Vec::new(),
             attributes: vec![
-                (DomainAttribute::Aggregate.into(), aggregate.into()),
+                (DomainAttribute::Aggregate.into(), aggregate.to_cow().into()),
                 (DomainAttribute::Id.into(), id.into()),
             ],
-            at: self.now,
+            at: rt.now(),
         });
-        let compacted = self.compact_on(setup, aggregate, key, id, span.as_ref());
-        telemetry.end(span.as_ref(), self.now, || failed(compacted.as_ref().err()));
+        let compacted = self.compact_on(rt, stream, key, span.as_ref());
+        telemetry.end(span.as_ref(), rt.now(), || failed(compacted.as_ref().err()));
         compacted
     }
 
@@ -57,7 +56,7 @@ impl Inner {
     /// and is a failure of the run.
     pub(crate) fn compact_when_due(
         &mut self,
-        setup: &Setup,
+        rt: &Run,
         aggregate: usize,
         id: &str,
         span: Option<&ActiveSpan>,
@@ -65,18 +64,21 @@ impl Inner {
         let Some(at) = self.index[aggregate].get(id).copied() else {
             return;
         };
+        let setup = &rt.setup;
         let since = self.streams[at].version - self.streams[at].compacted;
         let model = &setup.model;
         let of = &model.aggregates[aggregate].name;
         let due =
-            (model.compactions.iter().zip(&setup.handlers.compact_after)).find(|(spec, after)| {
-                spec.listing.aggregate == *of && after.is_some_and(|after| since > after)
+            (model.compactions.iter().zip(&setup.handlers.compactions)).find(|(spec, built)| {
+                spec.listing.aggregate.name() == of
+                    && built.after_events.is_some_and(|after| since > after)
             });
         let Some((spec, _)) = due else {
             return;
         };
-        let key = Key::of_spec(&spec.listing.name, spec.listing.ty);
-        match self.compact_on(setup, of, &key, id, span) {
+        let key = &spec.listing.block;
+        let stream = self.streams[at].source.clone();
+        match self.compact_on(rt, &stream, key, span) {
             // A roll-up that would lose state: upstream logs a warning, and the
             // instance keeps its events. A fault: the run halts with it already.
             Ok(_) | Err(RewriteFailure::Refused(_) | RewriteFailure::Faulted(_)) => {}
@@ -91,19 +93,21 @@ impl Inner {
     /// the compaction's own handler may read what the projections wrote.
     fn compact_on(
         &mut self,
-        setup: &Setup,
-        aggregate: &str,
+        rt: &Run,
+        stream: &StreamRef,
         key: &Key,
-        id: &str,
         span: Option<&ActiveSpan>,
     ) -> Result<CompactReceipt, RewriteFailure<CompactionLossy>> {
-        self.hand_over(setup);
+        self.hand_over(rt);
+        let aggregate = stream.origin().name();
+        let id = stream.key();
+        let setup = &rt.setup;
         let model = &setup.model;
         let listings = model.compactions.iter().map(|spec| &spec.listing);
         let (listed, a) = listed(model, BlockKind::Compaction, listings, aggregate, key)?;
         let spec = &model.compactions[listed].listing;
         let aggregate_spec = &model.aggregates[a];
-        let handler = &setup.handlers.compactions[listed];
+        let handler = &*setup.handlers.compactions[listed].handler;
         let stream = StreamRef::aggregate(aggregate_spec.name.clone(), id);
         // An instance that never recorded anything has nothing to compact.
         let Some(at) = self.index[a].get(id).copied() else {
@@ -116,10 +120,10 @@ impl Inner {
         }
         let state = instance.state.clone();
         let command_id = format!("compact:{key}:{before}");
-        let now = self.now;
+        let now = rt.now();
         let events = match handler.rollup(&state, id, before) {
             Ok(events) => events,
-            Err(fault) => return Err(self.faulted(fault)),
+            Err(fault) => return Err(faulted(rt, fault)),
         };
         // The roll-up is the aggregate's events, sealed, before anything folds it.
         aggregate_spec.stores(&events).map_err(RewriteFailure::Unstorable)?;
@@ -138,24 +142,23 @@ impl Inner {
             Ok(true) => {}
             Ok(false) => {
                 return Err(RewriteFailure::Refused(CompactionLossy {
-                    aggregate: aggregate.to_string(),
-                    id: id.to_string(),
-                    compaction: key.name.to_string(),
+                    stream,
+                    compaction: key.name().clone(),
                 }));
             }
-            Err(fault) => return Err(self.faulted(fault)),
+            Err(fault) => return Err(faulted(rt, fault)),
         }
         let replaced = self.streams[at].events.len() as u64;
-        self.archive(&setup.telemetry, handler, &spec.name, at, span)
-            .map_err(|defect| RewriteFailure::Archive(spec.name.clone(), defect))?;
+        self.archive(rt, handler, spec.block.name(), at, span)
+            .map_err(|defect| RewriteFailure::Archive(spec.block.name().clone(), defect))?;
         // The roll-up is history, its own flow, in no span (upstream's `commitRollup`).
         let rollup = Provenance::Rollup { replaces: before };
-        self.record(setup, a, id, &events, &Cause::untraced(&command_id), rollup);
+        self.record(rt, a, id, &events, &Cause::untraced(&command_id), rollup);
         let instance = &mut self.streams[at];
         instance.events.retain(|recorded| recorded.seq > before);
         instance.compacted = instance.version;
         let version = instance.version;
-        self.polling.access.write(Resource::Stream(stream.clone()));
+        rt.write_access(Resource::Stream(stream.clone()));
         Ok(CompactReceipt { stream, version, compacted: replaced })
     }
 
@@ -164,12 +167,13 @@ impl Inner {
     /// Kernel.ts), in the compact span.
     fn archive(
         &self,
-        telemetry: &RunTelemetry,
-        handler: &Rc<dyn CompactionHandler>,
+        rt: &Run,
+        handler: &dyn CompactionHandler,
         compaction: &Name,
         at: usize,
         span: Option<&ActiveSpan>,
     ) -> Result<(), Defect> {
+        let telemetry = &rt.setup.telemetry;
         let instance = &self.streams[at];
         let id = instance.id();
         let archiving = telemetry.start(|| SpanStart {
@@ -182,7 +186,7 @@ impl Inner {
                 (DomainAttribute::Id.into(), id.into()),
                 (DomainAttribute::Events.into(), instance.events.len().into()),
             ],
-            at: self.now,
+            at: rt.now(),
         });
         let batch = BatchVal {
             id,
@@ -194,7 +198,7 @@ impl Inner {
                 .collect(),
         };
         let archived = handler.archive(&batch);
-        telemetry.end(archiving.as_ref(), self.now, || match &archived {
+        telemetry.end(archiving.as_ref(), rt.now(), || match &archived {
             Ok(()) => SpanExit::Success,
             Err(defect) => SpanExit::Defect(defect.to_string()),
         });

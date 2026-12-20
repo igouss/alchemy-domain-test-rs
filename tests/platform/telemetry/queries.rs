@@ -51,7 +51,7 @@ fn a_story_run_in_a_span_continues_it_in_what_its_steps_start() {
 
     // Each command's send and the query continue the test's span; what
     // they cause continues them.
-    let sends = recorder.named("Domain.send Account.DepositMoney");
+    let sends = recorder.named(SpanName::send::<Account, DepositMoney>());
     let query = one(&recorder, "Domain.query AccountMovements");
     assert_eq!(sends.len(), 2);
     for span in sends.iter().chain([&query]) {

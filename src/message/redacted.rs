@@ -37,6 +37,18 @@ impl<T> Redacted<T> {
     pub fn value(&self) -> &T {
         &self.0
     }
+
+    /// Unwrap and return the inner value.
+    #[must_use]
+    pub fn into_inner(self) -> T {
+        self.0
+    }
+}
+
+impl<T> AsRef<T> for Redacted<T> {
+    fn as_ref(&self) -> &T {
+        &self.0
+    }
 }
 
 impl<T: Message> Message for Redacted<T> {

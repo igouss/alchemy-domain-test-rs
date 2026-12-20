@@ -2,7 +2,7 @@
 //! replaces go.
 
 use crate::block::{Name, StreamRef};
-use crate::dynamic::{BatchVal, CompactionHandler, CompactionSpec, Fault, Val};
+use crate::dynamic::{BatchVal, CompactionHandler, CompactionSpec, Fault, Listing, Val};
 use crate::message::typed;
 use crate::resources::Resources;
 use crate::{Aggregate, Block, Defect, Envelope};
@@ -100,20 +100,18 @@ pub struct CompactReceipt {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct CompactionLossy {
-    /// The aggregate's name: `Account` of `Account/a-1`.
-    pub aggregate: String,
-    /// The id of the instance whose state the roll-up would change.
-    pub id: String,
+    /// The stream of the instance whose state the roll-up would change: `Account/a-1`.
+    pub stream: StreamRef,
     /// The name of the compaction refused.
-    pub compaction: String,
+    pub compaction: Name,
 }
 
 impl fmt::Display for CompactionLossy {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "{} would change the state of {}/{}: folding its roll-up from initial does not give the state back",
-            self.compaction, self.aggregate, self.id
+            "{} would change the state of {}: folding its roll-up from initial does not give the state back",
+            self.compaction, self.stream
         )
     }
 }
@@ -163,5 +161,5 @@ pub(crate) fn compaction_spec<C: Compaction, H: Compacts<C>>(
             Ok(handler)
         },
     );
-    CompactionSpec { listing: spec.listing.typed::<C, C::Aggregate>(), ..spec }
+    CompactionSpec { listing: Listing::typed::<C, C::Aggregate>(), ..spec }
 }

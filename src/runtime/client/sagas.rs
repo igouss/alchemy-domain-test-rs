@@ -4,10 +4,11 @@
 use crate::dynamic::Val;
 use crate::model::Services;
 use crate::runtime::{
-    ActiveRun, Consumer, Effects, Resource, RunKey, RunStatus, RunTelemetry, Setup, Shared,
-    TaskKey, TaskSpan, Within,
+    ActiveRun, Consumer, Effects, EffectsOwner, Resource, RunKey, RunTelemetry, SagaEntry, Setup,
+    Shared, TaskKey, TaskSpan, Within,
 };
 use crate::telemetry::{DomainAttribute, Link, SpanContext, SpanKind, SpanName, SpanStart};
+use std::collections::btree_map::Entry;
 use std::rc::Rc;
 
 pub(crate) struct Starting<'a> {
@@ -27,43 +28,49 @@ pub(crate) struct Starting<'a> {
 pub(crate) fn start(rt: &Shared, starting: Starting<'_>) {
     let Starting { saga, key, input, correlation, parent } = starting;
     let Setup { model, handlers, telemetry, .. } = &rt.setup;
-    let mut inner = rt.state_mut();
     let Some(at) = model.sagas.iter().position(|def| def.name == saga) else {
         return;
     };
     let run = RunKey::new(model.sagas[at].name.clone(), key);
-    inner.polling.access.write(Resource::Run(run.clone()));
-    if inner.sagas.contains_key(&run) {
-        return;
+    rt.write_access(Resource::Run(run.clone()));
+    let mut inner = rt.state_mut();
+    match inner.sagas.entry(run.clone()) {
+        Entry::Occupied(mut occupied) => {
+            let SagaEntry::Unstarted { waiters } = occupied.get_mut() else {
+                return;
+            };
+            let waiters = std::mem::take(waiters);
+            *occupied.get_mut() = SagaEntry::Running { interrupted: false, waiters };
+        }
+        Entry::Vacant(vacant) => {
+            vacant.insert(SagaEntry::Running { interrupted: false, waiters: Vec::new() });
+        }
     }
-    inner.sagas.insert(run.clone(), RunStatus::Running);
     let base: Rc<str> = format!("saga {run}").into();
     // The run's flow: its starter's, or one named after the run's key
     // (upstream's `cause?.correlationId ?? executionId`).
     let correlation = correlation.unwrap_or_else(|| run.key.clone());
-    let within =
-        Within { span: None, host: None, cause: parent, correlation: Some(correlation.clone()) };
+    let within = Within { span: None, host: None, correlation: Some(correlation.clone()) };
+    let active = Rc::new(ActiveRun::new(run.clone()));
+    let owner = EffectsOwner::Saga { run: active.clone(), cause: parent };
     // A handler that observes its runs records their spans itself.
     let span = if model.sagas[at].observes_runs {
         None
     } else {
-        run_span(telemetry, &run, &correlation, within.cause.clone())
+        run_span(telemetry, &run, &correlation, owner.cause().cloned())
     };
     let id_base = base.clone();
     let handler = handlers.sagas[at].clone();
+    let run_key = run.key.to_string();
     inner.spawn(
         base,
-        None,
-        TaskKey::Saga(run.clone()),
+        TaskKey::Saga(run),
         span.clone(),
         Box::new(move |rt: &Shared| {
             let within = Within { span: span.and_then(|span| span.active()), ..within };
-            let key = run.key.to_string();
-            let run = Rc::new(ActiveRun::new(run));
-            let cx =
-                Effects::new(rt.clone(), Services::default(), id_base, Some(run.clone()), within);
-            let body = handler(cx.clone(), key, input);
-            Box::pin(async move { run.conclude(&cx, body).await })
+            let cx = Effects::new(rt.clone(), Services::default(), id_base, owner, within);
+            let body = handler(cx.clone(), run_key, input);
+            Box::pin(async move { active.conclude(&cx, body).await })
         }),
     );
 }

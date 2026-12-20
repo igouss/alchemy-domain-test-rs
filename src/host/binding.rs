@@ -21,7 +21,6 @@ use crate::effects::{Due, ScheduleReceipt};
 impl HostBuilder {
     /// Run an external operation of a model defined at run time through
     /// this adapter (see [`OperationAdapter`]): a fault of the adapter halts the host.
-    #[must_use]
     pub(crate) fn adapt_operation(
         self,
         operation: &OperationRef,
@@ -31,7 +30,6 @@ impl HostBuilder {
     }
 
     /// Provide a service by its name to every call, replacing one of that name.
-    #[must_use]
     pub(crate) fn provide_named(
         mut self,
         service: impl Into<Name>,
@@ -76,7 +74,7 @@ impl Host {
     /// The model has no aggregate of the stream's name.
     pub(crate) fn state_on(&self, stream: &StreamRef) -> Result<Val, NotInModel> {
         let aggregate = self.aggregate_on(stream)?;
-        Ok(self.rt.state().state(self.model(), aggregate, stream.key()))
+        Ok(self.rt.state().instance_snapshot(self.model(), aggregate, stream.key()).0)
     }
 
     /// The number of an instance's last event: 0 when it recorded nothing.
@@ -101,7 +99,7 @@ impl Host {
     pub(crate) fn view_on(&self, view: &Name, key: &str) -> Result<Option<Val>, NotInModel> {
         self.model().view_of(&Key::named(view.clone()))?;
         let inner = self.rt.state();
-        Ok(inner.views.get(view, key).cloned())
+        Ok(inner.views.get(view, key).map(|slot| slot.state.clone()))
     }
 
     /// Ask a query its input, as a caller, for a page of a paged one.
@@ -131,12 +129,7 @@ impl Host {
         options: RewriteOptions,
         caller: &Caller,
     ) -> Result<RewriteReceipt, HostError> {
-        let rewriting = Rewriting {
-            aggregate: stream.origin().name(),
-            key: &Key::named(rewrite.clone()),
-            id: stream.key(),
-            input,
-        };
+        let rewriting = Rewriting { stream, key: &Key::named(rewrite.clone()), input };
         self.rewrite_keyed(&rewriting, options, caller)
     }
 
@@ -201,7 +194,9 @@ impl Host {
     pub(crate) fn entries_on(&self, stream: &Name, key: &str) -> Result<Vec<EntryVal>, NotInModel> {
         self.model().stream_of(&Key::named(stream.clone()))?;
         let inner = self.rt.state();
-        Ok(inner.entries.get(stream, key).cloned().unwrap_or_default())
+        Ok(inner.entries.get(stream, key).map_or_else(Vec::new, |log| {
+            log.entries.iter().map(|stored| stored.entry.clone()).collect()
+        }))
     }
 
     /// Compact an instance now with the model's compaction `compaction`, by
@@ -215,11 +210,7 @@ impl Host {
         compaction: &Name,
         caller: &Caller,
     ) -> Result<CompactReceipt, HostError> {
-        let compacting = Compacting {
-            aggregate: stream.origin().name(),
-            key: &Key::named(compaction.clone()),
-            id: stream.key(),
-        };
+        let compacting = Compacting { stream, key: &Key::named(compaction.clone()) };
         self.compact_keyed(&compacting, caller)
     }
 
@@ -229,13 +220,12 @@ impl Host {
     /// # Errors
     /// The first fault of a release; every release runs regardless.
     pub(crate) fn close(self) -> Result<(), Fault> {
-        self.rt.setup.handlers.resources.borrow().release()
+        self.rt.setup.handlers.resources.borrow_mut().release()
     }
 }
 
 impl Caller {
     /// With a service provided by its name, replacing one of that name.
-    #[must_use]
     pub(crate) fn provide_named(mut self, service: impl Into<Name>, value: impl Any) -> Caller {
         self.services.insert(Key::named(service.into()), Rc::new(value));
         self

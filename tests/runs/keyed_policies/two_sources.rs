@@ -153,12 +153,12 @@ fn a_keyed_policy_runs_per_route_over_two_sources() {
         .unwrap();
     Story::new()
         .when(Deposit { wallet: "sam-1", amount: 150 })
-        .then(&Wallet::at("sam-1"), [WalletEvent::Deposited { amount: 150 }])
-        .then(&Review::at("sam-1"), [ReviewEvent::Flagged { reason: "Deposited" }])
+        .then(Wallet::at("sam-1"), [WalletEvent::Deposited { amount: 150 }])
+        .then(Review::at("sam-1"), [ReviewEvent::Flagged { reason: "Deposited" }])
         .when(Send { id: "p-1", from: "sam-1", to: "kim-1", amount: 120 })
-        .then(&Payment::at("p-1"), [PaymentEvent::Sent { from: "sam-1", to: "kim-1", amount: 120 }])
-        .then(&Review::at("sam-1"), [ReviewEvent::Flagged { reason: "Sent:out" }])
-        .then(&Review::at("kim-1"), [ReviewEvent::Flagged { reason: "Sent:in" }])
+        .then(Payment::at("p-1"), [PaymentEvent::Sent { from: "sam-1", to: "kim-1", amount: 120 }])
+        .then(Review::at("sam-1"), [ReviewEvent::Flagged { reason: "Sent:out" }])
+        .then(Review::at("kim-1"), [ReviewEvent::Flagged { reason: "Sent:in" }])
         .check_on(&InMemory::new(model));
 }
 

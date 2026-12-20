@@ -37,6 +37,12 @@ fn normal(source: &str) -> String {
 
 pub(super) type Models = BTreeMap<String, BTreeMap<String, Entry>>;
 
+/// The result of reading a lock file from disk without a separate `exists()` check.
+pub(super) enum LockFile {
+    Missing,
+    Present(Models),
+}
+
 const HEADER: &str = "# The rules Verify holds these models to. A rule taken out or made to say less fails it.\n\
 # Change one on purpose: run the test once with UPDATE_VERIFY_LOCK=1, and commit this file.\n\
 # Each rule is kept as it is written.\n";
@@ -91,6 +97,12 @@ impl Reading {
     }
 }
 
+enum ParseState {
+    BeforeModel,
+    InModel(String),
+    InRule { model: String, reading: Reading },
+}
+
 /// Why a file is not a lock file: it cannot be read, a line of it is wrong, or its last rule
 /// does not end.
 #[derive(Debug)]
@@ -138,40 +150,43 @@ impl fmt::Display for Wrong {
 
 pub(super) fn parse(text: &str) -> Result<Models, NotALock> {
     let mut models = Models::new();
-    let mut model: Option<String> = None;
-    let mut rule: Option<Reading> = None;
+    let mut state = ParseState::BeforeModel;
     for (n, line) in text.lines().enumerate() {
         let at = |wrong| NotALock::At { line: n + 1, wrong };
-        if let Some(mut reading) = rule.take() {
-            if line == "end" {
-                let model = model.clone().ok_or_else(|| at(Wrong::RuleOutsideModel))?;
-                let (name, entry) = reading.entry().map_err(at)?;
-                models.entry(model).or_default().insert(name, entry);
-                continue;
+        state = match state {
+            ParseState::InRule { model, mut reading } => {
+                if line == "end" {
+                    let (name, entry) = reading.entry().map_err(at)?;
+                    models.entry(model.clone()).or_default().insert(name, entry);
+                    ParseState::InModel(model)
+                } else if let Some(rest) = line.strip_prefix("  ") {
+                    reading.source.push(rest.to_string());
+                    ParseState::InRule { model, reading }
+                } else {
+                    return Err(at(Wrong::NotOfARule));
+                }
             }
-            if let Some(rest) = line.strip_prefix("  ") {
-                reading.source.push(rest.to_string());
-            } else {
-                return Err(at(Wrong::NotOfARule));
+            other => {
+                if line.is_empty() || line.starts_with('#') || line == "version 1" {
+                    other
+                } else if let Some(name) = line.strip_prefix("model ") {
+                    ParseState::InModel(name.to_string())
+                } else if let Some(rest) = line.strip_prefix("rule ") {
+                    let ParseState::InModel(model) = other else {
+                        return Err(at(Wrong::RuleOutsideModel));
+                    };
+                    let (name, kind) = rest.rsplit_once(' ').ok_or_else(|| at(Wrong::NoKind))?;
+                    let kind =
+                        kind_of(kind).ok_or_else(|| at(Wrong::UnknownKind(kind.to_string())))?;
+                    let reading = Reading { name: name.to_string(), kind, source: Vec::new() };
+                    ParseState::InRule { model, reading }
+                } else {
+                    return Err(at(Wrong::NotALine(line.to_string())));
+                }
             }
-            rule = Some(reading);
-            continue;
-        }
-        if line.is_empty() || line.starts_with('#') || line == "version 1" {
-            continue;
-        }
-        if let Some(name) = line.strip_prefix("model ") {
-            model = Some(name.to_string());
-        } else if let Some(rest) = line.strip_prefix("rule ") {
-            let (name, kind) = rest.rsplit_once(' ').ok_or_else(|| at(Wrong::NoKind))?;
-            let kind = kind_of(kind).ok_or_else(|| at(Wrong::UnknownKind(kind.to_string())))?;
-            let name = name.to_string();
-            rule = Some(Reading { name, kind, source: Vec::new() });
-        } else {
-            return Err(at(Wrong::NotALine(line.to_string())));
-        }
+        };
     }
-    if rule.is_some() {
+    if matches!(state, ParseState::InRule { .. }) {
         return Err(NotALock::Unended);
     }
     Ok(models)
@@ -196,11 +211,12 @@ pub(super) fn render(models: &Models) -> String {
     out
 }
 
-pub(super) fn read_lock(file: &Path, exists: bool) -> Result<Models, NotALock> {
-    if !exists {
-        return Ok(Models::new());
+pub(super) fn read_lock(file: &Path) -> Result<LockFile, NotALock> {
+    match std::fs::read_to_string(file) {
+        Ok(text) => parse(&text).map(LockFile::Present),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(LockFile::Missing),
+        Err(error) => Err(NotALock::Unread(error)),
     }
-    std::fs::read_to_string(file).map_err(NotALock::Unread).and_then(|text| parse(&text))
 }
 
 pub(super) fn write(file: &Path, text: &str) -> std::io::Result<()> {
@@ -231,6 +247,10 @@ mod tests {
         let text = render(&models);
         assert_eq!(parse(&text).unwrap(), models);
         let refused = |text: &str| parse(text).map_err(|not_a_lock| not_a_lock.to_string());
+        assert_eq!(
+            refused("rule A.B invariant\n  x\nend\n"),
+            Err("line 1: a rule outside a model".into())
+        );
         assert_eq!(
             refused("model Bank\nrule A.B invariant\n  x\n"),
             Err("the last rule has no `end`".into())

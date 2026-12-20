@@ -153,7 +153,7 @@ pub struct TodoItems;
 
 impl Answers<TodoById> for TodoItems {
     fn answer(&self, id: &String, ask: &Ask<'_>) -> Exit<Todo, NoSuchTodo> {
-        let state = ask.world().state(&TodoItem::at(id));
+        let state = ask.world().state(TodoItem::at(id));
         if state.there {
             Exit::Success(state.todo(id))
         } else {

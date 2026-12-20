@@ -8,9 +8,9 @@
 # binding needs. The same tests pass on the oldest toolchain the crates support (`test-msrv`,
 # `test-msrv-prove`): `default` and `prove` pin those runs too.
 [tests]
-default = 782
-proptest = 794
-bolero = 789
+default = 783
+proptest = 795
+bolero = 790
 wasm = 137
 
 # Each listing's snapshot in xtask/public-api/: its lines, the prelude's left out (they repeat the
@@ -19,13 +19,13 @@ wasm = 137
 # a derive counted with its trait, and its root tier, those the crate's root holds (xtask/README.md).
 # A feature's listing holds what it adds to the default features' API.
 [public-api.alchemy-domain-test]
-learn = 209
+learn = 221
 root = 30
-lines = 2827
+lines = 3197
 
 [public-api."alchemy-domain-test+proptest"]
 learn = 19
-lines = 81
+lines = 83
 
 [public-api."alchemy-domain-test+bolero"]
 learn = 14
@@ -63,7 +63,9 @@ lines = 12
 "story::Peeked" = "stays: in the return type of peek_rejected, a story mid-chain"
 "story::Quietly" = "stays: returned by Story::quietly"
 "story::Read" = "stays: in the return type of read_rejected, a story mid-chain"
+"verify::NoReference" = "stays: default reference type parameter of OfDriver, built by Verify::driver"
 "verify::OfModel" = "stays: in the return type of Verify::new, Verify's default type parameter"
+"verify::WithReference" = "stays: reference type parameter of OfDriver, built by OfDriver::conforms_to"
 "vault::Seal" = "stays: handed as the argument of Message::seal, which a hand-written Message impl implements"
 # Read from what a call returns, never named: its fields and its text say what it is.
 "block::Name" = "read as text, from a field (SagaExecution::saga, RuleId::rule)"
@@ -73,6 +75,7 @@ lines = 12
 "model::Resources" = "inferred: the parameter of a handler's factory, |resources| .."
 "saga::Run" = "inferred: what Effects::start and Effects::saga return"
 "story::Expects" = "read from ScriptStep::Query, in a report"
+"story::WrittenValue" = "read from story::Expects, in a report"
 "stream::Entry" = "inferred: what Host::entries returns"
 "verify::Answered" = "inferred: what Breach::answered returns"
 "view::Emission" = "inferred: what World::emitted returns"
@@ -95,7 +98,7 @@ skipped = 2
 # that grows a count raises its pin here, by hand, in the same commit; one that shrinks passes,
 # and the gate says to lower its pin.
 [comments.plain]
-src = 177
+src = 169
 derive = 3
 wasm = 1
 wasm-driver = 0
@@ -105,12 +108,12 @@ tests = 267
 xtask = 1
 
 [comments.private-docs]
-src = 3191
+src = 3217
 derive = 39
 wasm = 1
 wasm-driver = 0
 examples = 4
-benches = 2
+benches = 4
 tests = 1234
 xtask = 616
 
@@ -119,7 +122,7 @@ xtask = 616
 # passes, and the gate says to lower its pin.
 [guides]
 "CONTRIBUTING.md" = 4737
-"README.md" = 7834
+"README.md" = 7783
 "conformance/README.md" = 3594
 "conformance/docs/how-it-is-wired.md" = 3030
 "conformance/docs/how-the-shim-works.md" = 4607

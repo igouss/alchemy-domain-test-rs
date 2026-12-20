@@ -7,6 +7,7 @@ mod sagas;
 pub(crate) use sagas::ActiveRun;
 
 use crate::Timestamp;
+use crate::block::StreamRef;
 use crate::dynamic::{Key, Val};
 use crate::model::{ModelDef, NotInModel, Services};
 use crate::rewrite::{
@@ -20,7 +21,7 @@ use std::rc::Rc;
 use std::task::Poll;
 
 use super::{Handling, Inner, Note, Resource, RewriteFailure, RewriteRun, SendMeta, Shared};
-use crate::telemetry::{self, ActiveSpan, AttributeValue, SpanContext};
+use crate::telemetry::{self, ActiveSpan, AttributeKey, AttributeValue, SpanContext};
 
 /// Return `Pending` once, saying why; merged with what other branches of the
 /// task said in the same poll.
@@ -28,14 +29,7 @@ pub(super) async fn pause(rt: &Shared, note: Note) {
     let mut note = Some(note);
     poll_fn(|_| match note.take() {
         Some(note) => {
-            let mut inner = rt.state_mut();
-            // Only the task being polled waits.
-            inner.running();
-            let said = &mut inner.polling.note;
-            *said = Some(match said.take() {
-                Some(said) => said.merge(note),
-                None => note,
-            });
+            rt.note(note);
             Poll::Pending
         }
         None => Poll::Ready(()),
@@ -64,6 +58,29 @@ pub(crate) async fn interrupt<T>(rt: &Shared) -> T {
     }
 }
 
+/// Which task kind owns an [`Effects`] handle: either a policy reaction or a saga run.
+#[derive(Clone)]
+pub(crate) enum EffectsOwner {
+    Policy {
+        /// A policy's delivery, followed to deliver it again.
+        handling: Option<Rc<Handling>>,
+    },
+    Saga {
+        run: Rc<ActiveRun>,
+        /// The span that started the saga run, which the run's span links to.
+        cause: Option<SpanContext>,
+    },
+}
+
+impl EffectsOwner {
+    pub(crate) fn cause(&self) -> Option<&SpanContext> {
+        match self {
+            EffectsOwner::Saga { cause, .. } => cause.as_ref(),
+            EffectsOwner::Policy { .. } => None,
+        }
+    }
+}
+
 /// What a policy or a saga acts through. Cheap to clone. See
 /// [`Policy`'s example](trait@crate::Policy#examples).
 ///
@@ -77,9 +94,7 @@ pub struct Effects {
     pub(super) services: Services,
     pub(super) id_base: Rc<str>,
     pub(super) sent: Rc<Cell<u32>>,
-    pub(super) run: Option<Rc<ActiveRun>>,
-    /// A policy's delivery, followed to deliver it again.
-    pub(super) handling: Option<Rc<Handling>>,
+    pub(super) owner: EffectsOwner,
     pub(super) within: Within,
 }
 
@@ -98,8 +113,6 @@ pub(crate) struct Within {
     /// A span the host opened inside `span` around what it asks for now
     /// ([`Effects::in_span`]): what is started from here continues it instead.
     pub host: Option<SpanContext>,
-    /// In a saga run: the span that started it, which the run's span links to.
-    pub cause: Option<SpanContext>,
     /// The correlation id of what it reacts to, or of the run; `None`: each
     /// command it sends starts a flow of its own.
     pub correlation: Option<Rc<str>>,
@@ -110,18 +123,18 @@ impl Effects {
         rt: Shared,
         services: Services,
         id_base: Rc<str>,
-        run: Option<Rc<ActiveRun>>,
+        owner: EffectsOwner,
         within: Within,
     ) -> Self {
         let sent = Rc::new(Cell::new(0));
-        Effects { rt, services, id_base, sent, run, handling: None, within }
+        Effects { rt, services, id_base, sent, owner, within }
     }
 
     /// Annotate the span the policy's reaction or the saga run runs in
     /// (upstream's `annotateCurrentSpan`): set `key` to `value`, replacing
     /// what the key held. Nothing is recorded, and `value` is never read,
     /// unless a tracer records the span.
-    pub fn annotate(&self, key: &str, value: impl Into<AttributeValue>) {
+    pub fn annotate(&self, key: impl Into<AttributeKey>, value: impl Into<AttributeValue>) {
         telemetry::annotate(self.within.span.as_ref(), key, value);
     }
 
@@ -186,7 +199,7 @@ impl Effects {
     /// In a saga, a step of its own that a story can order among the
     /// others, named `what`; a policy's delivery is one turn, sends and all.
     pub(crate) async fn step(&self, what: impl FnOnce() -> String) {
-        if self.run.is_some() {
+        if matches!(self.owner, EffectsOwner::Saga { .. }) {
             pause(&self.rt, Note::Yielded(what().into())).await;
         }
     }
@@ -201,23 +214,22 @@ impl Effects {
     /// nothing sealed for them opens afterwards, and no stored event changes.
     pub async fn shred(&self, subject: &str) {
         self.step(|| format!("shred {subject}")).await;
-        let mut inner = self.rt.state_mut();
-        inner.polling.access.write_with(|| Resource::Subject(subject.into()));
-        inner.vault.shred(subject);
+        self.rt.write_access_with(|| Resource::Subject(subject.into()));
+        self.rt.state_mut().vault.shred(subject);
     }
 
     /// The value inside a sealed one (upstream's `vault.open`): `None` once
     /// its subject's key is shredded.
     #[must_use]
     pub fn open<T: Clone>(&self, sealed: &Sealed<T>) -> Option<T> {
-        let mut inner = self.rt.state_mut();
-        inner.polling.access.read_with(|| Resource::Subject(sealed.subject().into()));
-        inner.vault.open(sealed)
+        self.rt.read_access_with(|| Resource::Subject(sealed.subject().into()));
+        self.rt.state().vault.open(sealed)
     }
 
     /// Seal a value for a subject in server code (upstream's `vault.seal`),
     /// as the story's vault seals what a command carries: it encrypts
     /// nothing, so the value is [`Sealed::in_test`]'s.
+    #[must_use]
     pub fn seal<T>(subject: impl Into<String>, value: T) -> Sealed<T> {
         Sealed::in_test(subject, value)
     }
@@ -232,13 +244,12 @@ impl Effects {
         value
     }
 
-    /// Run the model's rewrite `key` of `aggregate` on the instance `id`,
-    /// with its input and options: see the typed `rewrite_with`.
+    /// Run the model's rewrite `key` on `stream`, with its input and options:
+    /// see the typed `rewrite_with`.
     pub(crate) async fn rewrite_val(
         &self,
-        aggregate: &str,
+        stream: &StreamRef,
         key: &Key,
-        id: &str,
         input: &Val,
         options: RewriteOptions,
     ) -> Result<RewriteReceipt, InvariantBroken> {
@@ -246,8 +257,8 @@ impl Effects {
         self.step(|| format!("rewrite {key}")).await;
         // The caller's, or this task's next (upstream's `commandIdFor`).
         let rewrite_id = options.rewrite_id.unwrap_or_else(|| self.next_id());
-        let run = RewriteRun { aggregate, key, id, input, rewrite_id: &rewrite_id };
-        let outcome = (self.rt.state_mut()).rewrite(&self.rt.setup, &run, self.parent());
+        let run = RewriteRun { stream, key, input, rewrite_id: &rewrite_id };
+        let outcome = (self.rt.state_mut()).rewrite(&self.rt, &run, self.parent());
         match outcome {
             Ok(receipt) => Ok(receipt),
             Err(RewriteFailure::Refused(broken)) => Err(broken),
@@ -255,17 +266,14 @@ impl Effects {
         }
     }
 
-    /// Compact the instance `id` with the model's compaction `key` of
-    /// `aggregate`: see the typed `compact`.
+    /// Compact `stream` with the model's compaction `key`: see the typed `compact`.
     pub(crate) async fn compact_val(
         &self,
-        aggregate: &str,
+        stream: &StreamRef,
         key: &Key,
-        id: &str,
     ) -> Result<CompactReceipt, CompactionLossy> {
         self.step(|| format!("compact {key}")).await;
-        let outcome =
-            (self.rt.state_mut()).compact(&self.rt.setup, aggregate, key, id, self.parent());
+        let outcome = (self.rt.state_mut()).compact(&self.rt, stream, key, self.parent());
         match outcome {
             Ok(receipt) => Ok(receipt),
             Err(RewriteFailure::Refused(lossy)) => Err(lossy),
@@ -277,7 +285,7 @@ impl Effects {
     /// stream, a view key, a stream key): what a read of a state, a view or a
     /// stream key goes through.
     pub(crate) fn reading(&self, resource: Resource) -> std::cell::Ref<'_, Inner> {
-        self.rt.state_mut().polling.access.read(resource);
+        self.rt.read_access(resource);
         self.rt.state()
     }
 

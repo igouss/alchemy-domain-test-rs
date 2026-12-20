@@ -2,11 +2,11 @@
 
 use super::declared::Tags;
 use super::{Fault, Key, Val};
+use crate::Block;
 use crate::Defect;
 use crate::Envelope;
 use crate::block::Name;
 use crate::resources::Resources;
-use std::any::TypeId;
 use std::rc::Rc;
 
 /// What a rewrite does with one stored event, given its input: `Some` of the
@@ -16,39 +16,40 @@ pub(crate) type RewriteEvent =
 /// Whether a rewrite, given its input, removes the instance.
 pub(crate) type Deletes = Rc<dyn Fn(&Val) -> bool>;
 
-/// What the model lists a rewrite or a compaction by: its name and the
-/// aggregate it is for, each with the Rust type it was lowered from.
+/// What the model lists a rewrite or a compaction by: its key and the
+/// aggregate it is for.
 #[derive(Clone, Debug)]
 pub(crate) struct Listing {
-    pub name: Name,
-    pub ty: Option<TypeId>,
-    pub aggregate: Name,
-    pub aggregate_ty: Option<TypeId>,
+    pub block: Key,
+    pub aggregate: Key,
 }
 
 impl Listing {
-    fn new(name: impl Into<Name>, aggregate: impl Into<Name>) -> Listing {
-        Listing { name: name.into(), ty: None, aggregate: aggregate.into(), aggregate_ty: None }
+    fn named(name: impl Into<Name>, aggregate: impl Into<Name>) -> Listing {
+        Listing { block: Key::named(name), aggregate: Key::named(aggregate) }
     }
 
-    /// The same, lowered from `T` for the aggregate `A`.
-    pub(crate) fn typed<T: 'static, A: 'static>(self) -> Listing {
-        Listing { ty: Some(TypeId::of::<T>()), aggregate_ty: Some(TypeId::of::<A>()), ..self }
+    /// Lowered from `T` for the aggregate `A`.
+    pub(crate) fn typed<T: Block + 'static, A: Block + 'static>() -> Listing {
+        Listing { block: Key::of::<T>(), aggregate: Key::of::<A>() }
     }
+}
 
-    pub(crate) fn aggregate_key(&self) -> Key {
-        Key::of_spec(&self.aggregate, self.aggregate_ty)
-    }
+/// The events a rewrite may change, paired with what it does to each one.
+#[derive(Clone)]
+pub(crate) struct EventRewrite {
+    /// The events `apply` is given, by tag; it keeps the others.
+    pub changes: Tags,
+    /// What it does with each event it changes.
+    pub apply: RewriteEvent,
 }
 
 /// A rewrite of one aggregate's instances: a story or a run gives it an input.
 #[derive(Clone)]
 pub(crate) struct RewriteSpec {
     pub(crate) listing: Listing,
-    /// The events `event` is given, by tag; it keeps the others.
-    pub(crate) changes: Tags,
     /// What it does with each event it changes; `None`: it changes none.
-    pub(crate) event: Option<RewriteEvent>,
+    pub(crate) event: Option<EventRewrite>,
     /// Whether, given its input, it removes the instance; `None`: it never does.
     pub(crate) deletes: Option<Deletes>,
 }
@@ -56,8 +57,8 @@ pub(crate) struct RewriteSpec {
 impl std::fmt::Debug for RewriteSpec {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("RewriteSpec")
-            .field("name", &self.listing.name)
-            .field("aggregate", &self.listing.aggregate)
+            .field("name", self.listing.block.name())
+            .field("aggregate", self.listing.aggregate.name())
             .finish_non_exhaustive()
     }
 }
@@ -66,39 +67,21 @@ impl RewriteSpec {
     /// A rewrite named `name` of the aggregate `aggregate`'s instances: it
     /// keeps every event unless `event` says otherwise, and removes no instance.
     pub(crate) fn new(name: impl Into<Name>, aggregate: impl Into<Name>) -> RewriteSpec {
-        RewriteSpec {
-            listing: Listing::new(name, aggregate),
-            changes: Tags::Any,
-            event: None,
-            deletes: None,
-        }
+        RewriteSpec { listing: Listing::named(name, aggregate), event: None, deletes: None }
     }
 
-    /// What it does with each stored event, given its input: `Some` event
-    /// to store, `None` to remove it, or a defect (upstream's
+    /// What it does with each stored event of `changes`, given its input: `Some`
+    /// event to store, `None` to remove it, or a defect (upstream's
     /// `InvalidRewrite`, a handler that returned nothing), which fails the
     /// rewrite and changes nothing.
     #[must_use]
     pub(crate) fn event(
         mut self,
-        event: impl Fn(&Val, &Val, &Envelope<'_>) -> Result<Result<Option<Val>, Defect>, Fault>
+        changes: Tags,
+        apply: impl Fn(&Val, &Val, &Envelope<'_>) -> Result<Result<Option<Val>, Defect>, Fault>
         + 'static,
     ) -> RewriteSpec {
-        self.event = Some(Rc::new(event));
-        self
-    }
-
-    /// The events it may change, by tag (upstream's rewrite `events`, a
-    /// handler per tag): `event` is given only those, and keeps the others.
-    /// A projection whose source it reaches through them must follow
-    /// rewrites (see [`ProjectionHandler::follows`](super::ProjectionHandler::follows)).
-    /// Without it, every event: it reaches whatever consumes the aggregate.
-    #[must_use]
-    pub(crate) fn changes<N: Into<Name>>(
-        mut self,
-        tags: impl IntoIterator<Item = N>,
-    ) -> RewriteSpec {
-        self.changes = Tags::of(tags);
+        self.event = Some(EventRewrite { changes, apply: Rc::new(apply) });
         self
     }
 
@@ -113,7 +96,7 @@ impl RewriteSpec {
 
     #[must_use]
     pub(crate) fn name(&self) -> &Name {
-        &self.listing.name
+        self.listing.block.name()
     }
 }
 
@@ -162,8 +145,8 @@ pub(crate) struct CompactionSpec {
 impl std::fmt::Debug for CompactionSpec {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("CompactionSpec")
-            .field("name", &self.listing.name)
-            .field("aggregate", &self.listing.aggregate)
+            .field("name", self.listing.block.name())
+            .field("aggregate", self.listing.aggregate.name())
             .finish_non_exhaustive()
     }
 }
@@ -174,11 +157,11 @@ impl CompactionSpec {
         aggregate: impl Into<Name>,
         build: impl Fn(&mut Resources) -> Result<Rc<dyn CompactionHandler>, Fault> + 'static,
     ) -> CompactionSpec {
-        CompactionSpec { listing: Listing::new(name, aggregate), build: Rc::new(build) }
+        CompactionSpec { listing: Listing::named(name, aggregate), build: Rc::new(build) }
     }
 
     #[must_use]
     pub(crate) fn name(&self) -> &Name {
-        &self.listing.name
+        self.listing.block.name()
     }
 }

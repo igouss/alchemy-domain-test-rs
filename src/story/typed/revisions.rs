@@ -2,7 +2,7 @@ use crate::Story;
 use crate::aggregate::Ref;
 use crate::dynamic::{Key, Val};
 use crate::rewrite::{Compaction, Rewrite, RewriteOptions};
-use crate::story::{DynStory, Quietly, RewriteStep, StreamId, WhiteBox};
+use crate::story::{DynStory, Quietly, Revision, StreamId, WhiteBox};
 
 fn rewrite_step<R: Rewrite>(
     instance: &Ref<R::Aggregate>,
@@ -10,14 +10,9 @@ fn rewrite_step<R: Rewrite>(
     options: RewriteOptions,
     quietly: bool,
 ) -> impl FnOnce(DynStory) -> DynStory {
-    let step = RewriteStep {
-        stream: StreamId::of(instance),
-        key: Key::of::<R>(),
-        input: Val::new(rewrite),
-        options,
-        quietly,
-    };
-    move |steps| steps.rewrite_on(step)
+    let stream = StreamId::of(instance);
+    let revision = Revision::Rewrite { key: Key::of::<R>(), input: Val::new(rewrite), options };
+    move |steps| steps.revise_on(stream, revision, quietly)
 }
 
 fn compact_step<C: Compaction>(
@@ -25,7 +20,8 @@ fn compact_step<C: Compaction>(
     quietly: bool,
 ) -> impl FnOnce(DynStory) -> DynStory {
     let stream = StreamId::of(instance);
-    move |steps| steps.compact_on(stream, Key::of::<C>(), quietly)
+    let revision = Revision::Compact { key: Key::of::<C>() };
+    move |steps| steps.revise_on(stream, revision, quietly)
 }
 
 impl<R, L, X> Story<R, L, X> {
@@ -36,7 +32,7 @@ impl<R, L, X> Story<R, L, X> {
     /// later: what earlier `then`s saw stays seen, as it now reads.
     pub fn rewrite<W: Rewrite>(
         self,
-        instance: &Ref<W::Aggregate>,
+        instance: impl std::borrow::Borrow<Ref<W::Aggregate>>,
         rewrite: W,
     ) -> Story<WhiteBox, L, X> {
         self.rewrite_with(instance, rewrite, RewriteOptions::default())
@@ -46,11 +42,11 @@ impl<R, L, X> Story<R, L, X> {
     /// (by default the step's own, `story:<step>`).
     pub fn rewrite_with<W: Rewrite>(
         self,
-        instance: &Ref<W::Aggregate>,
+        instance: impl std::borrow::Borrow<Ref<W::Aggregate>>,
         rewrite: W,
         options: RewriteOptions,
     ) -> Story<WhiteBox, L, X> {
-        self.then_do(rewrite_step(instance, rewrite, options, false))
+        self.then_do(rewrite_step(instance.borrow(), rewrite, options, false))
     }
 
     /// Compact one instance now (upstream's `Story.compact`) with the
@@ -58,10 +54,10 @@ impl<R, L, X> Story<R, L, X> {
     /// roll-up would lose state. A `then` after it sees the roll-up's events.
     pub fn compact<C: Compaction>(
         self,
-        instance: &Ref<C::Aggregate>,
+        instance: impl std::borrow::Borrow<Ref<C::Aggregate>>,
         _: C,
     ) -> Story<WhiteBox, L, X> {
-        self.then_do(compact_step::<C>(instance, false))
+        self.then_do(compact_step::<C>(instance.borrow(), false))
     }
 
     /// The next step, a rewrite or a compaction, done quietly (upstream's
@@ -76,7 +72,7 @@ impl<R, L, X> Quietly<Story<R, L, X>> {
     /// [`Story::rewrite`], quietly.
     pub fn rewrite<W: Rewrite>(
         self,
-        instance: &Ref<W::Aggregate>,
+        instance: impl std::borrow::Borrow<Ref<W::Aggregate>>,
         rewrite: W,
     ) -> Story<WhiteBox, L, X> {
         self.rewrite_with(instance, rewrite, RewriteOptions::default())
@@ -85,19 +81,19 @@ impl<R, L, X> Quietly<Story<R, L, X>> {
     /// [`Story::rewrite_with`], quietly.
     pub fn rewrite_with<W: Rewrite>(
         self,
-        instance: &Ref<W::Aggregate>,
+        instance: impl std::borrow::Borrow<Ref<W::Aggregate>>,
         rewrite: W,
         options: RewriteOptions,
     ) -> Story<WhiteBox, L, X> {
-        self.0.then_do(rewrite_step(instance, rewrite, options, true))
+        self.0.then_do(rewrite_step(instance.borrow(), rewrite, options, true))
     }
 
     /// [`Story::compact`], quietly.
     pub fn compact<C: Compaction>(
         self,
-        instance: &Ref<C::Aggregate>,
+        instance: impl std::borrow::Borrow<Ref<C::Aggregate>>,
         _: C,
     ) -> Story<WhiteBox, L, X> {
-        self.0.then_do(compact_step::<C>(instance, true))
+        self.0.then_do(compact_step::<C>(instance.borrow(), true))
     }
 }

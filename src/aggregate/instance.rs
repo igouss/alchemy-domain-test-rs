@@ -9,6 +9,7 @@ use crate::runtime::Inner;
 use crate::view::Source;
 use crate::{Envelope, Invariant};
 use std::any::TypeId;
+use std::borrow::Borrow;
 use std::fmt;
 use std::marker::PhantomData;
 
@@ -52,6 +53,7 @@ pub trait Aggregate: Block + Sized + 'static {
     }
 
     /// The instance with this id.
+    #[must_use]
     fn at(id: impl Into<String>) -> Ref<Self> {
         Ref::new(id)
     }
@@ -67,6 +69,7 @@ pub struct Ref<A> {
 
 impl<A: Source> Ref<A> {
     /// The instance with id `id` (for a view, the key `id`): its stream is `Aggregate/id`.
+    #[must_use]
     pub fn new(id: impl Into<String>) -> Self {
         Ref { id: id.into(), aggregate: PhantomData }
     }
@@ -78,7 +81,7 @@ impl<A: Source> Ref<A> {
     /// The instance's stream: `Aggregate/id` (`View/key` for a view's emitted events).
     #[must_use]
     pub fn stream(&self) -> StreamRef {
-        StreamRef::new(A::origin(), self.id.clone())
+        StreamRef::new(A::origin(), &self.id)
     }
 }
 
@@ -92,9 +95,45 @@ impl<A: Source> fmt::Debug for Ref<A> {
         fmt::Display::fmt(&self.stream(), f)
     }
 }
+impl<A: Source> fmt::Display for Ref<A> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.stream(), f)
+    }
+}
 impl<A> PartialEq for Ref<A> {
     fn eq(&self, other: &Self) -> bool {
         self.id == other.id
+    }
+}
+impl<A> Eq for Ref<A> {}
+impl<A> PartialOrd for Ref<A> {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+impl<A> Ord for Ref<A> {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.id.cmp(&other.id)
+    }
+}
+impl<A> std::hash::Hash for Ref<A> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.id.hash(state);
+    }
+}
+impl<A> AsRef<str> for Ref<A> {
+    fn as_ref(&self) -> &str {
+        &self.id
+    }
+}
+impl<A> Borrow<str> for Ref<A> {
+    fn borrow(&self) -> &str {
+        &self.id
+    }
+}
+impl<A> From<Ref<A>> for String {
+    fn from(instance: Ref<A>) -> String {
+        instance.id
     }
 }
 

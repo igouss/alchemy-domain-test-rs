@@ -108,7 +108,7 @@ fn a_policy_run_left_on_an_unanswered_call_when_the_story_ends_is_not_counted() 
     let (story, recorder) = traced();
     let failed = Story::new()
         .given(
-            &Account::at("a-1"),
+            Account::at("a-1"),
             [
                 opened_by("c-1"),
                 AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 },

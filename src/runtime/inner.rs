@@ -1,18 +1,19 @@
 use crate::Envelope;
 use crate::Timestamp;
 use crate::View;
-use crate::block::{Origin, StreamRef};
+use crate::block::{Name, Origin, StreamRef};
 use crate::dynamic::{AggregateSpec, StepVal, TransitionSpec, Unstorable, Val};
 use crate::model::{ModelDef, NotInModel, World};
 use crate::stream::{Entry, Stream, entries_of};
-use std::cell::Cell;
+use std::cell::OnceCell;
+use std::collections::btree_map::Entry as BTreeEntry;
 use std::rc::Rc;
 use std::time::Duration;
 
 use super::{
-    Cause, Delivery, DeliveryId, Inner, Instance, Provenance, Recorded, Resource, RunKey,
-    RunStatus, Scheduled, Serial, Setup, SignalKey, Start, Task, TaskKey, TaskSpan, TaskState,
-    Violation,
+    Cause, Delivery, DeliveryId, FastSet, Inner, Instance, Provenance, Recorded, Resource, Run,
+    RunKey, SagaEntry, SagaOutcome, ScheduleKey, ScheduleState, SignalKey, Start, Task, TaskKey,
+    TaskSpan, TaskState, Violation, Wait,
 };
 
 impl Inner {
@@ -50,17 +51,17 @@ impl Inner {
         self.index[aggregate].get(id).map(|at| &self.streams[*at])
     }
 
-    /// An instance's state: the initial state when it recorded nothing.
-    pub(crate) fn state(&self, model: &ModelDef, aggregate: usize, id: &str) -> Val {
+    /// An instance's state and version: initial state and 0 when it recorded nothing.
+    pub(crate) fn instance_snapshot(
+        &self,
+        model: &ModelDef,
+        aggregate: usize,
+        id: &str,
+    ) -> (Val, u64) {
         self.instance(aggregate, id).map_or_else(
-            || model.aggregates[aggregate].initial.clone(),
-            |instance| instance.state.clone(),
+            || (model.aggregates[aggregate].initial.clone(), 0),
+            |instance| (instance.state.clone(), instance.version),
         )
-    }
-
-    /// An instance's version: how many events it ever recorded.
-    pub(crate) fn version(&self, aggregate: usize, id: &str) -> u64 {
-        self.instance(aggregate, id).map_or(0, |instance| instance.version)
     }
 
     fn bump_seen(&mut self, id: &crate::verify::RuleId) {
@@ -71,11 +72,11 @@ impl Inner {
         }
     }
 
-    fn hold_invariants(&mut self, spec: &AggregateSpec, at: usize) {
+    fn hold_invariants(&mut self, rt: &Run, spec: &AggregateSpec, at: usize) {
         let after = self.streams[at].state.clone();
         for rule in &spec.invariants {
             match (rule.holds)(&after) {
-                Err(fault) => return self.fault(fault),
+                Err(fault) => return rt.fault(fault),
                 Ok(true) => {}
                 Ok(false) => self.violations.push(Violation {
                     rule: rule.id.clone(),
@@ -91,6 +92,7 @@ impl Inner {
     /// that recorded an event. `states` shows the states either side of it.
     pub(crate) fn hold_step<S: ?Sized>(
         &mut self,
+        rt: &Run,
         transitions: &[TransitionSpec<S>],
         step: &StepVal<'_, S>,
         states: impl Fn(&S) -> String,
@@ -100,7 +102,7 @@ impl Inner {
         }
         for rule in transitions {
             match (rule.holds)(step) {
-                Err(fault) => return self.fault(fault),
+                Err(fault) => return rt.fault(fault),
                 Ok(true) => {}
                 Ok(false) => self.violations.push(Violation {
                     rule: rule.id.clone(),
@@ -123,14 +125,14 @@ impl Inner {
     /// holds a value still plain): then none is recorded.
     pub(crate) fn commit(
         &mut self,
-        setup: &Setup,
+        rt: &Run,
         aggregate: usize,
         id: &str,
         events: &[Val],
         cause: &Rc<Cause>,
     ) -> Result<(), Unstorable> {
-        setup.model.aggregates[aggregate].stores(events)?;
-        self.record(setup, aggregate, id, events, cause, Provenance::Given);
+        rt.setup.model.aggregates[aggregate].stores(events)?;
+        self.record(rt, aggregate, id, events, cause, Provenance::Given);
         Ok(())
     }
 
@@ -140,7 +142,7 @@ impl Inner {
             return *at;
         }
         let spec = &model.aggregates[aggregate];
-        let source = StreamRef::aggregate_str(spec.name.clone(), id);
+        let source = StreamRef::aggregate(spec.name.clone(), id);
         self.streams.push(Instance {
             aggregate,
             stream: source.to_string().into(),
@@ -161,16 +163,17 @@ impl Inner {
     /// them all first.
     pub(super) fn record(
         &mut self,
-        setup: &Setup,
+        rt: &Run,
         aggregate: usize,
         id: &str,
         events: &[Val],
         cause: &Rc<Cause>,
         provenance: Provenance,
     ) {
+        let setup = &rt.setup;
         let spec = &setup.model.aggregates[aggregate];
         let at = self.instance_at(&setup.model, aggregate, id);
-        let now = self.now;
+        let now = rt.now();
         let mut deliveries = Vec::with_capacity(events.len());
         for event in events {
             let instance = &mut self.streams[at];
@@ -184,7 +187,7 @@ impl Inner {
                 &cause.correlation_id,
             );
             if let Err(fault) = (spec.evolve)(&mut instance.state, event, &envelope) {
-                self.fault(fault);
+                rt.fault(fault);
                 break;
             }
             instance.events.push(Recorded {
@@ -208,17 +211,16 @@ impl Inner {
             });
         }
         let stream = self.streams[at].source.clone();
-        self.deliver(setup, deliveries);
+        self.deliver(rt, deliveries);
         if setup.wiring.rules.held {
-            self.hold_invariants(spec, at);
+            self.hold_invariants(rt, spec, at);
         }
-        self.polling.access.write(Resource::Stream(stream));
+        rt.write_access(Resource::Stream(stream));
     }
 
     pub(crate) fn spawn(
         &mut self,
         base: Rc<str>,
-        serial: Option<Serial>,
         key: TaskKey,
         span: Option<Rc<TaskSpan>>,
         start: Start,
@@ -233,9 +235,7 @@ impl Inner {
             Task {
                 yielded: None,
                 base,
-                serial,
-                ticket,
-                state: TaskState::Ready,
+                state: TaskState::Ready { ticket },
                 key,
                 turn: 0,
                 span,
@@ -249,22 +249,20 @@ impl Inner {
     pub(crate) fn wake(&mut self, id: u64) {
         let ticket = self.next();
         if let Some(task) = self.tasks.get_mut(&id) {
-            task.state = TaskState::Ready;
-            task.ticket = ticket;
+            task.state = TaskState::Ready { ticket };
         }
     }
 
     /// Complete a signal a saga run waits for (or will).
-    pub(crate) fn signal(&mut self, signal: SignalKey, value: Val) {
-        self.polling.access.write(Resource::Signal(signal.clone()));
+    pub(crate) fn signal(&mut self, rt: &Run, signal: SignalKey, value: Val) {
+        rt.write_access(Resource::Signal(signal.clone()));
         let Self { tasks, counter, signals, .. } = self;
         for task in tasks.values_mut() {
-            if matches!(&task.state, TaskState::Parked { signal: Some(waited), .. } if *waited == signal.signal)
+            if matches!(&task.state, TaskState::Parked(Wait { signal: Some(waited), .. }) if *waited == signal.signal)
                 && matches!(&task.key, TaskKey::Saga(run) if *run == signal.run)
             {
                 *counter += 1;
-                task.state = TaskState::Ready;
-                task.ticket = *counter;
+                task.state = TaskState::Ready { ticket: *counter };
             }
         }
         signals.insert(signal, value);
@@ -273,21 +271,21 @@ impl Inner {
     /// Interrupt a saga run (upstream's engine `interrupt`): one running is
     /// marked, and woken where it waits, to stop there; one not started, or
     /// ended, is left as it is.
-    pub(crate) fn interrupt(&mut self, run: &RunKey) {
-        self.polling.access.write(Resource::Run(run.clone()));
-        if !matches!(self.sagas.get(run), Some(RunStatus::Running))
-            || !self.interrupts.insert(run.clone())
-        {
+    pub(crate) fn interrupt(&mut self, rt: &Run, run: &RunKey) {
+        rt.write_access(Resource::Run(run.clone()));
+        let Some(SagaEntry::Running { interrupted, .. }) = self.sagas.get_mut(run) else {
+            return;
+        };
+        if std::mem::replace(interrupted, true) {
             return;
         }
         let Self { tasks, counter, .. } = self;
         for task in tasks.values_mut() {
             if matches!(&task.key, TaskKey::Saga(of) if of == run)
-                && matches!(task.state, TaskState::Parked { .. } | TaskState::External)
+                && matches!(task.state, TaskState::Parked(_) | TaskState::External)
             {
                 *counter += 1;
-                task.state = TaskState::Ready;
-                task.ticket = *counter;
+                task.state = TaskState::Ready { ticket: *counter };
             }
         }
     }
@@ -296,65 +294,115 @@ impl Inner {
     /// interrupted run that ends with its output ends interrupted: upstream's
     /// engine interrupts it as it exits (InMemoryWorkflows.ts), and only a
     /// death or a rejection outranks that (Workflows.ts `statusOf`).
-    pub(crate) fn end_run(&mut self, run: &RunKey, status: RunStatus) {
-        self.polling.access.write(Resource::Run(run.clone()));
-        let interrupted = self.interrupts.remove(run);
-        let status = match status {
-            RunStatus::Ended(Ok(_)) if interrupted => RunStatus::Interrupted,
-            status => status,
+    pub(crate) fn end_run(&mut self, rt: &Run, run: &RunKey, outcome: SagaOutcome) {
+        rt.write_access(Resource::Run(run.clone()));
+        let waiters = match self.sagas.entry(run.clone()) {
+            BTreeEntry::Occupied(mut occupied) => {
+                let interrupted =
+                    matches!(occupied.get(), SagaEntry::Running { interrupted: true, .. });
+                let outcome = match outcome {
+                    SagaOutcome::Ended(Ok(_)) if interrupted => SagaOutcome::Interrupted,
+                    outcome => outcome,
+                };
+                match std::mem::replace(occupied.get_mut(), SagaEntry::Finished(outcome)) {
+                    SagaEntry::Running { waiters, .. } | SagaEntry::Unstarted { waiters } => {
+                        waiters
+                    }
+                    SagaEntry::Finished(_) => Vec::new(),
+                }
+            }
+            BTreeEntry::Vacant(vacant) => {
+                vacant.insert(SagaEntry::Finished(outcome));
+                Vec::new()
+            }
         };
-        self.sagas.insert(run.clone(), status);
-        let Self { run_waiters, tasks, counter, .. } = self;
-        for (_, id) in run_waiters.extract_if(.., |(waited, _)| waited == run) {
+        let Self { tasks, counter, .. } = self;
+        for id in waiters {
             if let Some(task) = tasks.get_mut(&id)
-                && matches!(task.state, TaskState::Parked { .. })
+                && matches!(task.state, TaskState::Parked(_))
             {
                 *counter += 1;
-                task.state = TaskState::Ready;
-                task.ticket = *counter;
+                task.state = TaskState::Ready { ticket: *counter };
             }
         }
     }
 
-    /// Move the clock to `at`, once every batch the run holds is handed over
-    /// at the time it was given.
-    pub(crate) fn set_clock(&mut self, setup: &Setup, at: Timestamp) {
-        self.hand_over(setup);
-        self.now = at;
+    /// Remove pending stubbed calls and saga waiters registered by `task`.
+    pub(crate) fn drop_task_waits(&mut self, task: u64) {
+        let Self { calls, call_answers, sagas, .. } = self;
+        calls.retain(|call| {
+            if call.how.task == task {
+                call_answers.remove(&call.how.id);
+                false
+            } else {
+                true
+            }
+        });
+        sagas.retain(|_, entry| match entry {
+            SagaEntry::Unstarted { waiters } => {
+                waiters.retain(|waiting| *waiting != task);
+                !waiters.is_empty()
+            }
+            SagaEntry::Running { waiters, .. } => {
+                waiters.retain(|waiting| *waiting != task);
+                true
+            }
+            SagaEntry::Finished(_) => true,
+        });
     }
 
-    pub(crate) fn advance(&mut self, setup: &Setup, by: Duration) {
-        self.set_clock(setup, self.now.saturating_add(by));
+    /// Move the clock to `at`, once every batch the run holds is handed over
+    /// at the time it was given.
+    pub(crate) fn set_clock(&mut self, rt: &Run, at: Timestamp) {
+        self.hand_over(rt);
+        rt.set_now(at);
+    }
+
+    pub(crate) fn advance(&mut self, rt: &Run, by: Duration) {
+        self.set_clock(rt, rt.now().saturating_add(by));
     }
 
     /// Whether nothing is left to react: no unit can run, and no call waits for its answer.
     pub(crate) fn quiet(&self) -> bool {
         self.calls.is_empty()
-            && !self.tasks.values().any(|task| matches!(task.state, TaskState::Ready))
+            && !self.tasks.values().any(|task| matches!(task.state, TaskState::Ready { .. }))
     }
 
     /// The earliest moment a scheduled command or a sleeping task is due, if any.
     pub(crate) fn next_due(&self) -> Option<Timestamp> {
         let sleeping = self.tasks.values().filter_map(|task| match task.state {
-            TaskState::Parked { wake_at, .. } => wake_at,
+            TaskState::Parked(Wait { wake_at, .. }) => wake_at,
             _ => None,
         });
-        self.scheduled.iter().map(|s| s.at).chain(sleeping).min()
+        let pending = self.schedules.values().filter_map(|slot| match slot.state {
+            ScheduleState::Pending { .. } => Some(slot.at),
+            ScheduleState::Fired | ScheduleState::Executed | ScheduleState::Cancelled => None,
+        });
+        pending.chain(sleeping).min()
     }
 
     /// Queue the scheduled commands that are due, and wake the tasks whose wait is over.
-    pub(super) fn fire_due(&mut self) {
-        let now = self.now;
-        let mut due: Vec<Scheduled> = self.scheduled.extract_if(.., |s| s.at <= now).collect();
-        due.sort_by_key(|s| (s.at, s.order));
-        for s in due {
-            let key = TaskKey::Scheduled { stream: s.armed.stream, command_id: s.command_id };
-            let label: Rc<str> = format!("scheduled {} as {}", s.name, s.armed.id).into();
-            self.spawn(label, None, key, None, s.start);
+    pub(super) fn fire_due(&mut self, rt: &Run) {
+        let now = rt.now();
+        let mut due: Vec<(Timestamp, u64, ScheduleKey, Rc<str>, String, Start)> = Vec::new();
+        for (armed, slot) in &mut self.schedules {
+            if slot.at <= now
+                && matches!(slot.state, ScheduleState::Pending { .. })
+                && let ScheduleState::Pending { order, name, start } =
+                    std::mem::replace(&mut slot.state, ScheduleState::Fired)
+            {
+                due.push((slot.at, order, armed.clone(), slot.command_id.clone(), name, start));
+            }
+        }
+        due.sort_by_key(|(at, order, ..)| (*at, *order));
+        for (_, _, armed, command_id, name, start) in due {
+            let key = TaskKey::Scheduled { stream: armed.stream, command_id };
+            let label: Rc<str> = format!("scheduled {name} as {}", armed.id).into();
+            self.spawn(label, key, None, start);
         }
         let mut awake: Vec<(Timestamp, u64)> = (self.tasks.iter())
             .filter_map(|(id, task)| match task.state {
-                TaskState::Parked { wake_at: Some(at), .. } if at <= now => Some((at, *id)),
+                TaskState::Parked(Wait { wake_at: Some(at), .. }) if at <= now => Some((at, *id)),
                 _ => None,
             })
             .collect();
@@ -364,63 +412,47 @@ impl Inner {
         }
     }
 
-    pub(super) fn first(&self, state: impl Fn(&TaskState) -> bool) -> Option<u64> {
+    pub(super) fn first(&self, mut state: impl FnMut(&TaskState) -> bool) -> Option<u64> {
         let (id, _) = self.tasks.iter().find(|(_, task)| state(&task.state))?;
         Some(*id)
     }
 
     /// The tasks whose units can run now, by id, in the order they were queued.
     pub(super) fn ready(&self) -> Vec<(u64, &Task)> {
-        let mut ready: Vec<(u64, &Task)> = Vec::new();
+        let mut ready: Vec<(u64, u64, &Task)> = Vec::new();
         // A serial key's tasks run one at a time: the first made runs first.
-        let mut seen: Vec<&Serial> = Vec::new();
+        let mut seen: FastSet<(&Name, &str)> = FastSet::default();
         for (id, task) in &self.tasks {
-            if let Some(key) = &task.serial {
-                if seen.contains(&key) {
-                    continue;
-                }
-                seen.push(key);
+            if let Some(serial) = task.key.serial()
+                && !seen.insert(serial)
+            {
+                continue;
             }
-            if matches!(task.state, TaskState::Ready) {
-                ready.push((*id, task));
+            if let TaskState::Ready { ticket } = task.state {
+                ready.push((*id, ticket, task));
             }
         }
         if ready.len() > 1 {
-            ready.sort_by_key(|(_, task)| task.ticket);
+            ready.sort_by_key(|&(_, ticket, _)| ticket);
         }
-        ready
+        ready.into_iter().map(|(id, _, task)| (id, task)).collect()
     }
 
     pub(crate) fn view_state<V: View>(&self, key: &str) -> Option<&V::State> {
-        self.views.get(V::NAME, key).and_then(|state| state.downcast_ref::<V::State>())
+        self.views.get(V::NAME, key).and_then(|view| view.state.downcast_ref::<V::State>())
     }
 
     pub(crate) fn entries_at<St: Stream>(&self, key: &str) -> Vec<Entry<St>> {
-        self.entries.get(St::NAME, key).map_or_else(Vec::new, |log| entries_of::<St>(log))
+        self.entries.get(St::NAME, key).map_or_else(Vec::new, |log| entries_of::<St>(&log.entries))
     }
 
     /// The model as it stands, each read of a block it does not hold kept in `misread`.
     pub(crate) fn world<'a>(
         &'a self,
         model: &'a ModelDef,
-        misread: &'a Cell<Option<NotInModel>>,
+        now: Timestamp,
+        misread: &'a OnceCell<NotInModel>,
     ) -> World<'a> {
-        World::new(model, self, misread)
-    }
-}
-
-impl Inner {
-    /// The task being polled.
-    ///
-    /// # Panics
-    /// When no task is: [`Effects`](crate::Effects) kept after the handler they were handed
-    /// to, and waited on outside the model's run (see `Effects`).
-    pub(super) fn running(&self) -> u64 {
-        match self.polling.task {
-            Some(task) => task,
-            None => panic!(
-                "Effects were used outside the policy or saga run the model handed them to: they act only inside it"
-            ),
-        }
+        World::new(model, self, now, misread)
     }
 }

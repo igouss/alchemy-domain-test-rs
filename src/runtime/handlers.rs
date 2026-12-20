@@ -5,8 +5,8 @@
 
 use crate::definition::{DefinitionError, DefinitionProblem};
 use crate::dynamic::{
-    BuiltQuery, CompactionHandler, EntryVal, Fault, PolicyHandler, ProjectionHandler, ReadGuard,
-    SagaHandler, Val, Validate,
+    BuiltQuery, CompactionHandler, EntryVal, Fault, PolicyHandler, ProjectionHandler, SagaHandler,
+    Val, Validate, ValidatedRead,
 };
 use crate::model::ModelDef;
 use crate::resources::Resources;
@@ -15,28 +15,33 @@ use std::rc::Rc;
 
 use super::Unbuilt;
 
+/// A built compaction handler paired with its `after_events` threshold.
+pub(crate) struct BuiltCompaction {
+    pub handler: Rc<dyn CompactionHandler>,
+    pub after_events: Option<u64>,
+}
+
 /// The handlers of one run, each at its definition's place in the model.
 pub(crate) struct Handlers {
     /// What the handlers share, for a story to read with its `resource`
     /// step, and a projection built afresh to take again.
     pub resources: RefCell<Resources>,
     pub policies: Vec<PolicyHandler>,
-    projections: Vec<RefCell<Rc<dyn ProjectionHandler>>>,
     pub queries: Vec<BuiltQuery>,
     pub view_validators: Vec<Option<Validate<Val>>>,
     pub stream_validators: Vec<Option<Validate<EntryVal>>>,
     pub sagas: Vec<SagaHandler>,
-    pub compactions: Vec<Rc<dyn CompactionHandler>>,
-    /// Each compaction's `after_events`, as its handler said once built.
-    pub compact_after: Vec<Option<u64>>,
+    pub compactions: Vec<BuiltCompaction>,
 }
 
 impl Handlers {
     /// Fails at the first fault of a factory, or with every projection a rewrite reaches whose
     /// handler does not follow it.
-    pub(crate) fn build(model: &ModelDef) -> Result<Handlers, Unbuilt> {
+    pub(crate) fn build(
+        model: &ModelDef,
+    ) -> Result<(Handlers, Vec<Box<dyn ProjectionHandler>>), Unbuilt> {
         let mut resources = Resources::default();
-        let projections: Vec<Rc<dyn ProjectionHandler>> = model
+        let projections: Vec<Box<dyn ProjectionHandler>> = model
             .projections
             .iter()
             .map(|def| (def.build)(&mut resources))
@@ -48,16 +53,20 @@ impl Handlers {
         let queries =
             model.queries.iter().map(|def| def.build(&mut resources)).collect::<Result<_, _>>()?;
         let view_validators = (model.views.iter())
-            .map(|view| validator(&view.guard, &mut resources))
+            .map(|view| validator(view.guard.as_ref(), &mut resources))
             .collect::<Result<_, _>>()?;
         let stream_validators = (model.streams.iter())
-            .map(|stream| validator(&stream.guard, &mut resources))
+            .map(|stream| validator(stream.guard.as_ref(), &mut resources))
             .collect::<Result<_, _>>()?;
-        let compactions: Vec<Rc<dyn CompactionHandler>> = model
+        let compactions: Vec<BuiltCompaction> = model
             .compactions
             .iter()
-            .map(|def| (def.build)(&mut resources))
-            .collect::<Result<_, _>>()?;
+            .map(|def| {
+                let handler = (def.build)(&mut resources)?;
+                let after_events = handler.after_events();
+                Ok(BuiltCompaction { handler, after_events })
+            })
+            .collect::<Result<_, Fault>>()?;
         let policies = model
             .policies
             .iter()
@@ -65,66 +74,46 @@ impl Handlers {
             .collect::<Result<_, _>>()?;
         let sagas =
             model.sagas.iter().map(|def| (def.build)(&mut resources)).collect::<Result<_, _>>()?;
-        let compact_after = compactions
-            .iter()
-            .map(|handler: &Rc<dyn CompactionHandler>| handler.after_events())
-            .collect();
-        Ok(Handlers {
-            resources: RefCell::new(resources),
-            policies,
-            projections: projections.into_iter().map(RefCell::new).collect(),
-            queries,
-            view_validators,
-            stream_validators,
-            sagas,
-            compactions,
-            compact_after,
-        })
-    }
-}
-
-impl Handlers {
-    /// The handler of the projection at `p`.
-    pub(crate) fn projection(&self, p: usize) -> Rc<dyn ProjectionHandler> {
-        self.projections[p].borrow().clone()
-    }
-
-    /// Build the projection at `p` afresh, over the run's resources: what
-    /// its handler held itself is gone.
-    ///
-    /// # Errors
-    /// The fault of its factory.
-    pub(crate) fn rebuild(&self, model: &ModelDef, p: usize) -> Result<(), Fault> {
-        let built = (model.projections[p].build)(&mut self.resources.borrow_mut())?;
-        *self.projections[p].borrow_mut() = built;
-        Ok(())
+        Ok((
+            Handlers {
+                resources: RefCell::new(resources),
+                policies,
+                queries,
+                view_validators,
+                stream_validators,
+                sagas,
+                compactions,
+            },
+            projections,
+        ))
     }
 }
 
 fn validator<S>(
-    guard: &ReadGuard<S>,
+    guard: Option<&ValidatedRead<S>>,
     resources: &mut Resources,
 ) -> Result<Option<Validate<S>>, Fault> {
-    guard.validator.as_ref().map(|build| build(resources)).transpose()
+    guard.map(|guard| (guard.build)(resources)).transpose()
 }
 
 /// Whether the model's handlers, as one run builds them, refuse it: built,
 /// checked and let go again.
 pub(crate) fn refusal(model: &ModelDef) -> Result<(), Unbuilt> {
-    Handlers::build(model)?.resources.borrow().release()?;
+    let (handlers, _) = Handlers::build(model)?;
+    handlers.resources.borrow_mut().release()?;
     Ok(())
 }
 
 /// Every projection a rewrite of the model reaches through a source its
 /// handler does not follow (upstream's `MissingRewriteHandler`, Model.ts), once
 /// per rewrite, as a refusal of the model.
-fn unfollowed(model: &ModelDef, projections: &[Rc<dyn ProjectionHandler>]) -> Result<(), Unbuilt> {
+fn unfollowed(model: &ModelDef, projections: &[Box<dyn ProjectionHandler>]) -> Result<(), Unbuilt> {
     let mut problems = Vec::new();
     for (r, rewrite) in model.rewrites.iter().enumerate() {
         for (p, s) in model.reach(r) {
             let problem = DefinitionProblem::MissingRewriteHandler {
                 projection: model.projections[p].name.clone(),
-                rewrite: rewrite.listing.name.clone(),
+                rewrite: rewrite.name().clone(),
             };
             if !projections[p].follows(s) && !problems.contains(&problem) {
                 problems.push(problem);

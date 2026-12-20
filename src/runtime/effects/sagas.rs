@@ -1,24 +1,31 @@
 use crate::Defect;
 use crate::block::Name;
 use crate::dynamic::{SagaRun, Val};
-use crate::runtime::{LocalFut, Note, Resource, RunKey, RunStatus, SignalKey, Starting, start};
+use crate::runtime::{
+    Inner, LocalFut, Note, Resource, RunKey, SagaEntry, SagaOutcome, SignalKey, Starting, Wait,
+    start,
+};
 use crate::saga::Interrupted;
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
+use std::collections::btree_map::Entry;
 use std::future::{Future, poll_fn};
 use std::pin::Pin;
 use std::task::Poll;
 use std::time::Duration;
 
-use super::{die, interrupt, pause};
+use super::{EffectsOwner, die, interrupt, pause};
 use crate::Effects;
+
+enum RunPhase {
+    Running { compensations: Vec<Compensation> },
+    Compensating { remaining: Vec<Compensation> },
+}
 
 /// The saga run effects act in: which run, and the compensations of the
 /// steps it has done, in the order they were registered.
 pub(crate) struct ActiveRun {
     pub(crate) key: RunKey,
-    compensations: RefCell<Vec<Compensation>>,
-    /// Its compensations are running: no wait of theirs is interrupted.
-    compensating: Cell<bool>,
+    phase: RefCell<RunPhase>,
 }
 
 /// Undoes a step of a saga run, with the run's effects.
@@ -26,7 +33,47 @@ type Compensation = Box<dyn FnOnce(Effects) -> LocalFut>;
 
 impl ActiveRun {
     pub(crate) fn new(key: RunKey) -> ActiveRun {
-        ActiveRun { key, compensations: RefCell::new(Vec::new()), compensating: Cell::new(false) }
+        ActiveRun { key, phase: RefCell::new(RunPhase::Running { compensations: Vec::new() }) }
+    }
+
+    fn is_compensating(&self) -> bool {
+        matches!(*self.phase.borrow(), RunPhase::Compensating { .. })
+    }
+
+    fn has_compensations(&self) -> bool {
+        match &*self.phase.borrow() {
+            RunPhase::Running { compensations } => !compensations.is_empty(),
+            RunPhase::Compensating { remaining } => !remaining.is_empty(),
+        }
+    }
+
+    fn register(&self, undo: Compensation) {
+        match &mut *self.phase.borrow_mut() {
+            RunPhase::Running { compensations } => compensations.push(undo),
+            RunPhase::Compensating { remaining } => remaining.push(undo),
+        }
+    }
+
+    fn begin_compensating(&self) -> bool {
+        let mut phase = self.phase.borrow_mut();
+        match &mut *phase {
+            RunPhase::Running { compensations } => {
+                if compensations.is_empty() {
+                    return false;
+                }
+                let remaining = std::mem::take(compensations);
+                *phase = RunPhase::Compensating { remaining };
+                true
+            }
+            RunPhase::Compensating { remaining } => !remaining.is_empty(),
+        }
+    }
+
+    fn next_compensation(&self) -> Option<Compensation> {
+        match &mut *self.phase.borrow_mut() {
+            RunPhase::Compensating { remaining } => remaining.pop(),
+            RunPhase::Running { .. } => None,
+        }
     }
 
     /// Run its body, acting through `cx`, to its end, then end the run:
@@ -36,15 +83,13 @@ impl ActiveRun {
     /// every finalizer: the body's defect ends the run, else the first a
     /// compensation dies with, else an interruption, else the body's end.
     pub(crate) async fn conclude(&self, cx: &Effects, body: SagaRun) {
-        let end = cut_short(cx, body, || !self.compensations.borrow().is_empty()).await;
+        let end = cut_short(cx, body, || self.has_compensations()).await;
         let mut undone = Ok(());
-        if !self.compensations.borrow().is_empty()
+        if self.has_compensations()
             && (!matches!(end, Ok(Ok(_))) || cx.interruption().is_err())
+            && self.begin_compensating()
         {
-            self.compensating.set(true);
-            loop {
-                let next = self.compensations.borrow_mut().pop();
-                let Some(undo) = next else { break };
+            while let Some(undo) = self.next_compensation() {
                 match (cut_short(cx, undo(cx.clone()), || true).await, &undone) {
                     (Err(Cut::Died(defect)), Ok(()) | Err(Cut::Interrupted)) => {
                         undone = Err(Cut::Died(defect));
@@ -58,7 +103,7 @@ impl ActiveRun {
             (Err(Cut::Died(defect)), _) | (_, Err(Cut::Died(defect))) => die(&cx.rt, defect).await,
             (Err(Cut::Interrupted), _) | (_, Err(Cut::Interrupted)) => interrupt(&cx.rt).await,
             (Ok(ended), Ok(())) => {
-                (cx.rt.state_mut()).end_run(&self.key, RunStatus::Ended(ended));
+                (cx.rt.state_mut()).end_run(&cx.rt, &self.key, SagaOutcome::Ended(ended));
             }
         }
     }
@@ -85,19 +130,15 @@ async fn cut_short<F: Future + Unpin>(
         if !intercepts() {
             return Poll::Pending;
         }
-        let mut inner = cx.rt.state_mut();
-        let cut = match inner.polling.note.take() {
-            Some(Note::Died(defect)) => Cut::Died(defect),
-            Some(Note::Interrupted) => Cut::Interrupted,
-            note => {
-                inner.polling.note = note;
-                return Poll::Pending;
-            }
+        let Some((task, note)) = cx.rt.take_cut_note() else {
+            return Poll::Pending;
         };
-        let task = inner.running();
-        inner.calls.retain(|call| call.how.task != task);
-        inner.run_waiters.retain(|(_, waiting)| *waiting != task);
-        inner.polling.external = false;
+        let cut = match note {
+            Note::Died(defect) => Cut::Died(defect),
+            Note::Interrupted => Cut::Interrupted,
+            _ => return Poll::Pending,
+        };
+        cx.rt.state_mut().drop_task_waits(task);
         Poll::Ready(Err(cut))
     })
     .await
@@ -120,33 +161,49 @@ impl Effects {
         );
     }
 
-    /// Where the run of the saga `saga` under `key` is, having read it.
-    pub(crate) fn run_status(&self, run: &RunKey) -> Option<RunStatus> {
-        let mut inner = self.rt.state_mut();
-        inner.polling.access.read(Resource::Run(run.clone()));
-        inner.sagas.get(run).cloned()
+    /// Read the saga entry for `run`, recording the read access first.
+    pub(crate) fn read_run<T>(
+        &self,
+        run: &RunKey,
+        read: impl FnOnce(Option<&SagaEntry>) -> T,
+    ) -> T {
+        self.rt.read_access(Resource::Run(run.clone()));
+        read(self.rt.state().sagas.get(run))
     }
 
     pub(crate) fn signal_run(&self, signal: SignalKey, value: Val) {
-        self.rt.state_mut().signal(signal, value);
+        self.rt.state_mut().signal(&self.rt, signal, value);
     }
 
     pub(crate) fn interrupt_run(&self, run: &RunKey) {
-        self.rt.state_mut().interrupt(run);
+        self.rt.state_mut().interrupt(&self.rt, run);
+    }
+
+    pub(super) fn check_interrupted(&self, inner: &Inner) -> Result<(), Interrupted> {
+        let EffectsOwner::Saga { run, .. } = &self.owner else {
+            return Ok(());
+        };
+        if run.is_compensating() {
+            return Ok(());
+        }
+        self.rt.read_access(Resource::Run(run.key.clone()));
+        if matches!(inner.sagas.get(&run.key), Some(SagaEntry::Running { interrupted: true, .. })) {
+            Err(Interrupted)
+        } else {
+            Ok(())
+        }
     }
 
     /// Whether the saga run these effects belong to goes on: `Interrupted`
     /// once it is interrupted (having read so).
     pub(crate) fn interruption(&self) -> Result<(), Interrupted> {
-        let Some(run) = &self.run else {
+        let EffectsOwner::Saga { run, .. } = &self.owner else {
             return Ok(());
         };
-        if run.compensating.get() {
+        if run.is_compensating() {
             return Ok(());
         }
-        let mut inner = self.rt.state_mut();
-        inner.polling.access.read(Resource::Run(run.key.clone()));
-        if inner.interrupts.contains(&run.key) { Err(Interrupted) } else { Ok(()) }
+        self.check_interrupted(&self.rt.state())
     }
 
     /// What a wait answered, for a typed saga: its value, or the task ends
@@ -166,27 +223,55 @@ impl Effects {
     /// `Interrupted`: the run waited for was interrupted (upstream's
     /// `Run.result` is interrupted with it), or this task's own run is.
     pub(crate) async fn run_ended(&self, run: &RunKey) -> Result<Result<Val, Val>, Interrupted> {
+        enum WaitStep {
+            Died(Defect),
+            Ended(Result<Val, Val>),
+            Interrupted,
+            Park,
+        }
         let rt = &self.rt;
         loop {
-            match self.run_status(run) {
-                Some(RunStatus::Died(defect)) => return die(rt, defect).await,
-                Some(RunStatus::Ended(ended)) => return Ok(ended),
-                Some(RunStatus::Interrupted) => return Err(Interrupted),
-                None | Some(RunStatus::Running) => {}
-            }
-            self.interruption()?;
-            {
+            let step = {
+                rt.read_access(Resource::Run(run.clone()));
                 let mut inner = rt.state_mut();
-                let task = inner.running();
-                if !inner
-                    .run_waiters
-                    .iter()
-                    .any(|(waited, waiting)| waited == run && *waiting == task)
-                {
-                    inner.run_waiters.push((run.clone(), task));
+                match inner.sagas.get(run) {
+                    Some(SagaEntry::Finished(SagaOutcome::Died(defect))) => {
+                        WaitStep::Died(defect.clone())
+                    }
+                    Some(SagaEntry::Finished(SagaOutcome::Ended(ended))) => {
+                        WaitStep::Ended(ended.clone())
+                    }
+                    Some(SagaEntry::Finished(SagaOutcome::Interrupted)) => WaitStep::Interrupted,
+                    None | Some(SagaEntry::Unstarted { .. } | SagaEntry::Running { .. }) => {
+                        if self.check_interrupted(&inner).is_err() {
+                            WaitStep::Interrupted
+                        } else {
+                            let task = rt.running_task();
+                            match inner.sagas.entry(run.clone()) {
+                                Entry::Occupied(mut occupied) => match occupied.get_mut() {
+                                    SagaEntry::Unstarted { waiters }
+                                    | SagaEntry::Running { waiters, .. } => {
+                                        if !waiters.contains(&task) {
+                                            waiters.push(task);
+                                        }
+                                    }
+                                    SagaEntry::Finished(_) => {}
+                                },
+                                Entry::Vacant(vacant) => {
+                                    vacant.insert(SagaEntry::Unstarted { waiters: vec![task] });
+                                }
+                            }
+                            WaitStep::Park
+                        }
+                    }
                 }
+            };
+            match step {
+                WaitStep::Died(defect) => return die(rt, defect).await,
+                WaitStep::Ended(ended) => return Ok(ended),
+                WaitStep::Interrupted => return Err(Interrupted),
+                WaitStep::Park => pause(rt, Note::Parked(Wait::default())).await,
             }
-            pause(rt, Note::Parked { wake_at: None, signal: None }).await;
         }
     }
 
@@ -205,7 +290,7 @@ impl Effects {
         let deadline = self.rt.now().saturating_add(duration);
         while self.rt.now() < deadline {
             self.interruption()?;
-            pause(&self.rt, Note::Parked { wake_at: Some(deadline), signal: None }).await;
+            pause(&self.rt, Note::Parked(Wait { wake_at: Some(deadline), signal: None })).await;
         }
         Ok(())
     }
@@ -221,24 +306,32 @@ impl Effects {
         timeout: Option<Duration>,
     ) -> Result<Option<Val>, Interrupted> {
         let deadline = timeout.map(|timeout| self.rt.now().saturating_add(timeout));
-        let Some(run) = self.run.clone() else {
+        let EffectsOwner::Saga { run, .. } = &self.owner else {
             return die(&self.rt, format!("{signal} is waited for outside a saga run")).await;
         };
         let key = SignalKey { run: run.key.clone(), signal: signal.clone() };
         loop {
-            let found = {
-                let mut inner = self.rt.state_mut();
-                inner.polling.access.read(Resource::Signal(key.clone()));
-                inner.signals.get(&key).cloned()
+            let step = {
+                self.rt.read_access(Resource::Signal(key.clone()));
+                let inner = self.rt.state();
+                if let Some(value) = inner.signals.get(&key) {
+                    Ok(Some(Some(value.clone())))
+                } else if deadline.is_some_and(|at| self.rt.now() >= at) {
+                    Ok(Some(None))
+                } else {
+                    self.check_interrupted(&inner).map(|()| None)
+                }
             };
-            if found.is_some() {
-                return Ok(found);
+            match step? {
+                Some(outcome) => return Ok(outcome),
+                None => {
+                    pause(
+                        &self.rt,
+                        Note::Parked(Wait { wake_at: deadline, signal: Some(signal.clone()) }),
+                    )
+                    .await;
+                }
             }
-            if deadline.is_some_and(|at| self.rt.now() >= at) {
-                return Ok(None);
-            }
-            self.interruption()?;
-            pause(&self.rt, Note::Parked { wake_at: deadline, signal: Some(signal.clone()) }).await;
         }
     }
 
@@ -255,10 +348,10 @@ impl Effects {
         F: FnOnce(Effects) -> Fut + 'static,
         Fut: Future<Output = ()> + 'static,
     {
-        let Some(run) = &self.run else {
+        let EffectsOwner::Saga { run, .. } = &self.owner else {
             return die(&self.rt, "a compensation is registered outside a saga run").await;
         };
         let undo: Compensation = Box::new(move |cx| Box::pin(undo(cx)));
-        run.compensations.borrow_mut().push(undo);
+        run.register(undo);
     }
 }

@@ -1,12 +1,14 @@
 //! Single-step checkers for decisions, rewrites, and compactions.
 
-use super::{StepViolation, check_invariants, panic_message};
+use super::{
+    InvariantViolation, StepViolation, StepViolationKind, check_invariants, panic_message,
+};
+use crate::block::Name;
 use crate::decision::{
     Decision, DecisionStates, check_decision_invariants_inner, check_decision_step_inner,
 };
 use crate::message::value::code;
 use crate::rewrite::{Compaction, Rewrite};
-use crate::verify::{RuleId, RuleKind};
 use crate::{Aggregate, Block, Command, Cx, Envelope, Message, Timestamp};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -15,11 +17,11 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 /// See [`check_aggregate_step#examples`](crate::verify::check_aggregate_step#examples).
 ///
 /// # Errors
-/// Returns the first [`StepViolation`] whose aggregate invariant returns
+/// Returns the first [`InvariantViolation`] whose aggregate invariant returns
 /// `false`.
 pub fn check_decision_invariants<D: Decision>(
     states: &DecisionStates<D>,
-) -> Result<(), StepViolation> {
+) -> Result<(), InvariantViolation> {
     check_decision_invariants_inner::<D>(states)
 }
 
@@ -40,7 +42,7 @@ pub fn check_decision_step<D: Decision>(
 }
 
 /// Like [`check_decision_step`], but also catches panics and returns them as a
-/// [`StepViolation`] with [`RuleKind::NeverDies`].
+/// [`StepViolation`] with [`StepViolationKind::Panicked`].
 /// See [`check_aggregate_step#examples`](crate::verify::check_aggregate_step#examples).
 ///
 /// # Errors
@@ -61,12 +63,11 @@ pub fn check_decision_step_catching<D: Decision>(
                 cx.now(),
                 code(command),
             );
-            Err(StepViolation::new(
-                RuleId::new(decision_name, "NeverDies"),
-                RuleKind::NeverDies,
-                format!("{} panicked: {msg}", code(command)),
-                Some(story),
-            ))
+            Err(StepViolation {
+                kind: StepViolationKind::Panicked { block: Name::of_static(decision_name) },
+                detail: format!("{} panicked: {msg}", code(command)),
+                story,
+            })
         }
     }
 }
@@ -98,7 +99,7 @@ pub fn check_rewrite_step<R: Rewrite>(
     if R::DELETES {
         let after = <A<R> as Aggregate>::State::default();
         if let Err(violation) = check_invariants::<A<R>>(&after) {
-            return Err(violation.with_story(story(&format!("-> {}", code(&after)))));
+            return Err(violation.into_step(story(&format!("-> {}", code(&after)))));
         }
         return Ok(after);
     }
@@ -110,28 +111,31 @@ pub fn check_rewrite_step<R: Rewrite>(
         let rewritten = if changes { rewrite.event(event, &envelope) } else { Some(event.clone()) };
         if let Some(next_event) = rewritten {
             if let Some(subject) = next_event.unsealed() {
-                let outcome = format!("unsealed event {} for {subject}", next_event.tag());
-                return Err(StepViolation::new(
-                    RuleId::new(R::NAME, "Unsealed"),
-                    RuleKind::Settles,
-                    format!(
-                        "event {} holds a value for {subject} that was never sealed",
-                        next_event.tag()
+                let tag = next_event.tag().to_string();
+                let outcome = format!("unsealed event {tag} for {subject}");
+                return Err(StepViolation {
+                    kind: StepViolationKind::Unsealed {
+                        block: Name::of_static(R::NAME),
+                        event: tag.clone(),
+                        subject: subject.to_string(),
+                    },
+                    detail: format!(
+                        "event {tag} holds a value for {subject} that was never sealed"
                     ),
-                    Some(story(&outcome)),
-                ));
+                    story: story(&outcome),
+                });
             }
             after = <A<R> as Aggregate>::evolve(after, &next_event, &envelope);
         }
     }
     if let Err(violation) = check_invariants::<A<R>>(&after) {
-        return Err(violation.with_story(story(&format!("-> {}", code(&after)))));
+        return Err(violation.into_step(story(&format!("-> {}", code(&after)))));
     }
     Ok(after)
 }
 
 /// Like [`check_rewrite_step`], but also catches panics and returns them as a
-/// [`StepViolation`] with [`RuleKind::NeverDies`].
+/// [`StepViolation`] with [`StepViolationKind::Panicked`].
 /// See [`check_aggregate_step#examples`](crate::verify::check_aggregate_step#examples).
 ///
 /// # Errors
@@ -153,12 +157,11 @@ pub fn check_rewrite_step_catching<R: Rewrite>(
                 history.len(),
                 code(rewrite),
             );
-            Err(StepViolation::new(
-                RuleId::new(R::NAME, "NeverDies"),
-                RuleKind::NeverDies,
-                format!("{} panicked: {msg}", code(rewrite)),
-                Some(story),
-            ))
+            Err(StepViolation {
+                kind: StepViolationKind::Panicked { block: Name::of_static(R::NAME) },
+                detail: format!("{} panicked: {msg}", code(rewrite)),
+                story,
+            })
         }
     }
 }
@@ -193,13 +196,17 @@ pub fn check_compaction_step<C: Compaction>(
     let mut after = <A<C> as Aggregate>::State::default();
     for (index, event) in events.iter().enumerate() {
         if let Some(subject) = event.unsealed() {
-            let outcome = format!("unsealed event {} for {subject}", event.tag());
-            return Err(StepViolation::new(
-                RuleId::new(C::NAME, "Unsealed"),
-                RuleKind::Settles,
-                format!("event {} holds a value for {subject} that was never sealed", event.tag()),
-                Some(story(&outcome)),
-            ));
+            let tag = event.tag().to_string();
+            let outcome = format!("unsealed event {tag} for {subject}");
+            return Err(StepViolation {
+                kind: StepViolationKind::Unsealed {
+                    block: Name::of_static(C::NAME),
+                    event: tag.clone(),
+                    subject: subject.to_string(),
+                },
+                detail: format!("event {tag} holds a value for {subject} that was never sealed"),
+                story: story(&outcome),
+            });
         }
         let seq =
             version.saturating_add(u64::try_from(index).unwrap_or(u64::MAX)).saturating_add(1);
@@ -208,26 +215,25 @@ pub fn check_compaction_step<C: Compaction>(
     }
     if after != *state {
         let outcome = format!("lossy rollup: {} != {}", code(&after), code(state));
-        return Err(StepViolation::new(
-            RuleId::new(C::NAME, "Lossless"),
-            RuleKind::Invariant,
-            format!(
+        return Err(StepViolation {
+            kind: StepViolationKind::LossyCompaction { compaction: Name::of_static(C::NAME) },
+            detail: format!(
                 "compaction {} changed state from {} to {}",
                 C::NAME,
                 code(state),
                 code(&after)
             ),
-            Some(story(&outcome)),
-        ));
+            story: story(&outcome),
+        });
     }
     if let Err(violation) = check_invariants::<A<C>>(&after) {
-        return Err(violation.with_story(story(&format!("-> {}", code(&after)))));
+        return Err(violation.into_step(story(&format!("-> {}", code(&after)))));
     }
     Ok(events)
 }
 
 /// Like [`check_compaction_step`], but also catches panics and returns them as
-/// a [`StepViolation`] with [`RuleKind::NeverDies`].
+/// a [`StepViolation`] with [`StepViolationKind::Panicked`].
 /// See [`check_aggregate_step#examples`](crate::verify::check_aggregate_step#examples).
 ///
 /// # Errors
@@ -249,12 +255,11 @@ pub fn check_compaction_step_catching<C: Compaction>(
                 code(state),
                 C::NAME,
             );
-            Err(StepViolation::new(
-                RuleId::new(C::NAME, "NeverDies"),
-                RuleKind::NeverDies,
-                format!("compaction {} panicked: {msg}", C::NAME),
-                Some(story),
-            ))
+            Err(StepViolation {
+                kind: StepViolationKind::Panicked { block: Name::of_static(C::NAME) },
+                detail: format!("compaction {} panicked: {msg}", C::NAME),
+                story,
+            })
         }
     }
 }

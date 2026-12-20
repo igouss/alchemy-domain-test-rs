@@ -2,36 +2,42 @@
 //! and after each step that leaves nothing to react, and where it first broke.
 
 use crate::model::ModelRule;
-use crate::story::{Fail, Step, StepFailed};
+use crate::story::{Fail, ModelStep, Step, StepFailed};
 use crate::verify::{RuleId, RuleKind};
 use std::collections::HashMap;
 
 use super::StoryRun;
 
+enum RuleState {
+    Holding,
+    Broken { step: usize, detail: String },
+}
+
 /// The rules a story's steps hold, and after which step and how each first broke.
 pub(in crate::story) struct Held {
-    rules: Vec<RuleId>,
-    broke: HashMap<RuleId, (usize, String)>,
+    rules: HashMap<RuleId, RuleState>,
 }
 
 impl Held {
     pub(super) fn of(steps: &[Step]) -> Held {
         let rules = (steps.iter())
             .filter_map(|step| match step {
-                Step::HoldsRule { rule } => Some(rule.clone()),
+                Step::Model(ModelStep::HoldsRule { rule }) => {
+                    Some((rule.clone(), RuleState::Holding))
+                }
                 _ => None,
             })
             .collect();
-        Held { rules, broke: HashMap::new() }
+        Held { rules }
     }
 
     pub(in crate::story) fn any(steps: &[Step]) -> bool {
-        steps.iter().any(|step| matches!(step, Step::HoldsRule { .. }))
+        steps.iter().any(|step| matches!(step, Step::Model(ModelStep::HoldsRule { .. })))
     }
 
-    fn broke(&mut self, rule: &RuleId, step: usize, detail: impl Into<String>) {
-        if self.rules.contains(rule) && !self.broke.contains_key(rule) {
-            self.broke.insert(rule.clone(), (step, detail.into()));
+    fn broke(&mut self, rule: &RuleId, step: usize, detail: String) {
+        if let Some(state @ RuleState::Holding) = self.rules.get_mut(rule) {
+            *state = RuleState::Broken { step, detail };
         }
     }
 }
@@ -42,22 +48,28 @@ impl StoryRun<'_, '_> {
         if self.held.rules.is_empty() {
             return;
         }
-        let violations = std::mem::take(&mut self.rt.state_mut().violations);
-        for violation in violations {
+        let mut inner = self.rt.state_mut();
+        for violation in inner.violations.drain(..) {
             self.held.broke(&violation.rule, self.step, violation.detail);
         }
-        let inner = self.rt.state();
         if !inner.quiet() {
             return;
         }
         let model = self.model();
+        let now = self.rt.now();
         let kinds = [RuleKind::ModelInvariant, RuleKind::Relation];
         for rule in kinds.iter().flat_map(|kind| model.rules(*kind)) {
-            if self.held.rules.contains(&rule.id) {
-                match rule.holds_in(model, &inner) {
-                    Ok(true) => {}
-                    Ok(false) => self.held.broke(&rule.id, self.step, rule.unheld()),
-                    Err(misread) => self.held.broke(&rule.id, self.step, misread.to_string()),
+            let Some(state @ RuleState::Holding) = self.held.rules.get_mut(&rule.id) else {
+                continue;
+            };
+            match rule.holds_in(model, &inner, now) {
+                Ok(true) => {}
+                Ok(false) => {
+                    *state =
+                        RuleState::Broken { step: self.step, detail: rule.unheld().to_string() };
+                }
+                Err(misread) => {
+                    *state = RuleState::Broken { step: self.step, detail: misread.to_string() };
                 }
             }
         }
@@ -72,12 +84,12 @@ impl StoryRun<'_, '_> {
         if let Some(eventually) = model.rules(RuleKind::Eventually).find(|own| own.id == *rule) {
             return self.eventually(eventually, &title, fail);
         }
-        match (kind, self.held.broke.get(rule)) {
+        match (kind, self.held.rules.get(rule)) {
             (RuleKind::Sometimes, _) => Err(fail(format!("{title} is reached, not held"))),
-            (_, Some((step, detail))) => {
+            (_, Some(RuleState::Broken { step, detail })) => {
                 Err(fail(format!("{title} is broken after step {step}: {detail}")))
             }
-            (_, None) => Ok(()),
+            (_, Some(RuleState::Holding) | None) => Ok(()),
         }
     }
 
@@ -90,7 +102,7 @@ impl StoryRun<'_, '_> {
         if let Some(due) = inner.next_due() {
             return Err(fail(format!("{title} {held}, and work is still scheduled at {due}")));
         }
-        match rule.holds_in(self.model(), &inner) {
+        match rule.holds_in(self.model(), &inner, self.rt.now()) {
             Ok(true) => Ok(()),
             Ok(false) => Err(fail(format!("{title} is broken: {}", rule.unheld()))),
             Err(misread) => Err(fail(misread.to_string())),

@@ -4,6 +4,7 @@
 use super::default_config;
 use crate::context::Context;
 use crate::decision::{Decision, DecisionStates};
+use crate::message::value::code;
 use crate::model::Services;
 use crate::rewrite::{Compaction, Rewrite};
 use crate::verify::{
@@ -33,7 +34,14 @@ impl std::fmt::Display for InductiveFailure {
     }
 }
 
-impl std::error::Error for InductiveFailure {}
+impl std::error::Error for InductiveFailure {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            InductiveFailure::Violation(v) => Some(v),
+            InductiveFailure::Aborted(_) => None,
+        }
+    }
+}
 
 enum StepOutcome {
     Pass,
@@ -261,8 +269,11 @@ where
     A::Commands: ProptestCommands<A>,
     S: Strategy<Value = A::State>,
 {
-    if let Err(violation) = check_invariants::<A>(&A::State::default()) {
-        return Err(InductiveFailure::Violation(violation));
+    let default = A::State::default();
+    if let Err(violation) = check_invariants::<A>(&default) {
+        return Err(InductiveFailure::Violation(
+            violation.into_step(format!("Story::new()\n    // initial state {}", code(&default))),
+        ));
     }
     A::Commands::run_all(&state_strategy, config)
 }

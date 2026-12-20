@@ -305,7 +305,7 @@ fn a_broken_rule_fails_with_the_sequence_as_a_story() {
         .when(Place { id: "A", total: 100 })
         .call(Score { order_id: "A", total: 100 })
         .succeed::<Score>(Scored { risk: 90 })
-        .then(&Order::at("A"), [OrderEvent::Placed { total: 100 }, OrderEvent::Held])
+        .then(Order::at("A"), [OrderEvent::Placed { total: 100 }, OrderEvent::Held])
         .holds_rule("Shop", "NoOrderIsHeld");
     assert_eq!(pasted.to_string(), printed_stories(not.message())[1]);
     let failure = pasted.outcome_on(&shop()).expect_err("the order is held");
@@ -348,13 +348,13 @@ fn a_command_refused_on_the_way_prints_with_its_rejection() {
     // Pasted, it writes itself back as it printed, and fails on the rule: dropped an hour late.
     let pasted = Story::new()
         .when(Start { id: "c-1" })
-        .then(&Chore::at("c-1"), [ChoreEvent::Started])
+        .then(Chore::at("c-1"), [ChoreEvent::Started])
         .clock("2026-01-01T02:00:00.000Z")
-        .then(&Chore::at("c-1"), [ChoreEvent::Nudged])
+        .then(Chore::at("c-1"), [ChoreEvent::Nudged])
         .when(Start { id: "c-1" })
         .rejected(AlreadyStarted)
         .clock("2026-01-02T02:00:00.000Z")
-        .then(&Chore::at("c-1"), [ChoreEvent::Dropped])
+        .then(Chore::at("c-1"), [ChoreEvent::Dropped])
         .holds_rule("Chores", "NoChoreIsDroppedAnHourLate");
     assert_eq!([pasted.to_string()], printed_stories(not.message()).as_slice());
     let failure = pasted.outcome_on(&chores).expect_err("the chore is dropped an hour late");

@@ -25,7 +25,7 @@ fn fill(host: &Host, purse: &str, amount: i64) {
 fn without_the_option_a_send_may_break_an_invariant() {
     let host = host(false);
     host.send(Spend { purse: "p-1", amount: 5 }).expect("nothing holds it");
-    assert_eq!(host.state(&Purse::at("p-1")).unwrap(), Balance { balance: -5 });
+    assert_eq!(host.state(Purse::at("p-1")).unwrap(), Balance { balance: -5 });
 }
 
 #[test]
@@ -64,11 +64,11 @@ fn a_decision_that_would_break_one_commits_on_no_instance() {
         "MoveMoney would leave Purse/b breaking its invariant 'NeverNegative'"
     );
     // `Purse/a`, which commits first and would keep its invariant, has nothing either.
-    assert_eq!(host.version(&Purse::at("a")).unwrap(), 0);
-    assert_eq!(host.version(&Purse::at("b")).unwrap(), 1);
+    assert_eq!(host.version(Purse::at("a")).unwrap(), 0);
+    assert_eq!(host.version(Purse::at("b")).unwrap(), 1);
     host.send(MoveMoney { from: "b", to: "a", amount: 4 }).expect("b holds 10");
-    assert_eq!(host.state(&Purse::at("a")).unwrap(), Balance { balance: 4 });
-    assert_eq!(host.state(&Purse::at("b")).unwrap(), Balance { balance: 6 });
+    assert_eq!(host.state(Purse::at("a")).unwrap(), Balance { balance: 4 });
+    assert_eq!(host.state(Purse::at("b")).unwrap(), Balance { balance: 6 });
 }
 
 #[test]
@@ -85,7 +85,7 @@ fn a_command_a_policy_sends_dies_with_the_defect() {
             "policy Billing ← OrderPlaced (Order/o-1#1) died: Spend would leave Purse/p-1 breaking its invariant 'NeverNegative'"
         ]
     );
-    assert_eq!(host.version(&Purse::at("p-1")).unwrap(), 1);
+    assert_eq!(host.version(Purse::at("p-1")).unwrap(), 1);
 }
 
 #[test]
@@ -104,7 +104,7 @@ fn a_scheduled_command_dies_with_the_defect() {
             "scheduled Spend (Purse/p-1) as host:2 died: Spend would leave Purse/p-1 breaking its invariant 'NeverNegative'"
         ]
     );
-    assert_eq!(host.version(&Purse::at("p-1")).unwrap(), 1);
+    assert_eq!(host.version(Purse::at("p-1")).unwrap(), 1);
 }
 
 static FOLDS: AtomicUsize = AtomicUsize::new(0);

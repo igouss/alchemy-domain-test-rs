@@ -118,7 +118,7 @@ fn a_rewrite_runs_once_per_id_and_changes_nothing_the_second_time() {
 fn rewritten_names_a_run_that_never_ran() {
     let bank = Bank::seeded();
     let host = &bank.host;
-    let ran = host.rewrite(&Account::at("a-1"), forget_sam()).unwrap();
+    let ran = host.rewrite(Account::at("a-1"), forget_sam()).unwrap();
     let receipt = RewriteReceipt { rewrite_id: "elsewhere", ..ran };
     let Err(HostError::NeverRan { stream, rewrite_id }) = host.rewritten(&receipt) else {
         panic!("no run under the id ran");
@@ -133,17 +133,15 @@ fn a_rewrite_that_breaks_an_invariant_changes_nothing() {
     let bank = Bank::seeded();
     let host = &bank.host;
     let before = bank.stored("a-1");
-    let refused = host.rewrite(&Account::at("a-1"), Overdraw).unwrap_err();
+    let refused = host.rewrite(Account::at("a-1"), Overdraw).unwrap_err();
     let HostError::InvariantBroken(broken) = refused else {
         panic!("expected InvariantBroken, got {refused:?}");
     };
-    let InvariantBroken { aggregate, id, rewrite, invariant, .. } = broken;
-    assert_eq!(
-        [aggregate, id, rewrite, invariant],
-        ["Account", "a-1", "Overdraw", "neverOverdrawn"]
-    );
+    let InvariantBroken { stream, rewrite, invariant, .. } = broken;
+    assert_eq!(stream, Account::at("a-1").stream());
+    assert_eq!((rewrite.as_str(), invariant.as_str()), ("Overdraw", "neverOverdrawn"));
     assert_eq!(bank.stored("a-1"), before);
-    assert_eq!(host.state(&Account::at("a-1")).unwrap().balance, 100);
+    assert_eq!(host.state(Account::at("a-1")).unwrap().balance, 100);
     // It let go of the instance.
     host.send(Deposit { id: "a-1", amount: 1 }).unwrap();
 }
@@ -191,7 +189,7 @@ fn a_rewrite_that_moves_an_event_to_another_key_takes_it_from_one_and_gives_it_t
     host.send(Register { id: "c-2", name: "Kim" }).unwrap();
     bank.settle();
 
-    let receipt = host.rewrite(&Account::at("a-1"), Reassign { to: "c-2" }).unwrap();
+    let receipt = host.rewrite(Account::at("a-1"), Reassign { to: "c-2" }).unwrap();
     host.rewritten(&receipt).unwrap();
 
     assert_eq!(host.view(Dashboard, "c-1").unwrap(), Some(dashboard("Sam", &[], &[])));
@@ -223,7 +221,7 @@ fn a_rewrite_that_moves_an_event_to_another_key_takes_it_from_one_and_gives_it_t
 fn deleting_an_instance_empties_the_views_and_projections_built_from_it_alone() {
     let bank = Bank::seeded();
     let host = &bank.host;
-    let receipt = host.rewrite(&Account::at("a-1"), DeleteAccount).unwrap();
+    let receipt = host.rewrite(Account::at("a-1"), DeleteAccount).unwrap();
     assert_eq!(receipt.changed, 4);
     host.rewritten(&receipt).unwrap();
 
@@ -248,7 +246,7 @@ fn a_rewrite_of_one_instance_folds_a_key_fed_by_hundreds_of_them_again() {
     }
     bank.settle();
     let forget = ForgetOwner { customer_id: "c-9" };
-    let receipt = host.rewrite(&Account::at("w-7"), forget).unwrap();
+    let receipt = host.rewrite(Account::at("w-7"), forget).unwrap();
     host.rewritten(&receipt).unwrap();
 
     let ledger = host.view(Ledger, "all").unwrap().unwrap();
@@ -306,14 +304,19 @@ struct Revised {
 }
 
 impl Projects<Account> for Revised {
-    fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&mut self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
 
 impl Rewrites<Account> for Revised {
-    fn rewrite(&self, input: &Rewritten<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
-        let now = (input.envelope.seq, input.after.cloned(), input.state.copied());
+    fn rewrite(
+        &mut self,
+        input: &Rewritten<'_, Account>,
+        _: &mut StreamWrites,
+    ) -> Result<(), Defect> {
+        let now =
+            (input.envelope.seq, input.change.after().cloned(), input.change.state().copied());
         self.seen.borrow_mut().push(now);
         Ok(())
     }
@@ -333,7 +336,7 @@ fn a_projection_is_given_no_state_for_an_event_a_rewrite_removes() {
     host.send(Note { id: "a-1", text: "Sam's birthday" }).unwrap();
     bank.settle();
 
-    let receipt = host.rewrite(&Account::at("a-1"), forget_sam()).unwrap();
+    let receipt = host.rewrite(Account::at("a-1"), forget_sam()).unwrap();
     host.rewritten(&receipt).unwrap();
 
     assert_eq!(
@@ -352,13 +355,13 @@ fn a_projection_is_given_no_state_for_an_event_a_rewrite_removes() {
 struct Fussy;
 
 impl Projects<Account> for Fussy {
-    fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&mut self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
 
 impl Rewrites<Account> for Fussy {
-    fn rewrite(&self, _: &Rewritten<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn rewrite(&mut self, _: &Rewritten<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Err(Defect::new("the owners table is read-only"))
     }
 }
@@ -396,10 +399,10 @@ fn a_storys_rewrite_step_fails_when_a_projection_fails_taking_the_rewrite() {
     let model = customers_with(&tables, None, |model| model.projection(|_| Fussy));
     let failed = Story::new()
         .when(Open { id: "a-1", customer_id: "c-1", owner: "Sam" })
-        .rewrite(&Account::at("a-1"), forget_sam())
+        .rewrite(Account::at("a-1"), forget_sam())
         .outcome_on(&InMemory::new(model.build().expect("the customers model")))
         .expect_err("Fussy cannot take the rewrite");
-    assert_eq!(failed.step(), 2);
+    assert_eq!(failed.step(), Some(2));
     assert_eq!(
         failed.reason(),
         "a policy or projection failed: projection Fussy ← rewritten Opened (Account/a-1#1) died: the owners table is read-only"

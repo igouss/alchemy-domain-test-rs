@@ -1,13 +1,17 @@
 use crate::block::Name;
 use crate::dynamic::{Key, Val};
 use crate::saga::{SagaExpected, SagaStatus};
-use crate::story::{DynStory, Step};
+use crate::story::{DynStory, ModelStep, Step};
 
 impl DynStory {
     /// Start a saga run from outside the model (a policy starts the ones the
     /// model's events cause).
     pub(crate) fn start(self, saga: impl Into<Name>, key: &str, input: Val) -> Self {
-        self.step(Step::Start { saga: Key::named(saga), key: key.to_string(), input })
+        self.step(Step::Model(ModelStep::Start {
+            saga: Key::named(saga),
+            key: key.to_string(),
+            input,
+        }))
     }
 
     /// Complete a signal a saga run waits on, then let it run.

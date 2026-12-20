@@ -95,7 +95,7 @@ struct Freezes;
 impl Projects<Account> for Freezes {
     const ON: Variants<AccountEvent> = variants![AccountEvent::AccountFrozen];
 
-    fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&mut self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
@@ -124,7 +124,7 @@ fn a_delete_reaches_a_projection_of_a_variant_its_changes_do_not_name() {
         .given(&sam, [opened_by("sam")])
         .outcome_on(&InMemory::new(deleted))
         .expect_err("the projection cannot follow the delete");
-    assert_eq!(failed.step(), 0);
+    assert_eq!(failed.step(), None);
     assert_snapshot!(
         "a_delete_reaches_a_projection_of_a_variant_its_changes_do_not_name",
         failed.reason()

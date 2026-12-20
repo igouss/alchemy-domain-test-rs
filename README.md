@@ -16,13 +16,19 @@ overdraws, as a story that, pasted, fails on the rule.
 
 ```rust test_harness
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::verify::{RuleId, RuleKind, Standing};
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum AccountEvent { Deposited { amount: i64 }, Withdrew { amount: i64 } }
+pub enum AccountEvent {
+    Deposited { amount: i64 },
+    Withdrew { amount: i64 },
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct Balance { pub balance: i64 }
+pub struct Balance {
+    pub balance: i64,
+}
 
 #[derive(Debug, Block)]
 pub struct Account;
@@ -31,34 +37,46 @@ impl Aggregate for Account {
     type State = Balance;
     type Event = AccountEvent;
     type Commands = (Deposit, Withdraw);
+
     fn evolve(account: Balance, event: &AccountEvent, _: &Envelope<'_>) -> Balance {
         match event {
             AccountEvent::Deposited { amount } => Balance { balance: account.balance + amount },
             AccountEvent::Withdrew { amount } => Balance { balance: account.balance - amount },
         }
     }
+
     fn invariants() -> Vec<Invariant<Balance>> {
         vec![Invariant::new("NeverOverdrawn", rule!(|account| account.balance >= 0))]
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Deposit { pub account: String, pub amount: i64 }
+pub struct Deposit {
+    pub account: String,
+    pub amount: i64,
+}
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Withdraw { pub account: String, pub amount: i64 }
+pub struct Withdraw {
+    pub account: String,
+    pub amount: i64,
+}
 
 impl Handles<Deposit> for Account {
-    fn target(deposit: &Deposit) -> String { deposit.account.clone() }
+    fn target(deposit: &Deposit) -> String {
+        deposit.account.clone()
+    }
     fn decide(_: &Balance, deposit: &Deposit, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Infallible> {
         Ok(vec![AccountEvent::Deposited { amount: deposit.amount }])
     }
 }
 
 impl Handles<Withdraw> for Account {
-    fn target(withdraw: &Withdraw) -> String { withdraw.account.clone() }
+    fn target(withdraw: &Withdraw) -> String {
+        withdraw.account.clone()
+    }
     fn decide(_: &Balance, withdraw: &Withdraw, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Infallible> {
-        Ok(vec![AccountEvent::Withdrew { amount: withdraw.amount }])   // the bug: no balance check
+        Ok(vec![AccountEvent::Withdrew { amount: withdraw.amount }]) // bug: missing balance check
     }
 }
 
@@ -67,7 +85,7 @@ fn bank() -> Result<Model, DefinitionError> {
 }
 
 #[test]
-#[story]   // writes "a-1" as the String its field is
+#[story]
 fn withdraws_what_was_deposited() -> Result<(), DefinitionError> {
     let account = Account::at("a-1");
     Story::new()
@@ -82,29 +100,29 @@ fn withdraws_what_was_deposited() -> Result<(), DefinitionError> {
 #[test]
 #[story]
 fn verify_finds_the_overdraft() -> Result<(), DefinitionError> {
-    use alchemy_domain_test::verify::{RuleId, RuleKind, Standing};
-
     let bank = InMemory::new(bank()?);
     let failed = Verify::new(&bank)
-        .commands([act(Deposit { account: "a-1", amount: 10 }), act(Withdraw { account: "a-1", amount: 30 })])
+        .commands([
+            act(Deposit { account: "a-1", amount: 10 }),
+            act(Withdraw { account: "a-1", amount: 30 }),
+        ])
         .run()
         .expect_err("a withdrawal overdraws");
 
     let rule = failed
         .report()
-        .rule(&RuleId::new("Account", "NeverOverdrawn"))
+        .rule(&RuleId::of::<Account>("NeverOverdrawn"))
         .expect("rule reported");
     assert_eq!(rule.kind(), RuleKind::Invariant);
     assert_eq!(rule.standing(), Standing::Broken);
     assert_eq!(rule.breach().expect("a breach").commands(), 1);
 
-    // `Verify` prints the shortest counterexample as a story you can paste into a regression test:
     let regression = Story::new()
         .when(Withdraw { account: "a-1", amount: 30 })
-        .then(&Account::at("a-1"), [AccountEvent::Withdrew { amount: 30 }])
-        .holds_rule("Account", "NeverOverdrawn");
+        .then(Account::at("a-1"), [AccountEvent::Withdrew { amount: 30 }])
+        .holds_rule_of::<Account>("NeverOverdrawn");
     let failure = regression.outcome_on(&bank).expect_err("regression fails on the broken rule");
-    assert_eq!(failure.step(), 3);
+    assert_eq!(failure.step(), Some(3));
     Ok(())
 }
 ```

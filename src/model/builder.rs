@@ -4,6 +4,7 @@
 use crate::Aggregate;
 use crate::Policy;
 use crate::aggregate::aggregate_spec;
+use crate::block::Name;
 use crate::decision::{Decision, decision_spec};
 use crate::dynamic::{ModelSpec, Related};
 use crate::policy::policy_spec;
@@ -15,7 +16,6 @@ use crate::saga::{Executes, Saga, saga_spec};
 
 use super::{DefinitionProblem, ModelDef, Over, Resources, World, Written};
 use crate::DefinitionError;
-use crate::verify::RuleKind;
 use std::rc::Rc;
 
 /// A model, built and checked. Cheap to clone. See [the module's
@@ -31,7 +31,7 @@ impl std::fmt::Debug for Model {
 
 impl Model {
     /// Start declaring a model.
-    pub fn builder(name: impl Into<String>) -> ModelBuilder {
+    pub fn builder(name: impl Into<Name>) -> ModelBuilder {
         ModelBuilder::new(name)
     }
     /// The name it was declared with in [`Model::builder`].
@@ -50,7 +50,7 @@ pub struct ModelBuilder {
 }
 
 impl ModelBuilder {
-    pub(super) fn new(name: impl Into<String>) -> ModelBuilder {
+    pub(super) fn new(name: impl Into<Name>) -> ModelBuilder {
         ModelBuilder { spec: ModelSpec::new(name) }
     }
 
@@ -218,8 +218,8 @@ impl ModelBuilder {
 
     /// A rule that holds whenever nothing is left to react, written with
     /// [`rule!`](crate::rule): `.invariant("NoNegativeCount", rule!(|world| ..))`.
-    pub fn invariant(self, name: &str, holds: Written<fn(&World<'_>) -> bool>) -> Self {
-        self.lower(|spec| spec.rule(RuleKind::ModelInvariant, name, holds))
+    pub fn invariant(self, name: impl Into<Name>, holds: Written<fn(&World<'_>) -> bool>) -> Self {
+        self.lower(|spec| spec.invariant(name.into(), holds))
     }
 
     /// A relation: a rule about a few instances, one of each aggregate it
@@ -230,23 +230,23 @@ impl ModelBuilder {
     /// it. The model has to have each aggregate.
     pub fn relation<O: Over>(
         self,
-        name: &str,
+        name: impl Into<Name>,
         _: O,
         holds: Written<for<'a> fn(O::Instances<'a>) -> bool>,
     ) -> Self {
         let holds =
             holds.map(|holds| move |chosen: &[Related<'_>]| O::instances(chosen).is_none_or(holds));
-        self.lower(|spec| spec.relation_over(name, O::aggregates(), holds))
+        self.lower(|spec| spec.relation_over(name.into(), O::aggregates(), holds))
     }
 
     /// A rule that holds once every reaction and scheduled command has run.
-    pub fn eventually(self, name: &str, holds: Written<fn(&World<'_>) -> bool>) -> Self {
-        self.lower(|spec| spec.rule(RuleKind::Eventually, name, holds))
+    pub fn eventually(self, name: impl Into<Name>, holds: Written<fn(&World<'_>) -> bool>) -> Self {
+        self.lower(|spec| spec.eventually(name.into(), holds))
     }
 
     /// What some sequence of commands must reach: a model that refuses everything fails it.
-    pub fn sometimes(self, name: &str, holds: Written<fn(&World<'_>) -> bool>) -> Self {
-        self.lower(|spec| spec.rule(RuleKind::Sometimes, name, holds))
+    pub fn sometimes(self, name: impl Into<Name>, holds: Written<fn(&World<'_>) -> bool>) -> Self {
+        self.lower(|spec| spec.sometimes(name.into(), holds))
     }
 
     /// Check the declaration.

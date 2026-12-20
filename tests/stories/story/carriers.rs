@@ -122,7 +122,7 @@ fn a_value_that_carries_two_contexts_gives_each_to_what_declares_it() {
     Story::new()
         .provide(shift("sam", "front"))
         .when(Sign)
-        .then(&Ledger::at("l-1"), [LedgerEvent::Signed { by: "sam", at: "front" }])
+        .then(Ledger::at("l-1"), [LedgerEvent::Signed { by: "sam", at: "front" }])
         .query(WhichDesk, (), "front".to_string())
         .provide(Desk("back".to_string()))
         .query(WhichDesk, (), "back".to_string())
@@ -152,7 +152,7 @@ fn a_tuple_of_contexts_gives_both_to_what_declares_both() {
     Story::new()
         .provide((Operator("sam"), Desk("front")))
         .when(Sign)
-        .then(&Ledger::at("l-1"), [LedgerEvent::Signed { by: "sam", at: "front" }])
+        .then(Ledger::at("l-1"), [LedgerEvent::Signed { by: "sam", at: "front" }])
         .check_on(&ledgers());
 }
 
@@ -174,10 +174,10 @@ fn verify_provides_a_command_its_two_contexts_as_one_value() {
     let pasted = Story::new()
         .provide((Operator("sam"), Desk("front")))
         .when(Sign)
-        .then(&Ledger::at("l-1"), [LedgerEvent::Signed { by: "sam", at: "front" }])
+        .then(Ledger::at("l-1"), [LedgerEvent::Signed { by: "sam", at: "front" }])
         .provide((Operator("sam"), Desk("back")))
         .when(Sign)
-        .then(&Ledger::at("l-1"), [LedgerEvent::Signed { by: "sam", at: "back" }])
+        .then(Ledger::at("l-1"), [LedgerEvent::Signed { by: "sam", at: "back" }])
         .holds_rule("Ledger", "OneDeskSignsIt");
     assert_eq!([pasted.to_string()], printed_stories(not.message()).as_slice());
     let failure =

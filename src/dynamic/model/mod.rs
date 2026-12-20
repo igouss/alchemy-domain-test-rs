@@ -7,14 +7,14 @@ mod hosting;
 mod reach;
 
 use super::{
-    AggregateSpec, CompactionSpec, DecisionSpec, OperationRef, PolicySpec, ProjectionSpec,
+    AggregateSpec, CompactionSpec, DecisionSpec, Key, OperationRef, PolicySpec, ProjectionSpec,
     QuerySpec, RewriteSpec, SagaSpec, StreamSpec, Val, ViewSpec,
 };
 use crate::block::Name;
 use crate::definition::DefinitionProblem;
-use crate::model::{ModelRule, World, Written};
-use crate::verify::{RuleId, RuleKind};
-use std::any::TypeId;
+use crate::model::{ModelRule, ModelRuleKind, World, Written};
+use crate::verify::RuleId;
+use std::borrow::Cow;
 use std::rc::Rc;
 
 /// One instance a relation of a model defined at run time is given.
@@ -49,7 +49,7 @@ enum Block {
 /// reports every problem at once.
 #[must_use = "a model is declared for nothing until it is built: end it with .build()"]
 pub(crate) struct ModelSpec {
-    name: String,
+    name: Name,
     blocks: Vec<Block>,
     pub(super) operations: Vec<OperationRef>,
 }
@@ -61,7 +61,7 @@ impl std::fmt::Debug for ModelSpec {
 }
 
 impl ModelSpec {
-    pub(crate) fn new(name: impl Into<String>) -> ModelSpec {
+    pub(crate) fn new(name: impl Into<Name>) -> ModelSpec {
         ModelSpec { name: name.into(), blocks: Vec::new(), operations: Vec::new() }
     }
 
@@ -111,38 +111,55 @@ impl ModelSpec {
         self.declare(Block::Saga(spec))
     }
 
-    /// A rule of the model's over the whole model, of a kind: whenever
-    /// nothing is left to react (an invariant), once everything has run
-    /// (`eventually`), or reached by some sequence (`sometimes`).
-    pub(crate) fn rule(
+    /// A model invariant: holds whenever nothing is left to react.
+    pub(crate) fn invariant(
         self,
-        kind: RuleKind,
-        name: &str,
+        name: impl Into<Name>,
         holds: Written<fn(&World<'_>) -> bool>,
     ) -> Self {
-        let id = RuleId::new(Name::new(&self.name), Name::new(name));
-        let Written { source, holds } = holds;
-        let over = Vec::new();
-        self.declare(Block::Rule(ModelRule { id, kind, holds: Rc::new(holds), source, over }))
+        self.model_rule(name, holds.source, ModelRuleKind::Invariant(Rc::new(holds.holds)))
     }
 
-    /// A relation over aggregates named and, for typed ones, typed.
+    /// A rule that holds once everything has run.
+    pub(crate) fn eventually(
+        self,
+        name: impl Into<Name>,
+        holds: Written<fn(&World<'_>) -> bool>,
+    ) -> Self {
+        self.model_rule(name, holds.source, ModelRuleKind::Eventually(Rc::new(holds.holds)))
+    }
+
+    /// A state some sequence of commands must reach.
+    pub(crate) fn sometimes(
+        self,
+        name: impl Into<Name>,
+        holds: Written<fn(&World<'_>) -> bool>,
+    ) -> Self {
+        self.model_rule(name, holds.source, ModelRuleKind::Sometimes(Rc::new(holds.holds)))
+    }
+
+    /// A relation over aggregates named by their keys.
     pub(crate) fn relation_over<F: Fn(&[Related<'_>]) -> bool + 'static>(
         self,
-        name: &str,
-        over: Vec<(Name, Option<TypeId>)>,
+        name: impl Into<Name>,
+        over: Vec<Key>,
         holds: Written<F>,
     ) -> Self {
-        let aggregates = over.clone();
-        let id = RuleId::new(Name::new(&self.name), Name::new(name));
-        let Written { source, holds } = holds;
-        self.declare(Block::Rule(ModelRule {
-            id,
-            kind: RuleKind::Relation,
-            holds: Rc::new(move |world| world.every_choice(&aggregates, &holds)),
-            source,
-            over,
-        }))
+        self.model_rule(
+            name,
+            holds.source,
+            ModelRuleKind::Relation { over, holds: Rc::new(holds.holds) },
+        )
+    }
+
+    fn model_rule(
+        self,
+        name: impl Into<Name>,
+        source: Cow<'static, str>,
+        kind: ModelRuleKind,
+    ) -> Self {
+        let id = RuleId::new(self.name.clone(), name.into());
+        self.declare(Block::Rule(ModelRule { id, kind, source }))
     }
 
     /// A problem the declaration that lowers into this spec found itself,

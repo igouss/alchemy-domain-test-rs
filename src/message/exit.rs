@@ -2,6 +2,7 @@ use crate::Message;
 use crate::dynamic::Val;
 use std::any::Any;
 use std::fmt;
+use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 /// What a task, a call or a handler died with: a defect, said in words
@@ -17,12 +18,14 @@ pub struct Defect {
 
 impl Defect {
     /// A defect, said in words.
+    #[must_use]
     pub fn new(message: impl Into<String>) -> Defect {
         Defect { message: message.into(), value: None }
     }
 
     /// A defect that is `value`, said in words as `message` (upstream's
     /// `String(defect)`): any `Send + Sync` value, read back by its type.
+    #[must_use]
     pub fn with_value<T: Any + Send + Sync>(message: impl Into<String>, value: T) -> Defect {
         Defect { message: message.into(), value: Some(Arc::new(value)) }
     }
@@ -48,6 +51,18 @@ impl PartialEq for Defect {
 }
 
 impl Eq for Defect {}
+
+impl Hash for Defect {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.message.hash(state);
+    }
+}
+
+impl AsRef<str> for Defect {
+    fn as_ref(&self) -> &str {
+        &self.message
+    }
+}
 
 impl From<String> for Defect {
     fn from(message: String) -> Defect {
@@ -92,7 +107,7 @@ impl fmt::Debug for Defect {
 /// let broke: Exit<u32, String> = Exit::Die(defect);
 /// assert_eq!(broke, Exit::Die(Defect::new("socket closed")));
 /// ```
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Exit<T, E> {
     /// It succeeded with this: an operation's output, a query's answer, a command's reply.
     Success(T),
@@ -103,7 +118,36 @@ pub enum Exit<T, E> {
 }
 
 impl<T, E> Exit<T, E> {
+    /// Returns `true` if the ending is [`Exit::Success`].
+    #[must_use]
+    pub fn is_success(&self) -> bool {
+        matches!(self, Exit::Success(_))
+    }
+
+    /// Returns `true` if the ending is [`Exit::Failure`].
+    #[must_use]
+    pub fn is_failure(&self) -> bool {
+        matches!(self, Exit::Failure(_))
+    }
+
+    /// Returns `true` if the ending is [`Exit::Die`].
+    #[must_use]
+    pub fn is_die(&self) -> bool {
+        matches!(self, Exit::Die(_))
+    }
+
+    /// Borrows the contained success or failure value, cloning any defect.
+    #[must_use]
+    pub fn as_ref(&self) -> Exit<&T, &E> {
+        match self {
+            Exit::Success(value) => Exit::Success(value),
+            Exit::Failure(error) => Exit::Failure(error),
+            Exit::Die(defect) => Exit::Die(defect.clone()),
+        }
+    }
+
     /// The same ending, with its output mapped (as `Result::map`).
+    #[must_use]
     pub fn map<U>(self, f: impl FnOnce(T) -> U) -> Exit<U, E> {
         match self {
             Exit::Success(value) => Exit::Success(f(value)),
@@ -113,6 +157,7 @@ impl<T, E> Exit<T, E> {
     }
 
     /// The same ending, with its error mapped (as `Result::map_err`).
+    #[must_use]
     pub fn map_err<F>(self, f: impl FnOnce(E) -> F) -> Exit<T, F> {
         match self {
             Exit::Success(value) => Exit::Success(value),

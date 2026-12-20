@@ -159,7 +159,7 @@ pub use compaction::{Batch, CompactReceipt, Compaction, CompactionLossy, Compact
 use crate::Block;
 use crate::block::{Name, StreamRef};
 use crate::definition::BlockKind;
-use crate::dynamic::{RewriteSpec, Val};
+use crate::dynamic::{Listing, RewriteSpec, Tags, Val};
 use crate::message::{Variants, typed};
 use crate::{Aggregate, Envelope, Message};
 use std::fmt;
@@ -254,22 +254,20 @@ pub struct RewriteReceipt {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct InvariantBroken {
-    /// The aggregate's name: `Account` of `Account/a-1`.
-    pub aggregate: String,
-    /// The id of the instance the rewrite would leave breaking the invariant.
-    pub id: String,
+    /// The stream of the instance the rewrite would leave breaking the invariant: `Account/a-1`.
+    pub stream: StreamRef,
     /// The name of the rewrite refused.
-    pub rewrite: String,
+    pub rewrite: Name,
     /// The name of the invariant the state it would leave breaks.
-    pub invariant: String,
+    pub invariant: Name,
 }
 
 impl fmt::Display for InvariantBroken {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "{} would leave {}/{} breaking its invariant '{}'",
-            self.rewrite, self.aggregate, self.id, self.invariant
+            "{} would leave {} breaking its invariant '{}'",
+            self.rewrite, self.stream, self.invariant
         )
     }
 }
@@ -280,11 +278,11 @@ impl std::error::Error for InvariantBroken {}
 /// (upstream's `DefinitionError`), so the run dies or the story fails.
 #[derive(Clone, Debug)]
 pub(crate) struct Unlisted {
-    pub model: String,
+    pub model: Name,
     /// `Rewrite` or `Compaction`.
     pub block: BlockKind,
-    pub name: String,
-    pub aggregate: String,
+    pub name: Name,
+    pub aggregate: Name,
 }
 
 impl fmt::Display for Unlisted {
@@ -298,18 +296,17 @@ impl fmt::Display for Unlisted {
 }
 
 pub(crate) fn rewrite_spec<R: Rewrite>() -> RewriteSpec {
+    let changes = R::CHANGES.tags().map_or(Tags::Any, Tags::of);
     let mut spec = RewriteSpec::new(Name::of_static(R::NAME), <R::Aggregate as Block>::NAME).event(
+        changes,
         |input: &Val, event: &Val, envelope: &Envelope<'_>| {
             let input = typed::<R>(input, "a rewrite")?;
             let event = typed::<<R::Aggregate as Aggregate>::Event>(event, "an event")?;
             Ok(Ok(input.event(event, envelope).map(Val::new)))
         },
     );
-    if let Some(tags) = R::CHANGES.tags() {
-        spec = spec.changes(tags);
-    }
     if R::DELETES {
         spec = spec.deletes(|_: &Val| true);
     }
-    RewriteSpec { listing: spec.listing.typed::<R, R::Aggregate>(), ..spec }
+    RewriteSpec { listing: Listing::typed::<R, R::Aggregate>(), ..spec }
 }

@@ -5,9 +5,7 @@
 
 use crate::Aggregate;
 use crate::aggregate::Ref;
-use crate::block::Name;
-use crate::dynamic::Related;
-use std::any::TypeId;
+use crate::dynamic::{Key, Related};
 
 /// One instance a typed relation is given.
 /// See [the module's example](crate::model#examples).
@@ -42,8 +40,8 @@ pub trait Over: 'static {
     /// What the relation is given: one [`Instance`] of each aggregate.
     type Instances<'a>;
 
-    /// Each aggregate, by its name and type.
-    fn aggregates() -> Vec<(Name, Option<TypeId>)>;
+    /// Each aggregate, by its key.
+    fn aggregates() -> Vec<Key>;
 
     /// One choice of instances, typed: `None` where a state is not of its
     /// aggregate's type.
@@ -55,11 +53,8 @@ macro_rules! over {
         impl<$($aggregate: Aggregate),+> Over for ($($aggregate,)+) {
             type Instances<'a> = ($(Instance<'a, $aggregate>,)+);
 
-            fn aggregates() -> Vec<(Name, Option<TypeId>)> {
-                vec![$((
-                    Name::of_static($aggregate::NAME),
-                    Some(TypeId::of::<$aggregate>()),
-                )),+]
+            fn aggregates() -> Vec<Key> {
+                vec![$(Key::of::<$aggregate>()),+]
             }
 
             fn instances<'a>(chosen: &[Related<'a>]) -> Option<Self::Instances<'a>> {

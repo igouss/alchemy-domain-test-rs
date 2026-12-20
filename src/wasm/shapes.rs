@@ -124,8 +124,8 @@ pub(crate) fn rewrite_receipt(receipt: &RewriteReceipt) -> Result<JsValue, JsVal
 pub(crate) fn invariant_broken(broken: &InvariantBroken) -> JsValue {
     js::object(&[
         ("_tag", "InvariantBroken".into()),
-        ("aggregate", broken.aggregate.as_str().into()),
-        ("id", broken.id.as_str().into()),
+        ("aggregate", broken.stream.name().into()),
+        ("id", broken.stream.key().into()),
         ("rewrite", broken.rewrite.as_str().into()),
         ("invariant", broken.invariant.as_str().into()),
     ])
@@ -144,8 +144,8 @@ pub(crate) fn compact_receipt(receipt: &CompactReceipt) -> Result<JsValue, JsVal
 pub(crate) fn compaction_lossy(lossy: &CompactionLossy) -> JsValue {
     js::object(&[
         ("_tag", "CompactionLossy".into()),
-        ("aggregate", lossy.aggregate.as_str().into()),
-        ("id", lossy.id.as_str().into()),
+        ("aggregate", lossy.stream.name().into()),
+        ("id", lossy.stream.key().into()),
         ("compaction", lossy.compaction.as_str().into()),
     ])
 }

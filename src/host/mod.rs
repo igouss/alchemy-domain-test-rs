@@ -143,6 +143,7 @@ impl std::fmt::Debug for Host {
 
 /// What a [`Host`] is built with: see [`Host::builder`].
 /// See [the module's example](crate::host#examples).
+#[must_use]
 pub struct HostBuilder {
     model: Model,
     wiring: Wiring,
@@ -192,7 +193,6 @@ impl Host {
     /// Start building a host of a built model. A model the definition
     /// checks refuse is refused by [`Model::builder`]'s `build`, with the
     /// same `DefinitionError` a story gets.
-    #[must_use]
     pub fn builder(model: Model) -> HostBuilder {
         HostBuilder {
             model,
@@ -228,8 +228,8 @@ impl Host {
     }
 
     fn halted<R>(&self) -> Result<(), HostError<R>> {
-        match &self.rt.state().fault {
-            Some(fault) => Err(HostError::Faulted(fault.clone())),
+        match self.rt.faulted() {
+            Some(fault) => Err(HostError::Faulted(fault)),
             None => Ok(()),
         }
     }
@@ -250,7 +250,6 @@ impl HostBuilder {
     /// model's policies and sagas make runs it. A call to an operation with
     /// no adapter dies with a defect: a host answers nothing itself, as a
     /// story's stub does.
-    #[must_use]
     pub fn adapter<O, F, Fut>(self, adapter: F) -> HostBuilder
     where
         O: Operation,
@@ -263,7 +262,6 @@ impl HostBuilder {
     /// Like [`adapter`](Self::adapter), for an adapter that can also die
     /// (`Exit::Die`): the policy or saga run that made the call dies with
     /// the defect.
-    #[must_use]
     pub fn adapter_exit<O, F, Fut>(self, adapter: F) -> HostBuilder
     where
         O: Operation,
@@ -274,20 +272,17 @@ impl HostBuilder {
     }
 
     /// Record its spans with this tracer: see [`telemetry`](crate::telemetry).
-    #[must_use]
     pub fn tracer(self, tracer: impl Tracer + 'static) -> HostBuilder {
         self.wired(|wiring| wiring.tracer(tracer))
     }
 
     /// Record its metrics with this meter.
-    #[must_use]
     pub fn meter(self, meter: impl Meter + 'static) -> HostBuilder {
         self.wired(|wiring| wiring.meter(meter))
     }
 
     /// Record its spans and metrics with one recorder, a
     /// [`Recorder`](crate::telemetry::Recorder) say.
-    #[must_use]
     pub fn telemetry<T: Tracer + Meter + Clone + 'static>(self, telemetry: T) -> HostBuilder {
         self.tracer(telemetry.clone()).meter(telemetry)
     }
@@ -295,21 +290,18 @@ impl HostBuilder {
     /// Whether to trace each view applying an event (`Domain.view V`), the
     /// busiest span: yes, unless said otherwise (upstream's `telemetry: {
     /// views }` as a model is hosted, Telemetry.ts). A story always does.
-    #[must_use]
     pub fn trace_views(self, traced: bool) -> HostBuilder {
-        self.wired(|wiring| wiring.instruments.untraced_views = !traced)
+        self.wired(|wiring| wiring.trace_views(traced))
     }
 
     /// Run in this span, which the tracer recorded: each span a call starts
     /// continues it, unless its [`Caller`] names another.
-    #[must_use]
     pub fn continuing(self, span: SpanContext) -> HostBuilder {
         self.wired(|wiring| wiring.continuing(span))
     }
 
     /// Provide a service to every call (the current tenant, say), replacing
     /// one of its type. A [`Caller`]'s own go over these.
-    #[must_use]
     pub fn provide<T: 'static>(mut self, service: T) -> HostBuilder {
         self.services = self.services.with(service);
         self
@@ -317,7 +309,6 @@ impl HostBuilder {
 
     /// Start the clock at this time: 2026-01-01T00:00:00Z, as a story's,
     /// unless it says.
-    #[must_use]
     pub fn start(mut self, at: Timestamp) -> HostBuilder {
         self.start = at;
         self
@@ -334,7 +325,6 @@ impl HostBuilder {
     ///
     /// Without it, as upstream's runtime, a host calls an invariant only
     /// when a rewrite refolds an instance.
-    #[must_use]
     pub fn enforce_invariants(self) -> HostBuilder {
         self.wired(Wiring::enforce_invariants)
     }

@@ -48,6 +48,9 @@ bank-domain = { path = "examples/bank" }
 people-domain = { path = "examples/people" }
 # A service that is not event-sourced, driven through its own ports: what tests/verification/todo runs its stories and verifications on.
 todo-service = { path = "examples/todo" }
+# What benches/allocations.rs counts allocations with, and reads their call sites from.
+dhat = "0.3.3"
+serde_json = "1"
 
 [[test]]
 name = "proptest_verifier"
@@ -61,6 +64,10 @@ required-features = ["bolero"]
 
 [[bench]]
 name = "verify_and_explore"
+harness = false
+
+[[bench]]
+name = "allocations"
 harness = false
 
 [features]
@@ -88,6 +95,10 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
 license = "Apache-2.0"
+
+# The functions inlined into an allocation's call site, which benches/allocations.rs attributes it by.
+[profile.bench]
+debug = "limited"
 
 [workspace.dependencies]
 # Pinned to the wasm-bindgen CLI that generates the JS glue: the two must match exactly (wasm/build.sh checks).

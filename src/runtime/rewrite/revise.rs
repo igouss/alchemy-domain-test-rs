@@ -6,8 +6,11 @@
 //! an event newly given to a key goes to `project`, an ordinary input, late.
 
 use crate::block::Name;
-use crate::runtime::{Delivery, DeliveryId, Inner, Logged, Revision, RouteChange, Row, Setup};
+use crate::runtime::{
+    Delivery, DeliveryId, Inner, Logged, Revision, RevisionKind, RouteChange, Row, Run,
+};
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::rc::Rc;
 
 /// A projection input a replay would hand over: the projection, its source,
@@ -32,6 +35,14 @@ struct Was {
     routed: Routed,
 }
 
+/// Ordering key for follow-up actions on one projection key: existing inputs
+/// in their original position order, followed by newly added inputs.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum FollowOrder {
+    Existing(u64),
+    Added,
+}
+
 /// What a projection is handed for one delivery to one key once a rewrite
 /// is taken.
 enum Follow {
@@ -46,8 +57,11 @@ impl Inner {
     /// Compare what each projection was given with what a replay would give
     /// it, and take into each key's batch what changed, in the order the key
     /// was given it (an event newly given to a key after the rest).
-    pub(super) fn revise(&mut self, setup: &Setup, candidates: Vec<Candidate>) {
-        let old = std::mem::take(&mut self.inputs);
+    pub(super) fn revise(&mut self, rt: &Run, candidates: Vec<Candidate>) {
+        let old = self
+            .journal
+            .as_mut()
+            .map_or_else(Vec::new, |journal| std::mem::take(&mut journal.inputs));
         let mut given: HashMap<Given, Was> = HashMap::new();
         for (at, logged) in old.iter().enumerate() {
             let id = (logged.projection, logged.source, logged.key.clone());
@@ -62,10 +76,16 @@ impl Inner {
             was.routed.routes.push(logged.route.clone());
         }
         let mut kept: Vec<Vec<Logged>> = vec![Vec::new(); old.len()];
-        let mut follows: Vec<(usize, usize, String, u64, Follow)> = Vec::new();
+        let mut follows: Vec<(usize, usize, String, FollowOrder, Follow)> = Vec::new();
         for ((p, s, key, id), now) in by_delivery(candidates) {
             let Some(was) = given.remove(&(p, s, key.clone(), id)) else {
-                follows.push((p, s, key, u64::MAX, Follow::Project(now.routes, now.delivery)));
+                follows.push((
+                    p,
+                    s,
+                    key,
+                    FollowOrder::Added,
+                    Follow::Project(now.routes, now.delivery),
+                ));
                 continue;
             };
             kept[was.at] = (now.routes.iter())
@@ -79,13 +99,27 @@ impl Inner {
                 })
                 .collect();
             if changed(&was.routed, &now) {
-                follows.push((p, s, key, was.position, Follow::Rewrite(was.routed, Some(now))));
+                follows.push((
+                    p,
+                    s,
+                    key,
+                    FollowOrder::Existing(was.position),
+                    Follow::Rewrite(was.routed, Some(now)),
+                ));
             }
         }
         for ((p, s, key, _), was) in given {
-            follows.push((p, s, key, was.position, Follow::Rewrite(was.routed, None)));
+            follows.push((
+                p,
+                s,
+                key,
+                FollowOrder::Existing(was.position),
+                Follow::Rewrite(was.routed, None),
+            ));
         }
-        self.inputs = kept.into_iter().flatten().collect();
+        if let Some(journal) = &mut self.journal {
+            journal.inputs = kept.into_iter().flatten().collect();
+        }
         follows.sort_by(|first, second| {
             (first.0, &first.2, first.3).cmp(&(second.0, &second.2, second.3))
         });
@@ -93,13 +127,13 @@ impl Inner {
             match follow {
                 Follow::Rewrite(was, now) => {
                     let position = self.next_position(p, &key);
-                    if setup.handlers.projection(p).follows(s) {
+                    if self.projections[p].follows(s) {
                         let revision = revised(position, was, now);
-                        self.take_in(setup, p, &key, Row::Revision { source: s, revision });
+                        self.take_in(rt, p, &key, Row::Revision { source: s, revision });
                     }
                 }
                 Follow::Project(routes, delivery) => {
-                    self.give(setup, p, s, &delivery, &key, routes);
+                    self.give(rt, p, s, &delivery, &key, routes);
                 }
             }
         }
@@ -112,13 +146,14 @@ fn by_delivery(candidates: Vec<Candidate>) -> Vec<(Given, Routed)> {
     let mut index: HashMap<Given, usize> = HashMap::new();
     for (p, s, key, route, delivery) in candidates {
         let id = (p, s, key, delivery.id.clone());
-        if let Some(&at) = index.get(&id) {
-            grouped[at].1.routes.push(route);
-            continue;
+        match index.entry(id) {
+            Entry::Occupied(entry) => grouped[*entry.get()].1.routes.push(route),
+            Entry::Vacant(entry) => {
+                let id = entry.key().clone();
+                entry.insert(grouped.len());
+                grouped.push((id, Routed { routes: vec![route], delivery }));
+            }
         }
-        index.insert(id.clone(), grouped.len());
-        let routes = vec![route];
-        grouped.push((id, Routed { routes, delivery }));
     }
     grouped
 }
@@ -136,17 +171,22 @@ fn changed(was: &Routed, now: &Routed) -> bool {
 /// key had or has, the ones it had first (Kernel.ts `projectionRewrites`),
 /// at `position` in the key's input log.
 fn revised(position: u64, was: Routed, now: Option<Routed>) -> Revision {
-    let is: &[Option<Name>] = now.as_ref().map_or(&[], |now| &now.routes);
-    let mut routes: Vec<RouteChange> = (was.routes.iter())
-        .map(|route| {
-            if is.contains(route) {
-                RouteChange::Kept(route.clone())
-            } else {
-                RouteChange::Removed(route.clone())
-            }
-        })
-        .collect();
-    let added = is.iter().filter(|route| !was.routes.contains(route));
-    routes.extend(added.map(|route| RouteChange::Added(route.clone())));
-    Revision { position, routes, before: was.delivery, after: now.map(|now| now.delivery) }
+    let kind = match now {
+        None => RevisionKind::Removed { routes: was.routes },
+        Some(now) => {
+            let mut routes: Vec<RouteChange> = (was.routes.iter())
+                .map(|route| {
+                    if now.routes.contains(route) {
+                        RouteChange::Kept(route.clone())
+                    } else {
+                        RouteChange::Removed(route.clone())
+                    }
+                })
+                .collect();
+            let added = now.routes.iter().filter(|route| !was.routes.contains(route));
+            routes.extend(added.map(|route| RouteChange::Added(route.clone())));
+            RevisionKind::Updated { after: now.delivery, routes }
+        }
+    };
+    Revision { position, before: was.delivery, kind }
 }

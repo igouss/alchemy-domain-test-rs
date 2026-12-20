@@ -6,10 +6,11 @@
 mod picker;
 
 pub(super) use picker::Picker;
-use picker::{Exhaustive, Random};
+use picker::{Exhaustive, Random, Replay};
 
 use crate::runtime::FastMap;
 use std::any::Any;
+use std::collections::hash_map::Entry;
 use std::future::{Future, poll_fn};
 use std::hash::Hash;
 use std::panic::{self, AssertUnwindSafe};
@@ -73,7 +74,7 @@ pub(super) trait Runs {
     /// Run a sequence of `length` commands, each picked by `picks`, as is
     /// every answer and order it needs, keeping in `done` what it breaks.
     async fn run(
-        &self,
+        &mut self,
         length: usize,
         picks: &mut dyn Picker,
         done: &mut Done<Self>,
@@ -82,7 +83,7 @@ pub(super) trait Runs {
     /// Run this run's explicit sequence of actions in order, keeping in `done`
     /// what it breaks.
     async fn run_trace(
-        &self,
+        &mut self,
         picks: &mut dyn Picker,
         done: &mut Done<Self>,
     ) -> Result<(), Self::Stop>;
@@ -103,6 +104,14 @@ pub(super) struct Finding<P, S> {
     pub(super) out_of_order: bool,
 }
 
+/// The payload of a [`Finding`] stored in [`Tally::kept`] under its property key.
+pub(super) struct Kept<S> {
+    pub(super) length: usize,
+    pub(super) detail: String,
+    pub(super) shown: S,
+    pub(super) out_of_order: bool,
+}
+
 pub(super) type FindingOf<R> = Finding<<R as Runs>::Property, <R as Runs>::Shown>;
 
 /// What a sequence did so far, kept outside its run: a panic in the code
@@ -114,7 +123,26 @@ pub(super) struct Done<R: Runs + ?Sized> {
     looked: FastMap<R::Looked, usize>,
 }
 
+/// Scoped RAII guard that clears [`Done::doing`] on normal exit while leaving
+/// it intact when unwinding from a panic so [`Runs::died`] can report it.
+pub(super) struct DoingGuard<'a, R: Runs + ?Sized> {
+    doing: &'a mut Option<R::Doing>,
+}
+
+impl<R: Runs + ?Sized> Drop for DoingGuard<'_, R> {
+    fn drop(&mut self) {
+        if !std::thread::panicking() {
+            *self.doing = None;
+        }
+    }
+}
+
 impl<R: Runs + ?Sized> Done<R> {
+    pub(super) fn enter(&mut self, doing: R::Doing) -> DoingGuard<'_, R> {
+        self.doing = Some(doing);
+        DoingGuard { doing: &mut self.doing }
+    }
+
     pub(super) fn look(&mut self, at: R::Looked) {
         self.look_times(at, 1);
     }
@@ -139,18 +167,32 @@ pub enum Found {
     },
 }
 
+/// Which phase of the search produced a stop.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum SearchOrigin {
+    Exhaustive,
+    Walk(usize),
+}
+
+/// A stop reached by a sequence, with the phase and scheduling mode that hit it.
+pub(super) struct StoppedAt<S> {
+    pub(super) stop: S,
+    pub(super) origin: SearchOrigin,
+    pub(super) out_of_order: bool,
+}
+
 /// Why a search stopped before it was done.
 pub(super) enum Halt<S> {
     /// The budget ran out: this says so.
     Budget(String),
-    /// A sequence stopped it, while every sequence of its length was run (`walk` none) or on a walk.
-    Stopped { stop: S, walk: Option<usize>, out_of_order: bool },
+    /// A sequence stopped it.
+    Stopped(StoppedAt<S>),
 }
 
 pub(super) struct Tally<R: Runs> {
     pub(super) looked: FastMap<R::Looked, usize>,
     /// The shortest finding kept for each property, and how it was found.
-    pub(super) kept: FastMap<R::Property, (FindingOf<R>, Found)>,
+    pub(super) kept: FastMap<R::Property, (Kept<R::Shown>, Found)>,
     /// Sequences of up to `depth` commands run, and walks.
     pub(super) sequences: usize,
     /// The longest length every sequence of which was run.
@@ -177,7 +219,11 @@ impl<R: Runs> Tally<R> {
     /// Every sequence of up to `depth` commands, then the walks. A finding
     /// does not end the search: the walks look for what no short sequence
     /// breaks, and for shorter sequences.
-    pub(super) async fn search(&mut self, runs: &R, bounds: &Bounds) -> Result<(), Halt<R::Stop>> {
+    pub(super) async fn search(
+        &mut self,
+        runs: &mut R,
+        bounds: &Bounds,
+    ) -> Result<(), Halt<R::Stop>> {
         for length in 1..=bounds.depth {
             let mut picks = Exhaustive::new(runs.reorders());
             loop {
@@ -193,7 +239,13 @@ impl<R: Runs> Tally<R> {
                     self.keep(finding, Found::Searched);
                 }
                 let out_of_order = picks.out_of_order();
-                ran.map_err(|stop| Halt::Stopped { stop, walk: None, out_of_order })?;
+                ran.map_err(|stop| {
+                    Halt::Stopped(StoppedAt {
+                        stop,
+                        origin: SearchOrigin::Exhaustive,
+                        out_of_order,
+                    })
+                })?;
                 if !picks.advance() {
                     break;
                 }
@@ -216,42 +268,45 @@ impl<R: Runs> Tally<R> {
                 self.keep(finding, Found::Walk { walk, commands });
             }
             let out_of_order = picks.out_of_order();
-            ran.map_err(|stop| Halt::Stopped { stop, walk: Some(walk), out_of_order })?;
+            ran.map_err(|stop| {
+                Halt::Stopped(StoppedAt { stop, origin: SearchOrigin::Walk(walk), out_of_order })
+            })?;
         }
         Ok(())
     }
 
     /// Run one explicit trace (without searching), catching panics and keeping
     /// every finding it breaks.
-    pub(super) async fn run_trace(&mut self, runs: &R) -> Result<(), Halt<R::Stop>> {
-        let mut picks = Exhaustive::default();
+    pub(super) async fn run_trace(&mut self, runs: &mut R) -> Result<(), StoppedAt<R::Stop>> {
+        let mut picks = Replay::new(&[]);
         self.sequences += 1;
         let (findings, ran) = self
-            .run_one(runs, &mut picks, async |picks, done| runs.run_trace(picks, done).await)
+            .run_one(runs, &mut picks, async |runs, picks, done| runs.run_trace(picks, done).await)
             .await;
         let out_of_order = picks.out_of_order();
         for finding in findings {
             self.keep(finding, Found::Searched);
         }
-        ran.map_err(|stop| Halt::Stopped { stop, walk: None, out_of_order })
+        ran.map_err(|stop| StoppedAt { stop, origin: SearchOrigin::Exhaustive, out_of_order })
     }
 
     /// Run one sequence, catching a panic in the code it runs: what it
     /// broke, and whether the search goes on.
     async fn sequence(
         &mut self,
-        runs: &R,
+        runs: &mut R,
         length: usize,
         picks: &mut dyn Picker,
     ) -> (Vec<FindingOf<R>>, Result<(), R::Stop>) {
-        self.run_one(runs, picks, async |picks, done| runs.run(length, picks, done).await).await
+        self.run_one(runs, picks, async |runs, picks, done| runs.run(length, picks, done).await)
+            .await
     }
 
     async fn run_one(
         &mut self,
-        runs: &R,
+        runs: &mut R,
         picks: &mut dyn Picker,
-        exec: impl AsyncFnOnce(&mut dyn Picker, &mut Done<R>) -> Result<(), R::Stop>,
+        exec: impl AsyncFnOnce(&mut R, &mut dyn Picker, &mut Done<R>) -> Result<(), R::Stop>,
     ) -> (Vec<FindingOf<R>>, Result<(), R::Stop>) {
         let mut done = Done {
             trace: Vec::new(),
@@ -259,7 +314,7 @@ impl<R: Runs> Tally<R> {
             findings: Vec::new(),
             looked: FastMap::default(),
         };
-        let ran = unwinding(exec(picks, &mut done)).await;
+        let ran = unwinding(exec(runs, picks, &mut done)).await;
         let ran = ran.unwrap_or_else(|payload| runs.died(&mut done, panic_message(&*payload)));
         let out_of_order = picks.out_of_order();
         for finding in &mut done.findings {
@@ -283,7 +338,7 @@ impl<R: Runs> Tally<R> {
     /// the property still breaks, until no single command can go.
     async fn shrink(
         &mut self,
-        runs: &R,
+        runs: &mut R,
         picks: &[usize],
         found: FindingOf<R>,
         walk: usize,
@@ -298,9 +353,15 @@ impl<R: Runs> Tally<R> {
                 let end = (start + chunk).min(best.0.len());
                 let candidate: Vec<usize> = [&best.0[..start], &best.0[end..]].concat();
                 self.shrinks += 1;
-                let mut replay = Exhaustive::replaying(&candidate);
+                let mut replay = Replay::new(&candidate);
                 let (found, ran) = self.sequence(runs, candidate.len(), &mut replay).await;
-                ran.map_err(|stop| Halt::Stopped { stop, walk: Some(walk), out_of_order: false })?;
+                ran.map_err(|stop| {
+                    Halt::Stopped(StoppedAt {
+                        stop,
+                        origin: SearchOrigin::Walk(walk),
+                        out_of_order: false,
+                    })
+                })?;
                 match found.into_iter().find(|finding| finding.property == property) {
                     Some(finding) => {
                         best = (candidate[..finding.length].to_vec(), finding);
@@ -320,10 +381,17 @@ impl<R: Runs> Tally<R> {
     /// Keep a finding unless one as short is kept for its property: by
     /// increasing length, the first found is a shortest one.
     fn keep(&mut self, finding: FindingOf<R>, found: Found) {
-        let shorter =
-            (self.kept.get(&finding.property)).is_none_or(|(kept, _)| finding.length < kept.length);
-        if shorter {
-            self.kept.insert(finding.property.clone(), (finding, found));
+        let Finding { property, length, detail, shown, out_of_order } = finding;
+        let kept = Kept { length, detail, shown, out_of_order };
+        match self.kept.entry(property) {
+            Entry::Vacant(slot) => {
+                slot.insert((kept, found));
+            }
+            Entry::Occupied(mut slot) => {
+                if kept.length < slot.get().0.length {
+                    slot.insert((kept, found));
+                }
+            }
         }
     }
 }
