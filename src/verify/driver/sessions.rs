@@ -9,18 +9,24 @@ use std::fmt;
 use super::super::contexts::{Contexts, Pick, carry};
 use super::counterexample::{Did, Side, provided};
 
+#[derive(Clone, Copy)]
+pub(super) enum WhichAct {
+    Preamble(usize),
+    Search(usize),
+}
+
 /// What a sequence is doing, kept while a driver runs it: what a panic in
 /// the driver's code reports. It is said only when it panics.
 #[derive(Clone, Copy)]
 pub(super) enum Doing {
     Starting(Side),
-    Clock(Side, Timestamp),
+    Clock(Side, Timestamp, bool),
     /// Sending a side the act at this index.
-    Sending(Side, usize),
+    Sending(Side, WhichAct),
     /// Checking the system against the invariant at this index.
-    Checking(usize),
+    Checking(usize, bool),
     /// Asking a side the probe at this index.
-    Probing(Side, usize),
+    Probing(Side, usize, bool),
 }
 
 /// A session of a side that did not start: what ends the search.

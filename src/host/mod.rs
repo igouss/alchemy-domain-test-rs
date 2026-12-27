@@ -133,6 +133,8 @@ pub struct Host {
     /// What waits for a saga run to end: woken after each settle, as only
     /// running the model ends a run.
     waiting: RefCell<Vec<Waker>>,
+    checked_failures: Cell<usize>,
+    checked_deaths: Cell<usize>,
 }
 
 impl std::fmt::Debug for Host {
@@ -326,7 +328,10 @@ impl HostBuilder {
     /// Without it, as upstream's runtime, a host calls an invariant only
     /// when a rewrite refolds an instance.
     pub fn enforce_invariants(self) -> HostBuilder {
-        self.wired(Wiring::enforce_invariants)
+        self.wired(|wiring| {
+            wiring.enforce_invariants();
+            wiring.rules.held = true;
+        })
     }
 
     /// The host, with each of the model's handlers built.
@@ -343,6 +348,8 @@ impl HostBuilder {
             ids: Cell::new(0),
             driving: Cell::new(false),
             waiting: RefCell::new(Vec::new()),
+            checked_failures: Cell::new(0),
+            checked_deaths: Cell::new(0),
         })
     }
 }

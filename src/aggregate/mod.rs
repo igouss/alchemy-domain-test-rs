@@ -16,7 +16,7 @@ pub(crate) mod reply;
 pub(crate) mod rules;
 
 pub use command::{CommandIdReused, Commit, Receipt, Refused};
-pub(crate) use command::{command_specs, receipt};
+pub(crate) use command::{SchedulableCommand, command_specs, receipt};
 pub(crate) use envelope::EnvelopeBuf;
 pub use instance::Ref;
 pub(crate) use instance::{aggregate_spec, state_of};

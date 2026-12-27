@@ -3,7 +3,7 @@
 //! saga's [`Effects`](crate::Effects) schedule through.
 
 use crate::Defect;
-use crate::aggregate::Ref;
+use crate::aggregate::{Ref, SchedulableCommand};
 use crate::block::StreamRef;
 use crate::dynamic::{Key, Val};
 use crate::effects::UnscheduleError;
@@ -22,9 +22,24 @@ impl Host {
     /// derives for the command. It fires as the host settles once the clock
     /// reaches it.
     ///
+    /// A command that declares a request context cannot be scheduled without a
+    /// [`Caller`]: use [`schedule_with`](Self::schedule_with) to supply one.
+    ///
+    /// ```compile_fail,E0277
+    /// # use alchemy_domain_test::prelude::*;
+    /// # use alchemy_domain_test::host::Host;
+    /// # use bank_domain::{DepositMoney, bank};
+    /// # use std::time::Duration;
+    /// # #[story]
+    /// fn main() {
+    ///     let host = Host::builder(bank().unwrap()).build().unwrap();
+    ///     let _ = host.schedule(DepositMoney { account_id: "a-1", amount: 10 }, Duration::from_secs(1));
+    /// }
+    /// ```
+    ///
     /// # Errors
     /// A decision decides it, or nothing in the model does.
-    pub fn schedule<C: Command>(
+    pub fn schedule<C: SchedulableCommand>(
         &self,
         command: C,
         due: impl Into<Due>,

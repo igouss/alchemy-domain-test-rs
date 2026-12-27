@@ -125,6 +125,7 @@ impl PartialEq for Action {
 #[must_use = "nothing is verified until it is run: end it with .check()"]
 #[derive(Debug)]
 pub struct Verify<Of = OfModel> {
+    pub(super) preamble: Vec<Action>,
     pub(super) actions: Vec<Action>,
     pub(super) bounds: Bounds,
     pub(super) of: Of,
@@ -137,10 +138,16 @@ pub(super) enum LockSetting {
     Enabled { file: PathBuf, mode: Option<LockMode> },
 }
 
+pub(super) struct GivenSeed {
+    pub(super) stream: crate::story::StreamId,
+    pub(super) events: Vec<Val>,
+}
+
 /// What a verification of a model's rules is given besides its commands.
 /// See [`Verify`'s example](crate::Verify#examples).
 pub struct OfModel {
     pub(super) config: Config,
+    pub(super) given: Vec<GivenSeed>,
     pub(super) answers: HashMap<OperationKey, Vec<Result<Val, Val>>>,
     pub(super) contexts: Contexts,
     pub(super) lock: LockSetting,
@@ -196,6 +203,17 @@ impl fmt::Debug for OfModel {
 }
 
 impl<Of> Verify<Of> {
+    /// Baseline commands executed in order on every fresh run before searching
+    /// sequences of [`commands`](Self::commands) or running [`run_trace`](Self::run_trace).
+    ///
+    /// Every invariant, transition, and relation is checked across the preamble
+    /// just as on searched commands, and any counterexample story includes the
+    /// preamble steps so it runs standalone.
+    pub fn preamble(mut self, actions: impl IntoIterator<Item = Action>) -> Self {
+        self.preamble.extend(actions);
+        self
+    }
+
     /// The commands callers can send: a sequence is made of these. A command
     /// sent `at` a time ([`Action::at`]) moves the clock there first (on a
     /// driver's system and its reference), unless the sequence's clock is
@@ -312,16 +330,34 @@ impl Verify {
     /// Verify the model the driver runs in memory, with its stubs, adapters and rules.
     pub fn new(model: &InMemory) -> Verify {
         Verify {
+            preamble: Vec::new(),
             actions: Vec::new(),
             bounds: Bounds::default(),
             of: OfModel {
                 config: model.config(),
+                given: Vec::new(),
                 answers: HashMap::new(),
                 contexts: Contexts::default(),
                 lock: LockSetting::Disabled,
                 faults: FAULTS,
             },
         }
+    }
+
+    /// Seed baseline history on an aggregate instance before each run,
+    /// mirroring [`Story::given`](crate::Story::given): events fold into state,
+    /// views, and projections without triggering policies, are checked against
+    /// every aggregate invariant, model invariant, and relation, and render as
+    /// `.given(..)` in counterexample stories.
+    pub fn given<A: crate::Aggregate>(
+        mut self,
+        instance: impl Borrow<crate::aggregate::Ref<A>>,
+        events: impl IntoIterator<Item = A::Event>,
+    ) -> Self {
+        let stream = crate::story::StreamId::of(instance.borrow());
+        let events = events.into_iter().map(Val::new).collect();
+        self.of.given.push(GivenSeed { stream, events });
+        self
     }
 
     /// Every answer a stubbed operation may give: each call to it is tried with each.

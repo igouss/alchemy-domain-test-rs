@@ -1,9 +1,12 @@
 use crate::Verify;
-use crate::runtime::{AccessSet, Holding, Ready, Rules, Scheduler, Unbuilt, Unit, Wiring, refusal};
-use crate::verify::Action;
-use crate::verify::contexts::Declared;
-use crate::verify::search::Picker;
-use crate::verify::trace::Did;
+use crate::runtime::{
+    AccessSet, Cause, Holding, Ready, Rules, Scheduler, Unbuilt, Unit, Wiring, refusal,
+};
+use crate::verify::contexts::{Declared, Pick};
+use crate::verify::run::ModelRuns;
+use crate::verify::search::{Done, Picker, Replay};
+use crate::verify::trace::{Did, Stopped, Traced};
+use crate::verify::{Action, BuiltinRule};
 use std::rc::Rc;
 
 impl Verify {
@@ -32,16 +35,74 @@ impl Verify {
             Err(Unbuilt::Refused(refused)) => Some(refused.to_string()),
             _ => None,
         };
-        let undecided = actions.iter().filter_map(|action| {
+        let bad_given =
+            self.of.given.iter().filter_map(|seed| match model.aggregate_of(&seed.stream.key) {
+                Ok(idx) => model.aggregates[idx].stores(&seed.events).err().map(|e| e.to_string()),
+                Err(problem) => Some(problem.to_string()),
+            });
+        let all: Vec<&Action> = self.preamble.iter().chain(actions.iter()).collect();
+        let undecided = all.iter().filter_map(|action| {
             model.command(&action.sending.key).err().map(|problem| problem.to_string())
         });
-        let commands: Vec<Declared<'_>> = (actions.iter())
+        let commands: Vec<Declared<'_>> = (all.iter())
             .map(|action| (action.sending.key.name(), model.context_of(&action.sending.key)))
             .collect();
         let contexts = &self.of.contexts;
         let unprovided = contexts.unprovided(&commands);
         let undeclared = if check_undeclared { contexts.undeclared(&commands) } else { Vec::new() };
-        refused.into_iter().chain(undecided).chain(unprovided).chain(undeclared).collect()
+        refused
+            .into_iter()
+            .chain(bad_given)
+            .chain(undecided)
+            .chain(unprovided)
+            .chain(undeclared)
+            .collect()
+    }
+}
+
+impl ModelRuns<'_> {
+    pub(super) async fn run_baseline(
+        &self,
+        run: &mut Traced,
+        carried: &mut Vec<Pick>,
+        done: &mut Done<Self>,
+    ) -> Result<(), Stopped> {
+        if !self.of.given.is_empty() {
+            let model = &self.of.config.model.0;
+            let cause = Cause::untraced("given");
+            for seed in &self.of.given {
+                let Ok(aggregate) = model.aggregate_of(&seed.stream.key) else {
+                    return Err(Stopped::new(
+                        BuiltinRule::Settles,
+                        "unknown aggregate in given",
+                        &done.trace,
+                    ));
+                };
+                if let Err(err) = run.runtime().state_mut().commit(
+                    run.runtime(),
+                    aggregate,
+                    seed.stream.stream.key(),
+                    &seed.events,
+                    &cause,
+                ) {
+                    return Err(Stopped::new(BuiltinRule::Settles, err.to_string(), &done.trace));
+                }
+                run.advance_read();
+                done.trace.push(Did::Given {
+                    stream: seed.stream.stream.clone(),
+                    events: seed.events.clone(),
+                });
+            }
+            let mut replay = Replay::new(&[]);
+            let settled = self.quiesce(run.runtime(), &mut replay, &mut done.trace).await;
+            self.record_and_inspect(run, done)?;
+            settled?;
+        }
+        for (n, action) in self.preamble.iter().enumerate() {
+            let mut replay = Replay::new(&[]);
+            self.send_action(run, n, action, carried, &mut replay, done).await?;
+        }
+        Ok(())
     }
 }
 

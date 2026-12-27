@@ -1,8 +1,13 @@
+use crate::Aggregate;
+use crate::Command;
 use crate::Story;
 use crate::aggregate::Ref;
-use crate::dynamic::{Key, Val};
+use crate::context::CarriesFor;
+use crate::dynamic::{Advance, Key, Val};
 use crate::rewrite::{Compaction, Rewrite, RewriteOptions};
-use crate::story::{DynStory, Quietly, Revision, StreamId, WhiteBox};
+use crate::story::{After, DynStory, Quietly, Revision, Sending, StreamId, WhiteBox};
+use crate::time::ClockAt;
+use std::time::Duration;
 
 fn rewrite_step<R: Rewrite>(
     instance: &Ref<R::Aggregate>,
@@ -60,9 +65,9 @@ impl<R, L, X> Story<R, L, X> {
         self.then_do(compact_step::<C>(instance.borrow(), false))
     }
 
-    /// The next step, a rewrite or a compaction, done quietly (upstream's
-    /// `quietly`): the `then`s after it see nothing of it, neither the
-    /// events it changed nor a roll-up, as if it had always been so.
+    /// The next step (a rewrite, compaction, command, or clock move), done
+    /// quietly, or a secondary aggregate or stream whose subsequent commits
+    /// need not be asserted with `then`.
     pub fn quietly(self) -> Quietly<Self> {
         Quietly(self)
     }
@@ -95,5 +100,55 @@ impl<R, L, X> Quietly<Story<R, L, X>> {
         _: C,
     ) -> Story<WhiteBox, L, X> {
         self.0.then_do(compact_step::<C>(instance.borrow(), true))
+    }
+
+    /// [`Story::when`], quietly: events committed during this step need no
+    /// `then`, while prior unasserted events, rejections, deaths, defects, and
+    /// unanswered calls remain strictly checked.
+    pub fn when<C: Command>(self, command: C) -> Story<WhiteBox, After<C>, X>
+    where
+        X: CarriesFor<C::Context, C>,
+    {
+        let carried = Some(self.0.carried_by::<C>());
+        self.0.then_do(|steps| steps.send_quiet(Sending::of(command), None, carried))
+    }
+
+    /// [`Story::when_as`], quietly.
+    pub fn when_as<C: Command>(
+        self,
+        command_id: impl Into<String>,
+        command: C,
+    ) -> Story<WhiteBox, After<C>, X>
+    where
+        X: CarriesFor<C::Context, C>,
+    {
+        let (command_id, carried) = (Some(command_id.into()), Some(self.0.carried_by::<C>()));
+        self.0.then_do(|steps| steps.send_quiet(Sending::of(command), command_id, carried))
+    }
+
+    /// [`Story::clock`], quietly.
+    pub fn clock(self, at: impl Into<ClockAt>) -> Story<WhiteBox, L, X> {
+        self.0.then_do(|steps| steps.clock_quiet(at))
+    }
+
+    /// [`Story::advance`], quietly.
+    pub fn advance(self, by: Duration) -> Story<WhiteBox, L, X> {
+        self.0.then_do(|steps| steps.advance_quiet(Advance::from(by)))
+    }
+
+    /// Ignore unasserted events committed on `instance` after this point.
+    /// Earlier unasserted events and explicit `then` assertions still apply.
+    pub fn stream<A: Aggregate>(
+        self,
+        instance: impl std::borrow::Borrow<Ref<A>>,
+    ) -> Story<WhiteBox, L, X> {
+        let stream = StreamId::of(instance.borrow());
+        self.0.then_do(|steps| steps.quiet_stream(stream))
+    }
+
+    /// Ignore unasserted events committed on any instance of `A` after this
+    /// point. Earlier unasserted events and explicit `then` assertions still apply.
+    pub fn aggregate<A: Aggregate>(self, _: A) -> Story<WhiteBox, L, X> {
+        self.0.then_do(|steps| steps.quiet_aggregate(Key::of::<A>()))
     }
 }

@@ -100,12 +100,12 @@ pub(in crate::story) fn clip(text: &str, max: usize) -> String {
 
 #[derive(Clone)]
 pub(crate) struct StreamId {
-    pub(super) stream: StreamRef,
-    pub(super) key: Key,
+    pub(crate) stream: StreamRef,
+    pub(crate) key: Key,
 }
 
 impl StreamId {
-    pub(super) fn of<A: Aggregate>(instance: &Ref<A>) -> StreamId {
+    pub(crate) fn of<A: Aggregate>(instance: &Ref<A>) -> StreamId {
         StreamId { stream: instance.stream(), key: Key::of::<A>() }
     }
     pub(super) fn aggregate(&self) -> &Name {
@@ -198,6 +198,20 @@ pub(crate) enum ModelStep {
     WhenComputed {
         command: Sending,
         carried: Computes<Services>,
+    },
+    /// A `when` or `when_as` whose committed events are skipped for streams with no prior unasserted events.
+    WhenQuiet {
+        command: Sending,
+        command_id: Option<String>,
+        carried: Option<Carried>,
+    },
+    /// A `clock` step whose triggered events are skipped for streams with no prior unasserted events.
+    ClockQuiet {
+        at: ClockAt,
+    },
+    /// An `advance` step whose triggered events are skipped for streams with no prior unasserted events.
+    AdvanceQuiet {
+        by: Advance,
     },
     /// Computed services provided from here on.
     Carry {
@@ -371,7 +385,11 @@ impl ModelStep {
     pub(crate) fn kind(&self) -> StepKind {
         match self {
             ModelStep::Given { .. } => StepKind::Given,
-            ModelStep::WhenAs { .. } | ModelStep::WhenComputed { .. } => StepKind::When,
+            ModelStep::WhenAs { .. }
+            | ModelStep::WhenComputed { .. }
+            | ModelStep::WhenQuiet { .. } => StepKind::When,
+            ModelStep::ClockQuiet { .. } => StepKind::Clock,
+            ModelStep::AdvanceQuiet { .. } => StepKind::Advance,
             ModelStep::Carry { .. } => StepKind::Provide,
             ModelStep::Then { .. } => StepKind::Then,
             ModelStep::State { .. } => StepKind::State,
@@ -402,9 +420,11 @@ impl ModelStep {
             ModelStep::Given { stream, events } => {
                 format!("{}: {}", stream.stream, summarize_all(dialect, events, "nothing new"))
             }
-            ModelStep::WhenAs { command, .. } | ModelStep::WhenComputed { command, .. } => {
-                brief(&command.command)
-            }
+            ModelStep::WhenAs { command, .. }
+            | ModelStep::WhenComputed { command, .. }
+            | ModelStep::WhenQuiet { command, .. } => brief(&command.command),
+            ModelStep::ClockQuiet { at } => at.describe(),
+            ModelStep::AdvanceQuiet { by } => by.describe(),
             ModelStep::Carry { carrier, .. } => format!("{carrier} = (computed at each when)"),
             ModelStep::Then { stream, events } => {
                 format!("{}: {}", stream.stream, shown_events(dialect, events))

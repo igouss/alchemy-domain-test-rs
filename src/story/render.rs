@@ -94,6 +94,11 @@ impl Written<'_> {
                 owner: rule.owner()?.to_string(),
                 rule: rule.rule().to_string(),
             },
+            (Step::Model(ModelStep::Given { stream, events }), _) => ScriptStep::Given {
+                aggregate: stream.aggregate().to_string(),
+                target: stream.stream.key().to_string(),
+                events: events.iter().map(|event| self.value(event)).collect(),
+            },
             (Step::Model(ModelStep::Then { stream, events }), _) => ScriptStep::Then {
                 aggregate: stream.aggregate().to_string(),
                 target: stream.stream.key().to_string(),

@@ -102,6 +102,105 @@ impl Host {
         settled
     }
 
+    /// Settle the host ([`settle`](Self::settle)) and then verify that no new
+    /// background failure or saga death occurred and every aggregate invariant,
+    /// recorded transition, model invariant, and relation holds
+    /// ([`check_rules`](Self::check_rules)).
+    ///
+    /// # Errors
+    /// Any error from [`settle`](Self::settle) or [`check_rules`](Self::check_rules).
+    pub async fn settle_strict(&self) -> Result<(), HostError> {
+        self.settle().await?;
+        self.check_rules()
+    }
+
+    /// Check that no new background failure or saga death occurred since the
+    /// last check, no transition rule broke (when built with
+    /// [`HostBuilder::enforce_invariants`](super::HostBuilder::enforce_invariants)),
+    /// the host is settled, and every live aggregate invariant, model invariant,
+    /// and relation holds.
+    ///
+    /// # Errors
+    /// The host is halted, new failures or saga deaths were recorded, work is
+    /// still ready to run, or a model or aggregate rule does not hold.
+    pub fn check_rules(&self) -> Result<(), HostError> {
+        self.halted()?;
+        let (prev_failures, prev_deaths) = (self.checked_failures.get(), self.checked_deaths.get());
+        let (cur_failures, cur_deaths) = self.failure_and_death_counts();
+        self.checked_failures.set(cur_failures);
+        self.checked_deaths.set(cur_deaths);
+        if let Some(defect) = self.first_new_fault(prev_failures, prev_deaths) {
+            return Err(HostError::Defect(defect));
+        }
+        let recorded = {
+            let mut inner = self.rt.state_mut();
+            let first = inner.violations.first().cloned();
+            inner.violations.clear();
+            first
+        };
+        if let Some(violation) = recorded {
+            let kind = self
+                .model()
+                .written()
+                .find_map(|(id, kind, _)| (*id == violation.rule).then_some(kind));
+            let title = match kind {
+                Some(kind) => format!("{} ({kind})", violation.rule),
+                None => violation.rule.to_string(),
+            };
+            return Err(HostError::Defect(Defect::new(format!(
+                "{title} is broken: {}",
+                violation.detail
+            ))));
+        }
+        let now = self.rt.now();
+        let inner = self.rt.state();
+        if !inner.quiet() || inner.next_due().is_some_and(|due| due <= now) {
+            return Err(HostError::Defect(Defect::new(
+                "cannot check rules while work is ready to run: settle the host first",
+            )));
+        }
+        let model = self.model();
+        for stream in &inner.streams {
+            let spec = &model.aggregates[stream.aggregate];
+            for rule in &spec.invariants {
+                match (rule.holds)(&stream.state) {
+                    Ok(true) => {}
+                    Ok(false) => {
+                        return Err(HostError::Defect(Defect::new(format!(
+                            "{} (invariant) is broken: {} is {}",
+                            rule.id,
+                            stream.stream,
+                            stream.state.code()
+                        ))));
+                    }
+                    Err(fault) => {
+                        drop(inner);
+                        self.rt.fault(fault.clone());
+                        return Err(HostError::Faulted(fault));
+                    }
+                }
+            }
+        }
+        for kind in [crate::verify::RuleKind::ModelInvariant, crate::verify::RuleKind::Relation] {
+            for rule in model.rules(kind) {
+                match rule.holds_in(model, &inner, now) {
+                    Ok(true) => {}
+                    Ok(false) => {
+                        return Err(HostError::Defect(Defect::new(format!(
+                            "{} ({kind}) is broken: {}",
+                            rule.id,
+                            rule.unheld()
+                        ))));
+                    }
+                    Err(misread) => {
+                        return Err(HostError::Defect(Defect::new(misread.to_string())));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Current counts of recorded failures and saga deaths, in a single borrow.
     pub(crate) fn failure_and_death_counts(&self) -> (usize, usize) {
         let inner = self.rt.state();

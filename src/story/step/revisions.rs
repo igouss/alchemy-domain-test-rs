@@ -3,9 +3,11 @@ use crate::rewrite::{CompactionLossy, InvariantBroken, RewriteOptions};
 use crate::runtime::RewriteFailure;
 use std::fmt;
 
-/// A story whose next step, a rewrite or a compaction, is done quietly:
-/// see [`Story::quietly`](crate::Story::quietly). See [`Story`'s example](crate::Story#examples).
-#[must_use = "a story goes on only with the rewrite or compaction it does quietly"]
+/// A story whose next step (a rewrite, compaction, command, or clock move) is
+/// done quietly, or that suppresses unasserted-event errors for a secondary
+/// aggregate or stream from this point on: see
+/// [`Story::quietly`](crate::Story::quietly). See [`Story`'s example](crate::Story#examples).
+#[must_use = "a story goes on only with the step or scope it does quietly"]
 #[derive(Debug)]
 pub struct Quietly<S>(pub(in crate::story) S);
 

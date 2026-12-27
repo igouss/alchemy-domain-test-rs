@@ -5,8 +5,8 @@
 
 mod picker;
 
-pub(super) use picker::Picker;
-use picker::{Exhaustive, Random, Replay};
+use picker::{Exhaustive, Random};
+pub(super) use picker::{Picker, Replay};
 
 use crate::runtime::FastMap;
 use std::any::Any;
@@ -97,6 +97,7 @@ pub(super) struct Finding<P, S> {
     /// How long the sequence is: a shorter one replaces it. In commands,
     /// for a search that shrinks.
     pub(super) length: usize,
+    pub(super) picked: usize,
     pub(super) detail: String,
     pub(super) shown: S,
     /// Whether its sequence ran a unit behind one that was ready before it,
@@ -107,6 +108,7 @@ pub(super) struct Finding<P, S> {
 /// The payload of a [`Finding`] stored in [`Tally::kept`] under its property key.
 pub(super) struct Kept<S> {
     pub(super) length: usize,
+    pub(super) picked: usize,
     pub(super) detail: String,
     pub(super) shown: S,
     pub(super) out_of_order: bool,
@@ -259,8 +261,8 @@ impl<R: Runs> Tally<R> {
             let (found, ran) = self.sequence(runs, bounds.walk_length, &mut picks).await;
             for finding in found {
                 let commands = finding.length;
-                let finding = if R::SHRINKS && self.improves(&finding) {
-                    let picked = &picks.picked[..commands];
+                let finding = if R::SHRINKS && finding.picked > 0 && self.improves(&finding) {
+                    let picked = &picks.picked[..finding.picked];
                     self.shrink(runs, picked, finding, walk).await?
                 } else {
                     finding
@@ -330,7 +332,7 @@ impl<R: Runs> Tally<R> {
     /// every sequence up to `searched` commands was run, so one found by
     /// them, or one command longer, is a shortest one.
     fn improves(&self, finding: &FindingOf<R>) -> bool {
-        (self.kept.get(&finding.property)).is_none_or(|(kept, _)| kept.length > self.searched + 1)
+        (self.kept.get(&finding.property)).is_none_or(|(kept, _)| kept.picked > self.searched + 1)
     }
 
     /// Leave out what of `picks` the finding does not need: halves, then
@@ -364,7 +366,7 @@ impl<R: Runs> Tally<R> {
                 })?;
                 match found.into_iter().find(|finding| finding.property == property) {
                     Some(finding) => {
-                        best = (candidate[..finding.length].to_vec(), finding);
+                        best = (candidate[..finding.picked].to_vec(), finding);
                         cut = true;
                     }
                     None => start += chunk,
@@ -381,8 +383,8 @@ impl<R: Runs> Tally<R> {
     /// Keep a finding unless one as short is kept for its property: by
     /// increasing length, the first found is a shortest one.
     fn keep(&mut self, finding: FindingOf<R>, found: Found) {
-        let Finding { property, length, detail, shown, out_of_order } = finding;
-        let kept = Kept { length, detail, shown, out_of_order };
+        let Finding { property, length, picked, detail, shown, out_of_order } = finding;
+        let kept = Kept { length, picked, detail, shown, out_of_order };
         match self.kept.entry(property) {
             Entry::Vacant(slot) => {
                 slot.insert((kept, found));

@@ -60,3 +60,32 @@ fn a_query_refuses_a_caller_its_handler_refuses() {
     };
     assert_eq!(rejection, NotYourAccount { account: "a-1" });
 }
+
+#[test]
+#[story]
+fn query_as_and_query_page_as_take_a_caller_ergonomically() {
+    let host = sams_ledger();
+    let sam = Caller::new().provide(CurrentActor::Customer("sam"));
+    let kim = Caller::new().provide(CurrentActor::Customer("kim"));
+
+    let total = host.query_as(AccountTotal, sams(), &sam).unwrap();
+    assert_eq!(total, Total { total: 60, movements: 3 });
+
+    let refused_default_page = host.query_as(AccountMovements, sams(), &kim);
+    let Err(HostError::Rejected(rejection)) = refused_default_page else {
+        panic!("expected rejection, got {refused_default_page:?}");
+    };
+    assert_eq!(rejection, NotYourAccount { account: "a-1" });
+
+    let page =
+        host.query_page_as(AccountMovements, sams(), &PageOptions::new().take(1), &sam).unwrap();
+    assert_eq!(page.entries.len(), 1);
+    assert_eq!(page.entries[0].amount, Cents::new(10));
+
+    let refused_page =
+        host.query_page_as(AccountMovements, sams(), &PageOptions::new().take(1), &kim);
+    let Err(HostError::Rejected(rejection)) = refused_page else {
+        panic!("expected rejection, got {refused_page:?}");
+    };
+    assert_eq!(rejection, NotYourAccount { account: "a-1" });
+}

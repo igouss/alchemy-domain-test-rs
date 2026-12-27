@@ -59,13 +59,13 @@ use std::fmt;
 ///
 /// [`Ask::open`]: crate::query::Ask::open
 /// [`Effects::open`]: crate::Effects::open
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Sealed<T> {
     subject: String,
     state: SealedState<T>,
 }
 
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 enum SealedState<T> {
     /// Made with [`Sealed::plain`], and not yet through a command.
     Plain(T),

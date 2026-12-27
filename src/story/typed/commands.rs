@@ -111,6 +111,50 @@ impl<R, L, X> Story<R, L, X> {
     ) -> Story<WhiteBox, L, X> {
         self.then_do(|steps| steps.then_on(StreamId::of(instance.borrow()), Vec::new()))
     }
+
+    /// Clear the typestate left by [`when`](Self::when) or [`when_as`](Self::when_as)
+    /// so stories can be reassigned in loops. Pending rejection expectations
+    /// (`query_rejected`, `read_rejected`, `peek_rejected`) cannot be settled:
+    ///
+    /// ```compile_fail,E0277
+    /// # use alchemy_domain_test::prelude::*;
+    /// # use bank_domain::*;
+    /// #[story]
+    /// fn main() {
+    ///     let _ = Story::new()
+    ///         .provide(CurrentActor::Customer("sam"))
+    ///         .query_rejected(AccountTotal, ForAccount { account: "a-1" })
+    ///         .settled();
+    /// }
+    /// ```
+    pub fn settled(self) -> Story<R, (), X>
+    where
+        L: crate::story::sealed::SettledStep,
+    {
+        self.then_do(|steps| steps)
+    }
+
+    /// Apply `step` once for each item in `items`, settling the typestate after
+    /// each iteration so repetitive setup or assertions compose fluently.
+    pub fn each<I, R2, L2>(
+        self,
+        items: I,
+        mut step: impl FnMut(Story<R, (), X>, I::Item) -> Story<R2, L2, X>,
+    ) -> Story<R2, (), X>
+    where
+        R: crate::story::sealed::IntoReach<R2>,
+        L: crate::story::sealed::SettledStep,
+        L2: crate::story::sealed::SettledStep,
+        I: IntoIterator,
+    {
+        let (mut steps, mut carried) = (self.steps, self.carried);
+        for item in items {
+            let next = step(Story { steps, carried, reach: std::marker::PhantomData }, item);
+            steps = next.steps;
+            carried = next.carried;
+        }
+        Story { steps: R::widen(steps), carried, reach: std::marker::PhantomData }
+    }
 }
 
 impl Sent<'_> {

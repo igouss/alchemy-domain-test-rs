@@ -65,9 +65,9 @@ pub use alchemy_domain_derive::story;
 
 /// A type a literal `L` in a `#[story]` can be written as. A [`Timestamp`]
 /// is written as its RFC 3339 text, as its `Debug` prints it, and a
-/// [`Defect`] as its message; an array literal as an array or a `Vec`,
-/// which `Debug` prints as one, its elements each written as its own
-/// place's type.
+/// [`Defect`] as its message; an array literal as an array, a `Vec`, a
+/// `VecDeque`, or a `BTreeSet`, which `Debug` prints as one, its elements
+/// each written as its own place's type.
 ///
 /// The literal is typed as `L`, so its range is checked there.
 ///
@@ -125,7 +125,7 @@ pub use alchemy_domain_derive::story;
 #[diagnostic::on_unimplemented(
     message = "a literal `{L}` cannot be a `{Self}`",
     label = "a `{Self}` is expected here",
-    note = "in a #[story], a literal is written as the type its place expects, when that type implements `Literal` for it: integer types take an integer, `f32` and `f64` a float, `String` and `&str` a string, and arrays and `Vec` an array"
+    note = "in a #[story], a literal is written as the type its place expects, when that type implements `Literal` for it: integer types take an integer, `f32` and `f64` a float, `String` and `&str` a string, and arrays, `Vec`, `VecDeque`, and `BTreeSet` an array"
 )]
 pub trait Literal<L> {
     /// The value of this type that the literal `literal` writes.
@@ -140,6 +140,18 @@ impl<T, const N: usize> Literal<[T; N]> for [T; N] {
 
 impl<T, const N: usize> Literal<[T; N]> for Vec<T> {
     fn from_literal(items: [T; N]) -> Vec<T> {
+        items.into()
+    }
+}
+
+impl<T, const N: usize> Literal<[T; N]> for std::collections::VecDeque<T> {
+    fn from_literal(items: [T; N]) -> Self {
+        items.into()
+    }
+}
+
+impl<T: Ord, const N: usize> Literal<[T; N]> for std::collections::BTreeSet<T> {
+    fn from_literal(items: [T; N]) -> Self {
         items.into()
     }
 }

@@ -195,7 +195,7 @@ where
 /// [`Aggregate::Commands`] at compile time.
 ///
 /// Implemented for `()`, any single command `C` with `C: Arbitrary` and
-/// `C::Context: Arbitrary`, and tuples of up to six command lists (nest tuples
+/// `C::Context: Arbitrary`, and tuples of up to twelve command lists (nest tuples
 /// for more), mirroring [`Aggregate::Commands`].
 pub trait ProptestCommands<A: Aggregate>: 'static {
     /// Run inductive single-step property tests for every command in `Self`.
@@ -250,6 +250,12 @@ tuple_proptest_commands!(L1, L2, L3);
 tuple_proptest_commands!(L1, L2, L3, L4);
 tuple_proptest_commands!(L1, L2, L3, L4, L5);
 tuple_proptest_commands!(L1, L2, L3, L4, L5, L6);
+tuple_proptest_commands!(L1, L2, L3, L4, L5, L6, L7);
+tuple_proptest_commands!(L1, L2, L3, L4, L5, L6, L7, L8);
+tuple_proptest_commands!(L1, L2, L3, L4, L5, L6, L7, L8, L9);
+tuple_proptest_commands!(L1, L2, L3, L4, L5, L6, L7, L8, L9, L10);
+tuple_proptest_commands!(L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11);
+tuple_proptest_commands!(L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11, L12);
 
 /// Run inductive property tests for **every** command listed in
 /// `A::Commands`: first verifies the base case (`A::State::default()` satisfies

@@ -78,8 +78,8 @@ pub use probe::{AsProvided, Probe, Unanswered, Violation};
 pub use report::{StepKind, StepReport, StepStatus, StoryFailure};
 pub use script::{Expects, Probing, ScriptStep, WrittenValue};
 pub use step::{Quietly, Sent};
-pub(crate) use typed::Carrying;
-pub use typed::{After, Asked, Peeked, Read};
+pub use typed::{After, Asked, CheckOutcome, Peeked, Read};
+pub(crate) use typed::{Carrying, CheckFn};
 
 pub(crate) use dialect::{Dialect, RustDialect};
 use dialect::{Ended, Term};
@@ -95,16 +95,16 @@ pub(crate) use script::{story_lines, together};
 pub(crate) use session::run_session;
 #[cfg(feature = "wasm")]
 use step::Matcher;
-pub(crate) use step::Outcome;
 use step::{
     Among, Carried, CheckResources, Checking, ClientStep, ComputedCarry, Computes, EmittedExpect,
     Ending, ModelStep, NotProvided, Op, Pattern, Provider, Revision, SagaCheck, StaticCarry,
-    StreamId, Unrevised, Unshared, Unstreamed, ViewExpect, named, rows_extract, shown,
-    shown_events, summarize, summarize_all, with_carried,
+    Unrevised, Unshared, Unstreamed, ViewExpect, named, rows_extract, shown, shown_events,
+    summarize, summarize_all, with_carried,
 };
 pub(crate) use step::{
     Check, ClientRead, QueryExpect, QueryStep, ReadExpect, ReadStep, Sending, Step,
 };
+pub(crate) use step::{Outcome, StreamId};
 
 /// The time a story starts at: 2026-01-01T00:00:00Z.
 pub(crate) const START: Timestamp = Timestamp::from_millis(1_767_225_600_000);
@@ -160,6 +160,62 @@ pub(crate) mod sealed {
     pub trait Runs<Reach> {}
 
     impl<D: Driver> Runs<BlackBox> for D {}
+
+    /// What [`CheckOutcome`](super::CheckOutcome) is implemented for, and nothing else: `bool` and
+    /// `Result<(), Violation>`.
+    pub trait CheckOutcomeSealed {
+        /// `Ok(())` when the check holds, `Err(None)` when a `bool` check returned `false`, or
+        /// `Err(Some(violation))` when a `Result` check failed with `Violation`.
+        fn into_outcome(self) -> Result<(), Option<super::Violation>>;
+    }
+
+    impl CheckOutcomeSealed for bool {
+        fn into_outcome(self) -> Result<(), Option<super::Violation>> {
+            if self { Ok(()) } else { Err(None) }
+        }
+    }
+
+    impl CheckOutcomeSealed for Result<(), super::Violation> {
+        fn into_outcome(self) -> Result<(), Option<super::Violation>> {
+            self.map_err(Some)
+        }
+    }
+
+    /// A story's `Last` state that carries no pending rejection expectation (`()` or
+    /// [`After<C>`](super::After)), so it can be settled before another loop iteration.
+    #[diagnostic::on_unimplemented(
+        message = "this step expects `.rejected(..)` next, so it cannot be settled without asserting its rejection",
+        label = "assert the expected rejection with `.rejected(..)` first"
+    )]
+    pub trait SettledStep {}
+
+    impl SettledStep for () {}
+    impl<C> SettledStep for super::After<C> {}
+
+    /// Reach widening for [`Story::each`](crate::Story::each): `BlackBox` stays `BlackBox` or
+    /// widens to `WhiteBox`, and `WhiteBox` stays `WhiteBox`.
+    pub trait IntoReach<R2> {
+        /// Widen the underlying [`DynStory`](super::DynStory)'s reach to `R2`.
+        fn widen(steps: super::DynStory) -> super::DynStory;
+    }
+
+    impl IntoReach<super::BlackBox> for super::BlackBox {
+        fn widen(steps: super::DynStory) -> super::DynStory {
+            steps
+        }
+    }
+
+    impl IntoReach<super::WhiteBox> for super::WhiteBox {
+        fn widen(steps: super::DynStory) -> super::DynStory {
+            steps
+        }
+    }
+
+    impl IntoReach<super::WhiteBox> for super::BlackBox {
+        fn widen(steps: super::DynStory) -> super::DynStory {
+            steps.into_white_box()
+        }
+    }
 }
 
 /// What a run of a story asserts, at its end, of what it set off.
@@ -171,12 +227,42 @@ pub(crate) enum Reach {
     WhiteBox,
 }
 
+#[derive(Clone, Default)]
+pub(crate) struct QuietFilter {
+    pub(crate) aggregates: Vec<(crate::dynamic::Key, usize)>,
+    pub(crate) streams: Vec<(StreamId, usize)>,
+}
+
+impl QuietFilter {
+    pub(crate) fn is_quiet(&self, stream: &StreamId, commit_step: usize) -> bool {
+        self.aggregates.iter().any(|(key, after)| *key == stream.key && commit_step > *after)
+            || self
+                .streams
+                .iter()
+                .any(|(quiet, after)| quiet.stream == stream.stream && commit_step > *after)
+    }
+
+    pub(crate) fn validate(
+        &self,
+        model: &crate::model::ModelDef,
+    ) -> Result<(), crate::model::NotInModel> {
+        for (key, _) in &self.aggregates {
+            model.aggregate_of(key)?;
+        }
+        for (stream, _) in &self.streams {
+            model.aggregate_of(&stream.key)?;
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct Config {
     pub model: Model,
     pub wiring: Rc<Wiring>,
     pub dialect: Rc<dyn Dialect>,
     pub reach: Reach,
+    pub quiet: QuietFilter,
 }
 
 impl Config {
@@ -188,6 +274,7 @@ impl Config {
             wiring,
             dialect: Rc::new(RustDialect),
             reach: Reach::WhiteBox,
+            quiet: QuietFilter::default(),
         }
     }
 }
@@ -199,6 +286,9 @@ pub(crate) async fn run_in_memory(
     wiring: Rc<Wiring>,
     story: &DynStory,
 ) -> Result<(), Halt> {
+    if let Err(why) = story.quiet.validate(&model.0) {
+        return Err(Halt::Failed(StoryFailure::of_run(why.to_string())));
+    }
     let wiring = if Held::any(&story.steps) {
         let mut holding = Wiring::clone(&wiring);
         holding.rules.held = true;
@@ -209,6 +299,7 @@ pub(crate) async fn run_in_memory(
     let config = Config {
         dialect: story.dialect.clone(),
         reach: story.reach(),
+        quiet: story.quiet.clone(),
         ..Config::of(model, wiring)
     };
     explore(&config, &story.steps).await

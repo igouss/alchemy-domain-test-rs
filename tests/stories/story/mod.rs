@@ -4,6 +4,8 @@
 mod calls;
 mod carriers;
 mod clock;
+mod collections_and_arity;
+mod loops_and_quiet;
 mod real_calls;
 mod reports;
 mod services;

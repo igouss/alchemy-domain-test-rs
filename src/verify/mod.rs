@@ -89,7 +89,6 @@
 
 #[cfg(feature = "bolero")]
 #[cfg_attr(docsrs, doc(cfg(feature = "bolero")))]
-#[path = "bolero_support.rs"]
 pub mod bolero;
 pub(crate) mod builder;
 mod contexts;

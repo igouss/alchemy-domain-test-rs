@@ -124,6 +124,15 @@ pub enum ScriptStep {
         /// The error it is answered with.
         error: String,
     },
+    /// `.given(&Aggregate::at("id"), [events])`
+    Given {
+        /// The aggregate's type: `Account`.
+        aggregate: String,
+        /// The id of the instance, which `at` takes: `a-1`.
+        target: String,
+        /// The events already committed on it, in order.
+        events: Vec<String>,
+    },
     /// `.then(&Aggregate::at("id"), [events])`, or `.then_nothing(&Aggregate::at("id"))` with none.
     Then {
         /// The aggregate's type: `Account`.
@@ -184,6 +193,16 @@ impl fmt::Display for ScriptStep {
                 write!(f, ".succeed::<{operation}>({output})")
             }
             ScriptStep::Fail { operation, error } => write!(f, ".fail::<{operation}>({error})"),
+            ScriptStep::Given { aggregate, target, events } => {
+                write!(f, ".given(&{aggregate}::at({target:?}), [")?;
+                for (i, event) in events.iter().enumerate() {
+                    if i > 0 {
+                        f.write_str(", ")?;
+                    }
+                    f.write_str(event)?;
+                }
+                f.write_str("])")
+            }
             ScriptStep::Then { aggregate, target, events } if events.is_empty() => {
                 write!(f, ".then_nothing(&{aggregate}::at({target:?}))")
             }

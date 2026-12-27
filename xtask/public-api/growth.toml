@@ -71,6 +71,7 @@
 "story::ScriptStep::Call" = "the arguments of the story step it prints"
 "story::ScriptStep::Died" = "the arguments of the story step it prints"
 "story::ScriptStep::Fail" = "the arguments of the story step it prints"
+"story::ScriptStep::Given" = "the arguments of the story step it prints"
 "story::ScriptStep::Holds" = "the arguments of the story step it prints"
 "story::ScriptStep::HoldsRule" = "the arguments of the story step it prints"
 "story::ScriptStep::Query" = "the arguments of the story step it prints"

@@ -2,8 +2,8 @@
 //! id and due time, unscheduling and its refusals, on the host's clock.
 
 use alchemy_domain_test::effects::{Due, ScheduleReceipt, UnscheduleError};
-use alchemy_domain_test::host::{HostError, SendOptions};
-use alchemy_domain_test::{Aggregate, Timestamp, story};
+use alchemy_domain_test::host::{Caller, Host, HostError, SendOptions};
+use alchemy_domain_test::{Aggregate, Command, Timestamp, story};
 use std::time::Duration;
 
 use super::customers::Account;
@@ -160,4 +160,27 @@ fn the_clock_only_moves_forward() {
     );
     host.set_clock(now + Duration::from_secs(1)).unwrap();
     assert_eq!(host.now(), now + Duration::from_secs(1));
+}
+
+fn schedule_any<C: Command<Context = ()>>(
+    host: &Host,
+    command: C,
+    due: Due,
+) -> Result<ScheduleReceipt, HostError> {
+    host.schedule(command, due)
+}
+
+#[test]
+#[story]
+fn a_generic_contextless_command_and_schedule_with_caller_both_compile() {
+    let bank = Bank::new(None);
+    let receipt =
+        schedule_any(&bank.host, Deposit { id: "a-20", amount: 3 }, Duration::from_secs(1).into())
+            .unwrap();
+    assert_eq!(receipt.command_id, "host:1");
+    bank.host
+        .schedule_with(Deposit { id: "a-20", amount: 4 }, Duration::from_secs(1), &Caller::new())
+        .unwrap();
+    wait(&bank, Duration::from_secs(1));
+    assert_eq!(balance(&bank, "a-20"), 7);
 }

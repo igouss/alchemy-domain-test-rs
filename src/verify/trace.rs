@@ -38,7 +38,9 @@ pub(super) fn steps(trace: &[Did]) -> Vec<ScriptStep> {
 }
 
 pub(super) fn length(trace: &[Did]) -> usize {
-    shown(trace).filter(|did| !matches!(did, Did::Provided(_) | Did::Committed(_))).count()
+    shown(trace)
+        .filter(|did| !matches!(did, Did::Provided(_) | Did::Committed(_) | Did::Given { .. }))
+        .count()
 }
 
 /// What of a sequence its story shows: what policies did handling their events again only when
@@ -62,6 +64,10 @@ impl Traced {
 
     pub(super) fn runtime(&self) -> &Runtime {
         &self.rt
+    }
+
+    pub(super) fn advance_read(&mut self) {
+        self.read = self.rt.state().commits.len();
     }
 
     /// Borrow the runtime state mutably once, recording any unread commits into `trace`,
@@ -139,6 +145,10 @@ pub(super) enum Delivery {
 pub(super) enum Did {
     /// A service every command is sent with, as its `Debug` shows it.
     Provided(String),
+    Given {
+        stream: StreamRef,
+        events: Vec<Val>,
+    },
     /// A command, and whether it was accepted or rejected.
     Sent {
         sending: Sending,
@@ -183,6 +193,11 @@ impl Did {
         let shown = |value: &Val| value.code().to_string();
         match self {
             Did::Provided(service) => vec![ScriptStep::Provide(service.clone())],
+            Did::Given { stream, events } => vec![ScriptStep::Given {
+                aggregate: stream.name().to_string(),
+                target: stream.key().to_string(),
+                events: events.iter().map(shown).collect(),
+            }],
             Did::Sent { sending, outcome: SendOutcome::Accepted } => {
                 vec![ScriptStep::When(shown(&sending.command))]
             }

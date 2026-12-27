@@ -2,9 +2,10 @@ use crate::block::Name;
 use crate::dynamic::{EmissionVal, Key, StreamSpec};
 use crate::message::short_type_name;
 use crate::model::Services;
+use crate::story::sealed::CheckOutcomeSealed;
 use crate::story::{
-    Check, ClientRead, ClientStep, EmittedExpect, ModelStep, QueryStep, ReadExpect, ReadStep, Step,
-    StreamId, Unshared, ViewExpect,
+    Check, CheckFn, ClientRead, ClientStep, EmittedExpect, ModelStep, QueryStep, ReadExpect,
+    ReadStep, Step, StreamId, Unshared, ViewExpect, Violation,
 };
 use std::rc::Rc;
 
@@ -31,7 +32,7 @@ impl DynStory {
         self,
         view: Key,
         key: &str,
-        holds: impl Fn(&[EmissionVal]) -> bool + 'static,
+        holds: impl Fn(&[EmissionVal]) -> Result<(), Option<Violation>> + 'static,
     ) -> Self {
         self.step(Step::Model(ModelStep::Emitted {
             view,
@@ -68,14 +69,17 @@ impl DynStory {
         self.step(Step::Client(ClientStep::Query(Rc::new(step))))
     }
 
-    pub(crate) fn resource<T: 'static>(self, holds: impl Fn(&T) -> bool + 'static) -> Self {
+    pub(crate) fn resource<T: 'static>(self, holds: impl CheckFn<T>) -> Self {
         let resource = short_type_name::<T>();
         self.step(Step::Model(ModelStep::Resource {
             resource: Name::of_static(resource),
             check: Rc::new(move |resources| match resources.get::<T>() {
                 None => Err(Unshared::NoHandler(resource)),
-                Some(value) if holds(&value) => Ok(()),
-                Some(_) => Err(Unshared::Fails(resource)),
+                Some(value) => match holds(&value).into_outcome() {
+                    Ok(()) => Ok(()),
+                    Err(None) => Err(Unshared::Fails(resource)),
+                    Err(Some(why)) => Err(Unshared::Violated(resource, why)),
+                },
             }),
         }))
     }

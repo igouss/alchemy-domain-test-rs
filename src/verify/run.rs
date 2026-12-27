@@ -33,6 +33,7 @@ impl Verifiable for OfModel {
         let mut halted = None;
         let mut runs = ModelRuns {
             of: &verify.of,
+            preamble: &verify.preamble,
             actions: &verify.actions,
             wiring: verify.wiring(),
             repeated: Vec::new(),
@@ -76,8 +77,13 @@ impl Verifiable for OfModel {
         let undone = verify.unrunnable_for(actions, false);
         let mut tally = Tally::default();
         let mut halted = None;
-        let mut runs =
-            ModelRuns { of: &verify.of, actions, wiring: verify.wiring(), repeated: Vec::new() };
+        let mut runs = ModelRuns {
+            of: &verify.of,
+            preamble: &verify.preamble,
+            actions,
+            wiring: verify.wiring(),
+            repeated: Vec::new(),
+        };
         if undone.is_empty()
             && let Err(stopped_at) = tally.run_trace(&mut runs).await
         {
@@ -103,6 +109,7 @@ impl Verifiable for OfModel {
 /// The sequences a model's verification runs, each on a new runtime.
 pub(super) struct ModelRuns<'v> {
     of: &'v OfModel,
+    preamble: &'v [Action],
     actions: &'v [Action],
     wiring: Rc<Wiring>,
     /// Each external call a policy made handling its event again, in every sequence so far.
@@ -176,6 +183,7 @@ impl Done<ModelRuns<'_>> {
         self.findings.push(Finding {
             property: rule.clone(),
             length: length(&self.trace),
+            picked: 0,
             detail: detail(),
             shown: self.trace.clone(),
             out_of_order: false,
@@ -307,8 +315,10 @@ impl ModelRuns<'_> {
         done: &mut Done<Self>,
     ) -> Result<(), Stopped> {
         let mut carried = Vec::new();
+        self.run_baseline(run, &mut carried, done).await?;
+        let base = self.preamble.len();
         for (n, action) in actions.iter().enumerate() {
-            self.send_action(run, n, action, &mut carried, picks, done).await?;
+            self.send_action(run, base + n, action, &mut carried, picks, done).await?;
         }
         self.finish_scheduled(run, picks, done).await
     }
@@ -321,9 +331,11 @@ impl ModelRuns<'_> {
         done: &mut Done<Self>,
     ) -> Result<(), Stopped> {
         let mut carried = Vec::new();
+        self.run_baseline(run, &mut carried, done).await?;
+        let base = self.preamble.len();
         for n in 0..length {
             let action = &self.actions[picks.pick(self.actions.len())];
-            self.send_action(run, n, action, &mut carried, picks, done).await?;
+            self.send_action(run, base + n, action, &mut carried, picks, done).await?;
         }
         self.finish_scheduled(run, picks, done).await
     }

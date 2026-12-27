@@ -13,13 +13,13 @@ pub(in crate::verify) trait Picker: Scheduler {
 }
 
 /// Replays a fixed slice of picks in order, without reordering reactions.
-pub(super) struct Replay<'a> {
+pub(in crate::verify) struct Replay<'a> {
     picks: &'a [usize],
     cursor: usize,
 }
 
 impl<'a> Replay<'a> {
-    pub(super) fn new(picks: &'a [usize]) -> Self {
+    pub(in crate::verify) fn new(picks: &'a [usize]) -> Self {
         Self { picks, cursor: 0 }
     }
 }

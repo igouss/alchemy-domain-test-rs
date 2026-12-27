@@ -264,7 +264,7 @@ impl Matches<Score> for AmountAbove {
 }
 
 /// The steps a story `Verify` prints has are written as it prints them, and so is a call a
-/// pattern matches; every other step that looks inside the model is a comment: a `given`, a
+/// pattern matches; every other step that looks inside the model is a comment: a
 /// `then` with a group, a call `call_as` names and its answer, and a check of the state.
 #[test]
 #[story]

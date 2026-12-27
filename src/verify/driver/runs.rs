@@ -54,9 +54,11 @@ pub(super) struct DriverRuns<'s, D, R> {
     pub(super) system: &'s D,
     pub(super) reference: Option<&'s R>,
     pub(super) probes: &'s [Probed],
+    pub(super) preamble: &'s [Action],
     pub(super) actions: &'s [Action],
     pub(super) contexts: &'s Contexts,
     pub(super) invariants: &'s [Claim],
+    pub(super) preamble_acts: Vec<Act>,
     /// What a sequence picks among: each action, once per way to send it.
     pub(super) acts: Vec<Act>,
     /// What a sequence carries before its first command: a value of each context.
@@ -83,6 +85,7 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
     pub(super) fn prepare(
         system: &'s D,
         reference: Option<(&'s R, &'s [Probed])>,
+        preamble: &'s [Action],
         actions: &'s [Action],
         contexts: &'s Contexts,
         invariants: &'s [Claim],
@@ -91,9 +94,14 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
         if require_actions && actions.is_empty() {
             return Err(vec![NO_COMMANDS.to_string()]);
         }
+        let pre_declares: Vec<Vec<ContextKey>> =
+            preamble.iter().map(|action| system.declares(&action.sending.key)).collect();
         let declares: Vec<Vec<ContextKey>> =
             actions.iter().map(|action| system.declares(&action.sending.key)).collect();
-        let commands: Vec<Declared<'_>> = (actions.iter().zip(&declares))
+        let commands: Vec<Declared<'_>> = preamble
+            .iter()
+            .zip(&pre_declares)
+            .chain(actions.iter().zip(&declares))
             .map(|(action, declared)| (action.sending.key.name(), declared.as_slice()))
             .collect();
         let mut unrunnable = contexts.unprovided(&commands);
@@ -108,6 +116,14 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
         if !unrunnable.is_empty() {
             return Err(unrunnable);
         }
+        let preamble_acts = pre_declares
+            .iter()
+            .enumerate()
+            .map(|(action, declared)| Act {
+                action,
+                picks: contexts.ways(declared).into_iter().next().unwrap_or_default(),
+            })
+            .collect();
         let acts = (declares.iter().enumerate())
             .flat_map(|(action, declared)| {
                 contexts.ways(declared).into_iter().map(move |picks| Act { action, picks })
@@ -117,12 +133,24 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
             Some((driver, probes)) => (Some(driver), probes),
             None => (None, &[][..]),
         };
-        Ok(DriverRuns { system, reference, probes, actions, contexts, invariants, acts, provided })
+        Ok(DriverRuns {
+            system,
+            reference,
+            probes,
+            preamble,
+            actions,
+            contexts,
+            invariants,
+            preamble_acts,
+            acts,
+            provided,
+        })
     }
 
     pub(super) async fn verify(
         system: &'s D,
         reference: Option<(&'s R, &'s [Probed])>,
+        preamble: &'s [Action],
         actions: &'s [Action],
         contexts: &'s Contexts,
         invariants: &'s [Claim],
@@ -131,7 +159,7 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
         let has_reference = reference.is_some();
         let mut tally = Tally::default();
         let mut undone = Vec::new();
-        match Self::prepare(system, reference, actions, contexts, invariants, true) {
+        match Self::prepare(system, reference, preamble, actions, contexts, invariants, true) {
             Ok(mut runs) => match tally.search(&mut runs, bounds).await {
                 Ok(()) => {}
                 Err(Halt::Budget(why)) => undone.push(why),
@@ -146,6 +174,7 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
     pub(super) async fn verify_trace(
         system: &'s D,
         reference: Option<(&'s R, &'s [Probed])>,
+        preamble: &'s [Action],
         actions: &'s [Action],
         contexts: &'s Contexts,
         invariants: &'s [Claim],
@@ -154,7 +183,7 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
         let has_reference = reference.is_some();
         let mut tally = Tally::default();
         let mut undone = Vec::new();
-        match Self::prepare(system, reference, actions, contexts, invariants, false) {
+        match Self::prepare(system, reference, preamble, actions, contexts, invariants, false) {
             Ok(mut runs) => {
                 if let Err(stopped_at) = tally.run_trace(&mut runs).await {
                     undone.push(stopped_at.stop.to_string());

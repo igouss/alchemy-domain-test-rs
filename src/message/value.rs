@@ -136,7 +136,7 @@ pub trait Message: Clone + Debug + PartialEq + 'static {
     /// type writes it, so a pasted story needs no variant imported, and a
     /// struct marked `#[message(transparent)]` as its one field. Any other
     /// message is written as its `Debug`; `Option`, `Result`, `Vec`,
-    /// `BTreeMap`, `Box` and tuples write what they hold this way.
+    /// `VecDeque`, `BTreeSet`, `BTreeMap`, `Box` and tuples write what they hold this way.
     ///
     /// # Errors
     /// The formatter's.
@@ -249,6 +249,47 @@ impl<T: Message> Message for Vec<T> {
     }
 }
 
+impl<T: Message> Message for std::collections::VecDeque<T> {
+    fn tag(&self) -> &'static str {
+        "VecDeque"
+    }
+    fn seal(&mut self, seal: &mut Seal) {
+        for value in self {
+            value.seal(seal);
+        }
+    }
+    fn unsealed(&self) -> Option<&str> {
+        self.iter().find_map(Message::unsealed)
+    }
+    fn fmt_code(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_list().entries(self.iter().map(code)).finish()
+    }
+}
+
+impl<T: Message + Ord> Message for std::collections::BTreeSet<T> {
+    fn tag(&self) -> &'static str {
+        "BTreeSet"
+    }
+    fn seal(&mut self, seal: &mut Seal) {
+        if self.is_empty() {
+            return;
+        }
+        *self = std::mem::take(self)
+            .into_iter()
+            .map(|mut value| {
+                value.seal(seal);
+                value
+            })
+            .collect();
+    }
+    fn unsealed(&self) -> Option<&str> {
+        self.iter().find_map(Message::unsealed)
+    }
+    fn fmt_code(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_list().entries(self.iter().map(code)).finish()
+    }
+}
+
 /// Its keys and values both. A key cannot change in place: one still plain
 /// is sealed as the map is rebuilt.
 impl<K: Message + Ord, V: Message> Message for std::collections::BTreeMap<K, V> {
@@ -319,3 +360,9 @@ tuples!(A 0 B 1 C 2);
 tuples!(A 0 B 1 C 2 D 3);
 tuples!(A 0 B 1 C 2 D 3 E 4);
 tuples!(A 0 B 1 C 2 D 3 E 4 F 5);
+tuples!(A 0 B 1 C 2 D 3 E 4 F 5 G 6);
+tuples!(A 0 B 1 C 2 D 3 E 4 F 5 G 6 H 7);
+tuples!(A 0 B 1 C 2 D 3 E 4 F 5 G 6 H 7 I 8);
+tuples!(A 0 B 1 C 2 D 3 E 4 F 5 G 6 H 7 I 8 J 9);
+tuples!(A 0 B 1 C 2 D 3 E 4 F 5 G 6 H 7 I 8 J 9 K 10);
+tuples!(A 0 B 1 C 2 D 3 E 4 F 5 G 6 H 7 I 8 J 9 K 10 L 11);

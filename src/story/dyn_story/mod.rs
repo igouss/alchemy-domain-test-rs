@@ -13,7 +13,8 @@ use std::fmt::{self};
 use std::rc::Rc;
 
 use super::render::render;
-use super::{Dialect, Reach, RustDialect, Step};
+use super::{Dialect, QuietFilter, Reach, RustDialect, Step, StreamId};
+use crate::dynamic::Key;
 
 /// The steps of a story, each naming the system's blocks by name and its
 /// values as [`Val`](crate::dynamic::Val)s: the by-name face of a
@@ -45,6 +46,8 @@ pub struct DynStory {
     /// What a run of it asserts of what it set off, while no step looks
     /// inside the model.
     reach: Reach,
+    /// Aggregates and streams whose commits after the recorded step index are ignored as loose.
+    pub(crate) quiet: QuietFilter,
 }
 
 impl fmt::Debug for DynStory {
@@ -59,7 +62,12 @@ impl DynStory {
     /// event (`then`) and every real external call (`returned`, `failed`,
     /// `died`).
     pub(crate) fn new() -> DynStory {
-        DynStory { steps: Vec::new(), dialect: Rc::new(RustDialect), reach: Reach::WhiteBox }
+        DynStory {
+            steps: Vec::new(),
+            dialect: Rc::new(RustDialect),
+            reach: Reach::WhiteBox,
+            quiet: QuietFilter::default(),
+        }
     }
 
     /// A story with no steps yet of what a client does and sees: on the
@@ -67,6 +75,25 @@ impl DynStory {
     /// call, as a client sees none, until a step looks inside the model.
     pub(crate) fn black_box() -> DynStory {
         DynStory { reach: Reach::BlackBox, ..DynStory::new() }
+    }
+
+    pub(crate) fn into_white_box(mut self) -> DynStory {
+        self.reach = Reach::WhiteBox;
+        self
+    }
+
+    pub(crate) fn quiet_aggregate(mut self, key: Key) -> DynStory {
+        let after = self.steps.len();
+        self.reach = Reach::WhiteBox;
+        self.quiet.aggregates.push((key, after));
+        self
+    }
+
+    pub(crate) fn quiet_stream(mut self, stream: StreamId) -> DynStory {
+        let after = self.steps.len();
+        self.reach = Reach::WhiteBox;
+        self.quiet.streams.push((stream, after));
+        self
     }
 
     pub(crate) fn step(mut self, step: Step) -> DynStory {

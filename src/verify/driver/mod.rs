@@ -23,6 +23,7 @@ impl Verify {
     /// Verify a system behind a driver, event-sourced or not: see [`OfDriver`].
     pub fn driver<D: Driver>(driver: &D) -> Verify<OfDriver<'_, D>> {
         Verify {
+            preamble: Vec::new(),
             actions: Vec::new(),
             bounds: Bounds::default(),
             of: OfDriver {
@@ -224,6 +225,7 @@ impl<'a, D: Driver> Verify<OfDriver<'a, D>> {
     ) -> Verify<OfDriver<'a, D, WithReference<'a, R>>> {
         let OfDriver { system, contexts, invariants, .. } = self.of;
         Verify {
+            preamble: self.preamble,
             actions: self.actions,
             bounds: self.bounds,
             of: OfDriver {
@@ -271,6 +273,7 @@ impl<D: Driver, Ref: Compared<D>> Verifiable for OfDriver<'_, D, Ref> {
         DriverRuns::verify(
             of.system,
             of.reference.compared(),
+            &verify.preamble,
             &verify.actions,
             &of.contexts,
             &of.invariants,
@@ -287,6 +290,7 @@ impl<D: Driver, Ref: Compared<D>> Verifiable for OfDriver<'_, D, Ref> {
         DriverRuns::verify_trace(
             of.system,
             of.reference.compared(),
+            &verify.preamble,
             actions,
             &of.contexts,
             &of.invariants,

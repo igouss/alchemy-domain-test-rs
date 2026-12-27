@@ -3,6 +3,7 @@ use crate::block::{Name, StreamRef};
 use crate::dynamic::{EmissionVal, Key, StreamSpec, Val};
 use crate::message::short_type_name;
 use crate::query::PageOptions;
+use crate::story::sealed::CheckOutcomeSealed;
 use crate::story::{
     Check, DynStory, QueryExpect, QueryStep, StepFailed, StreamId, ViewExpect, Violation,
     rows_extract,
@@ -44,7 +45,7 @@ impl DynStory {
         key: &str,
         holds: impl Fn(&[EmissionVal]) -> bool + 'static,
     ) -> Self {
-        self.emitted_is_on(Key::named(view), key, holds)
+        self.emitted_is_on(Key::named(view), key, move |log| holds(log).into_outcome())
     }
 
     /// The next entries appended to a stream key, since the last `streamed`

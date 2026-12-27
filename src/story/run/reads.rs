@@ -80,8 +80,10 @@ impl StoryRun<'_, '_> {
                 Compared { expected: listed(dialect, expected), actual: dialect.list(&actual) }
             }
             EmittedExpect::Holds(holds) => {
-                if holds(log) {
-                    return Ok(());
+                match holds(log) {
+                    Ok(()) => return Ok(()),
+                    Err(Some(why)) => return Err(fail(format!("{label}: {why}"))),
+                    Err(None) => {}
                 }
                 let events: Vec<String> = log.iter().map(|e| dialect.show(&e.event)).collect();
                 Compared {

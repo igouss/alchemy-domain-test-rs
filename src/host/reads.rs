@@ -178,6 +178,33 @@ impl Host {
         self.query_with(query, input, page, &Caller::default())
     }
 
+    /// Ask a query as `caller`, without constructing [`PageOptions`].
+    ///
+    /// # Errors
+    /// As [`query`](Self::query).
+    pub fn query_as<Q: Query>(
+        &self,
+        query: Q,
+        input: Q::Input,
+        caller: &Caller,
+    ) -> Result<Q::Output, HostError<Q::Rejection>> {
+        self.query_with(query, input, &PageOptions::new(), caller)
+    }
+
+    /// Ask a paged query for one page as `caller`.
+    ///
+    /// # Errors
+    /// As [`query`](Self::query).
+    pub fn query_page_as<Q: PagedQuery>(
+        &self,
+        query: Q,
+        input: Q::Input,
+        page: &PageOptions,
+        caller: &Caller,
+    ) -> Result<Page<Q::Row>, HostError<Q::Rejection>> {
+        self.query_with(query, input, page, caller)
+    }
+
     /// Ask a query as a caller (who it is, through the services it
     /// provides), for a page of a paged one: [`query`](Self::query) with
     /// its options.

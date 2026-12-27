@@ -2,12 +2,12 @@ use crate::{Aggregate, Command, Handles};
 
 /// The commands an aggregate decides, as its [`Commands`](crate::Aggregate::Commands)
 /// type lists them: `()` for none, one command (`DepositMoney`), or a tuple
-/// of up to six lists (`(OpenAccount, DepositMoney, WithdrawMoney)`), a list
+/// of up to twelve lists (`(OpenAccount, DepositMoney, WithdrawMoney)`), a list
 /// of which may be a tuple itself, for more. The aggregate implements
 /// [`Handles`] for each. Upstream's `Aggregate(name, { commands: [..] })`.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a list of commands `{A}` decides",
-    note = "`type Commands` is `()`, one command, or a tuple of up to six lists (nest a tuple for more), and `{A}` implements `Handles<C>` for each command `C` in it"
+    note = "`type Commands` is `()`, one command, or a tuple of up to twelve lists (nest a tuple for more), and `{A}` implements `Handles<C>` for each command `C` in it"
 )]
 pub trait CommandList<A: Aggregate>: 'static {
     /// Hand each command to `visitor`, in the order listed.
@@ -49,3 +49,9 @@ tuple_commands!(L1, L2, L3);
 tuple_commands!(L1, L2, L3, L4);
 tuple_commands!(L1, L2, L3, L4, L5);
 tuple_commands!(L1, L2, L3, L4, L5, L6);
+tuple_commands!(L1, L2, L3, L4, L5, L6, L7);
+tuple_commands!(L1, L2, L3, L4, L5, L6, L7, L8);
+tuple_commands!(L1, L2, L3, L4, L5, L6, L7, L8, L9);
+tuple_commands!(L1, L2, L3, L4, L5, L6, L7, L8, L9, L10);
+tuple_commands!(L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11);
+tuple_commands!(L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11, L12);

@@ -3,6 +3,7 @@
 
 mod decisions;
 mod enforced_invariants;
+mod preamble;
 #[path = "../support/printed.rs"]
 mod printed;
 mod relations;

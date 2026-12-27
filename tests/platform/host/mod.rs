@@ -7,6 +7,7 @@ mod control;
 mod customers;
 mod decisions;
 mod isolation;
+mod oracle;
 mod queries;
 mod racing;
 mod reads;

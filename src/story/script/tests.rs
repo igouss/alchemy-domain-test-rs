@@ -29,6 +29,11 @@ fn each_step_prints_as_the_code_of_a_story() {
         ScriptStep::Call { operation: "Score".into(), args: "Score { total: 5 }".into() },
         ScriptStep::Succeed { operation: "Score".into(), output: "Scored { risk: 9 }".into() },
         ScriptStep::Fail { operation: "Score".into(), error: "Unavailable".into() },
+        ScriptStep::Given {
+            aggregate: "Counter".into(),
+            target: "c-1".into(),
+            events: vec!["Added(1)".into()],
+        },
         ScriptStep::Then {
             aggregate: "Counter".into(),
             target: "c-1".into(),
@@ -62,6 +67,7 @@ fn each_step_prints_as_the_code_of_a_story() {
             "      .call::<Score>(Score { total: 5 })",
             "      .succeed::<Score>(Scored { risk: 9 })",
             "      .fail::<Score>(Unavailable)",
+            "      .given(&Counter::at(\"c-1\"), [Added(1)])",
             "      .then(&Counter::at(\"c-1\"), [Added(1), Added(2)])",
             "      .then_nothing(&Counter::at(\"c-2\"))",
             "      .when(Add(3))  // dies: overflow",

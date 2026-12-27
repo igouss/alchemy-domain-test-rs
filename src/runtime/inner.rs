@@ -212,7 +212,9 @@ impl Inner {
         }
         let stream = self.streams[at].source.clone();
         self.deliver(rt, deliveries);
-        if setup.wiring.rules.held {
+        if setup.wiring.rules.held
+            && !(setup.wiring.rules.enforced && matches!(provenance, Provenance::Decided))
+        {
             self.hold_invariants(rt, spec, at);
         }
         rt.write_access(Resource::Stream(stream));

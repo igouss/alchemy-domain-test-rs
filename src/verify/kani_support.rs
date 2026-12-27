@@ -102,6 +102,12 @@ tuple_kani_commands!(L1, L2, L3);
 tuple_kani_commands!(L1, L2, L3, L4);
 tuple_kani_commands!(L1, L2, L3, L4, L5);
 tuple_kani_commands!(L1, L2, L3, L4, L5, L6);
+tuple_kani_commands!(L1, L2, L3, L4, L5, L6, L7);
+tuple_kani_commands!(L1, L2, L3, L4, L5, L6, L7, L8);
+tuple_kani_commands!(L1, L2, L3, L4, L5, L6, L7, L8, L9);
+tuple_kani_commands!(L1, L2, L3, L4, L5, L6, L7, L8, L9, L10);
+tuple_kani_commands!(L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11);
+tuple_kani_commands!(L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11, L12);
 
 /// Prove inductive invariance and transition rules across **every** command
 /// listed in `A::Commands`: first proves the base case (`A::State::default()`

@@ -8,9 +8,10 @@ use crate::message::Matches;
 use crate::message::short_type_name;
 use crate::query::{Page, PageOptions, PagedQuery, Query};
 use crate::runtime::EmissionVal;
+use crate::story::sealed::CheckOutcomeSealed;
 use crate::story::{
-    Check, Checking, ClientRead, Pattern, QueryExpect, QueryStep, ReadExpect, StreamId, ViewExpect,
-    Violation, WhiteBox, rows_extract,
+    Check, CheckFn, Checking, ClientRead, Pattern, QueryExpect, QueryStep, ReadExpect, StreamId,
+    ViewExpect, WhiteBox, rows_extract,
 };
 use crate::stream::{Stream, stream_spec};
 use crate::view::Emission;
@@ -151,11 +152,12 @@ impl<R, L, X> Story<R, L, X> {
         self.then_do(|steps| steps.state_on(StreamId::of(instance.borrow()), matching(expected)))
     }
 
-    /// An aggregate instance's state passes `holds`: check the fields that matter.
+    /// An aggregate instance's state passes `holds`: return `bool` or
+    /// `Result<(), Violation>`.
     pub fn state_is<A: Aggregate>(
         self,
         instance: impl std::borrow::Borrow<Ref<A>>,
-        holds: impl Fn(&A::State) -> bool + 'static,
+        holds: impl CheckFn<A::State>,
     ) -> Story<WhiteBox, L, X> {
         self.then_do(|steps| steps.state_on(StreamId::of(instance.borrow()), holds_for(holds)))
     }
@@ -173,12 +175,13 @@ impl<R, L, X> Story<R, L, X> {
         })
     }
 
-    /// A view key's state passes `holds`.
+    /// A view key's state passes `holds`: return `bool` or
+    /// `Result<(), Violation>`.
     pub fn view_is<V: View>(
         self,
         _: V,
         key: &str,
-        holds: impl Fn(&V::State) -> bool + 'static,
+        holds: impl CheckFn<V::State>,
     ) -> Story<WhiteBox, L, X> {
         self.then_do(|steps| {
             steps.view_on(Key::of::<V>(), key, ViewExpect::Exists(holds_for(holds)))
@@ -187,12 +190,9 @@ impl<R, L, X> Story<R, L, X> {
 
     /// The value of type `T` the run's handlers share (the store a
     /// projection writes, taken with [`Resources::shared`](crate::model::Resources::shared))
-    /// passes `holds`.
+    /// passes `holds`: return `bool` or `Result<(), Violation>`.
     /// Each run has its own: the step reads the one of the order it runs in.
-    pub fn resource<T: 'static>(
-        self,
-        holds: impl Fn(&T) -> bool + 'static,
-    ) -> Story<WhiteBox, L, X> {
+    pub fn resource<T: 'static>(self, holds: impl CheckFn<T>) -> Story<WhiteBox, L, X> {
         self.then_do(|steps| steps.resource(holds))
     }
 
@@ -218,15 +218,18 @@ impl<R, L, X> Story<R, L, X> {
         self.emitted(view, key, [] as [V::Event; 0])
     }
 
-    /// Every event a view key has emitted, each with the key's state after it, passes `holds`.
+    /// Every event a view key has emitted, each with the key's state after it,
+    /// passes `holds`: return `bool` or `Result<(), Violation>`.
     pub fn emitted_is<V: View>(
         self,
         _: V,
         key: &str,
-        holds: impl Fn(&[Emission<V>]) -> bool + 'static,
+        holds: impl CheckFn<[Emission<V>]>,
     ) -> Story<WhiteBox, L, X> {
         self.then_do(|steps| {
-            steps.emitted_is_on(Key::of::<V>(), key, move |log| holds(&emissions::<V>(log)))
+            steps.emitted_is_on(Key::of::<V>(), key, move |log| {
+                holds(&emissions::<V>(log)).into_outcome()
+            })
         })
     }
 
@@ -285,13 +288,14 @@ impl<R, L, X> Story<R, L, X> {
         self.ask::<Q, ()>(input.into(), None, QueryExpect::Answer(matching(expected)))
     }
 
-    /// Ask a query, and its answer passes `check`: `Err` says why not. A
-    /// paged query answers its first page, at its default size.
+    /// Ask a query, and its answer passes `check`: return `bool`, or
+    /// `Result<(), Violation>` where `Err` says why not. A paged query answers
+    /// its first page, at its default size.
     pub fn query_is<Q: Query>(
         self,
         _: Q,
         input: impl Into<Q::Input>,
-        check: impl Fn(&Q::Output) -> Result<(), Violation> + 'static,
+        check: impl CheckFn<Q::Output>,
     ) -> Story<R, (), X>
     where
         X: CarriesFor<Q::Context, Q>,
@@ -358,7 +362,7 @@ impl<R, L, X> Story<R, L, X> {
         _: Q,
         input: impl Into<Q::Input>,
         page: PageOptions,
-        check: impl Fn(&Page<Q::Row>) -> Result<(), Violation> + 'static,
+        check: impl CheckFn<Page<Q::Row>>,
     ) -> Story<R, (), X>
     where
         X: CarriesFor<Q::Context, Q>,
@@ -389,19 +393,30 @@ pub(crate) fn matching<T: 'static>(expected: impl Matches<T>) -> Check {
     Check(Checking::Matches(Rc::new(Pattern::new(expected))))
 }
 
-pub(crate) fn holds<T: 'static>(
-    check: impl Fn(&T) -> Result<(), Violation> + 'static,
-) -> QueryExpect {
-    QueryExpect::Holds(Rc::new(move |_, actual, label, fail| {
-        let actual = actual
+pub(crate) fn holds<T: 'static>(check: impl CheckFn<T>) -> QueryExpect {
+    QueryExpect::Holds(Rc::new(move |dialect, actual, label, fail| {
+        let typed = actual
             .downcast_ref::<T>()
             .ok_or_else(|| fail(format!("{label} answered another type")))?;
-        check(actual).map_err(|why| fail(why.to_string()))
+        match check(typed).into_outcome() {
+            Ok(()) => Ok(()),
+            Err(Some(why)) => Err(fail(why.to_string())),
+            Err(None) => Err(fail(format!(
+                "{label} does not pass the check\n  actual   {}",
+                dialect.show(actual)
+            ))
+            .compared_about(
+                label,
+                "an answer that passes the check",
+                crate::story::summarize(dialect, actual),
+            )),
+        }
     }))
 }
 
-fn holds_for<T: 'static>(holds: impl Fn(&T) -> bool + 'static) -> Check {
-    Check(Checking::Holds(Rc::new(move |state: &Val| {
-        state.downcast_ref::<T>().is_some_and(&holds)
+fn holds_for<T: 'static>(holds: impl CheckFn<T>) -> Check {
+    Check(Checking::Holds(Rc::new(move |state: &Val| match state.downcast_ref::<T>() {
+        Some(value) => holds(value).into_outcome(),
+        None => Err(None),
     })))
 }

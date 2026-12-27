@@ -8,7 +8,7 @@ use crate::message::Matches;
 use crate::model::Services;
 use crate::query::{Page, PageOptions};
 use crate::resources::Resources;
-use crate::story::{Dialect, StepFailed};
+use crate::story::{Dialect, StepFailed, Violation};
 use std::fmt;
 use std::marker::PhantomData;
 use std::rc::Rc;
@@ -39,12 +39,14 @@ pub(in crate::story) trait Matcher {
     fn brief(&self, dialect: &dyn Dialect) -> String;
 }
 
+pub(in crate::story) type ValuePredicate = Rc<dyn Fn(&Val) -> Result<(), Option<Violation>>>;
+
 #[derive(Clone)]
 pub(in crate::story) enum Checking {
     /// A pattern or value matcher that also describes what it expects.
     Matches(Rc<dyn Matcher>),
     /// An arbitrary predicate whose expectation cannot be printed.
-    Holds(Rc<dyn Fn(&Val) -> bool>),
+    Holds(ValuePredicate),
 }
 
 /// What a typed story expects, matched via [`Matches<T>`] and written as [`Matches::fmt_expected`].
@@ -80,7 +82,7 @@ impl Check {
     pub(crate) fn passes(&self, actual: &Val) -> bool {
         match &self.0 {
             Checking::Matches(matcher) => matcher.matches(actual),
-            Checking::Holds(holds) => holds(actual),
+            Checking::Holds(holds) => holds(actual).is_ok(),
         }
     }
 
@@ -133,18 +135,24 @@ impl Check {
         actual: &Val,
         fail: impl Fn(String) -> StepFailed,
     ) -> Result<(), StepFailed> {
-        if self.passes(actual) {
-            return Ok(());
-        }
         let message = match &self.0 {
-            Checking::Matches(matcher) => format!(
-                "{label}\n  expected {}\n  actual   {}",
-                matcher.show(dialect),
-                dialect.show(actual)
-            ),
-            Checking::Holds(_) => {
-                format!("{label} does not pass the check\n  actual   {}", dialect.show(actual))
+            Checking::Matches(matcher) => {
+                if matcher.matches(actual) {
+                    return Ok(());
+                }
+                format!(
+                    "{label}\n  expected {}\n  actual   {}",
+                    matcher.show(dialect),
+                    dialect.show(actual)
+                )
             }
+            Checking::Holds(holds) => match holds(actual) {
+                Ok(()) => return Ok(()),
+                Err(Some(why)) => return Err(fail(format!("{label}: {why}"))),
+                Err(None) => {
+                    format!("{label} does not pass the check\n  actual   {}", dialect.show(actual))
+                }
+            },
         };
         Err(fail(message).compared_about(label, self.expected(dialect), summarize(dialect, actual)))
     }
@@ -260,7 +268,7 @@ pub(crate) enum ViewExpect {
 }
 
 /// Predicate over the emissions a view key produced.
-pub(crate) type EmissionPredicate = Rc<dyn Fn(&[EmissionVal]) -> bool>;
+pub(crate) type EmissionPredicate = Rc<dyn Fn(&[EmissionVal]) -> Result<(), Option<Violation>>>;
 
 /// What an `emitted` step expects of a view key's emitted events.
 #[derive(Clone)]
@@ -299,6 +307,7 @@ pub(in crate::story) type CheckResources = dyn Fn(&Resources) -> Result<(), Unsh
 pub(crate) enum Unshared {
     NoHandler(&'static str),
     Fails(&'static str),
+    Violated(&'static str, Violation),
 }
 
 impl fmt::Display for Unshared {
@@ -308,6 +317,7 @@ impl fmt::Display for Unshared {
                 write!(f, "no handler of the model shares a {resource}")
             }
             Unshared::Fails(resource) => write!(f, "{resource} does not pass the check"),
+            Unshared::Violated(resource, why) => write!(f, "{resource}: {why}"),
         }
     }
 }

@@ -110,6 +110,25 @@ pub trait Command: Message + Block {
     type Context: Context;
 }
 
+/// A command that declares no [`RequestContext`](crate::RequestContext) (`Context = ()`), so it
+/// can fire later on the clock without a caller. Every such command implements this
+/// automatically.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` declares a request context, so it cannot be scheduled without a caller",
+    label = "scheduled timers fire on the clock without a caller request context",
+    note = "declare a scheduled command without `#[command(context = ..)]`, or on a `Host` pass a `Caller` to `Host::schedule_with`"
+)]
+pub trait SchedulableCommand: Command {}
+
+#[diagnostic::do_not_recommend]
+impl<C: Command> SchedulableCommand for C where C: uncontextual::NoContext<C::Context> {}
+
+mod uncontextual {
+    pub trait NoContext<X> {}
+
+    impl<C> NoContext<()> for C {}
+}
+
 /// An aggregate's decision of one command. The aggregate lists the command
 /// in its [`Commands`](crate::Aggregate::Commands) for the model to send it
 /// here, as in [the crate's example](crate#examples). A command with a reply

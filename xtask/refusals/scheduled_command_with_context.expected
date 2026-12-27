@@ -1,0 +1,2 @@
+error[E0277]: `DepositMoney` declares a request context, so it cannot be scheduled without a caller
+note: declare a scheduled command without `#[command(context = ..)]`, or on a `Host` pass a `Caller` to `Host::schedule_with`

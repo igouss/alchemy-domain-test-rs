@@ -133,6 +133,31 @@ impl<'a> StoryRun<'a, '_> {
             ModelStep::WhenComputed { command, carried } => {
                 self.when(command, None, Some(WhenCarried::Computed(carried)), fail).await
             }
+            ModelStep::WhenQuiet { command, command_id, carried } => {
+                let carried = carried.as_ref().map(|carried| match carried {
+                    Carried::Value(services) => WhenCarried::Static(services),
+                    Carried::Computed(make) => WhenCarried::Computed(make),
+                });
+                let quiet_streams = self.clean_streams();
+                let before_len = self.rt.state().streams.len();
+                self.when(command, command_id.as_deref(), carried, fail).await?;
+                self.advance_quiet_cursors(quiet_streams, before_len);
+                Ok(())
+            }
+            ModelStep::ClockQuiet { at } => {
+                let quiet_streams = self.clean_streams();
+                let before_len = self.rt.state().streams.len();
+                self.clock(at, fail).await?;
+                self.advance_quiet_cursors(quiet_streams, before_len);
+                Ok(())
+            }
+            ModelStep::AdvanceQuiet { by } => {
+                let quiet_streams = self.clean_streams();
+                let before_len = self.rt.state().streams.len();
+                self.advance(by, fail).await?;
+                self.advance_quiet_cursors(quiet_streams, before_len);
+                Ok(())
+            }
             ModelStep::Then { stream, events } => self.then(stream, events, fail),
             ModelStep::State { stream, check } => self.state(stream, check, fail),
             ModelStep::View { view, key, expect } => self.view(view, key, expect, fail),
@@ -236,6 +261,30 @@ impl<'a> StoryRun<'a, '_> {
         .with_detail(loose.join("\n")))
     }
 
+    fn clean_streams(&self) -> Vec<StreamRef> {
+        let inner = self.rt.state();
+        inner
+            .streams
+            .iter()
+            .filter(|stream| {
+                self.cursors.get(&stream.source).copied().unwrap_or(0) == stream.events.len()
+            })
+            .map(|stream| stream.source.clone())
+            .collect()
+    }
+
+    fn advance_quiet_cursors(&mut self, clean: Vec<StreamRef>, before_len: usize) {
+        let inner = self.rt.state();
+        for name in clean {
+            if let Some(stream) = inner.stream(self.model(), &name) {
+                self.cursors.insert(name, stream.events.len());
+            }
+        }
+        for stream in inner.streams.iter().skip(before_len) {
+            self.cursors.insert(stream.source.clone(), stream.events.len());
+        }
+    }
+
     /// Every committed event past its stream's cursor: one no `then` asserts.
     fn loose(&mut self, inner: &Inner) -> Vec<String> {
         let dialect = self.dialect();
@@ -247,14 +296,47 @@ impl<'a> StoryRun<'a, '_> {
             if stream.events.len() <= from {
                 continue;
             }
+            let has_quiet =
+                !self.config.quiet.aggregates.is_empty() || !self.config.quiet.streams.is_empty();
+            let (first, kept): (Option<usize>, Vec<&Val>) = if has_quiet {
+                let spec = &self.model().aggregates[stream.aggregate];
+                let stream_id = crate::story::StreamId {
+                    stream: name.clone(),
+                    key: crate::dynamic::Key::of_spec(&spec.name, spec.ty),
+                };
+                let mut first = None;
+                let mut kept = Vec::new();
+                for recorded in &stream.events[from..] {
+                    let step = inner
+                        .commits
+                        .iter()
+                        .position(|commit| *commit == (at, recorded.seq))
+                        .and_then(|c| self.committed_at.get(c))
+                        .copied()
+                        .unwrap_or(self.step_count);
+                    if !self.config.quiet.is_quiet(&stream_id, step) {
+                        if first.is_none() {
+                            first = Some(step);
+                        }
+                        kept.push(&recorded.event);
+                    }
+                }
+                (first, kept)
+            } else {
+                let rest = stream.events[from..].iter().map(|recorded| &recorded.event).collect();
+                let first = inner
+                    .commits
+                    .iter()
+                    .position(|commit| *commit == (at, stream.events[from].seq))
+                    .and_then(|c| self.committed_at.get(c))
+                    .copied();
+                (first, rest)
+            };
+            if kept.is_empty() {
+                continue;
+            }
             self.touch(name.clone());
-            let rest = stream.events[from..].iter().map(|recorded| &recorded.event);
-            let first = inner
-                .commits
-                .iter()
-                .position(|commit| *commit == (at, stream.events[from].seq))
-                .and_then(|c| self.committed_at.get(c));
-            let summary = summarize_all(dialect, rest, "nothing new");
+            let summary = summarize_all(dialect, kept, "nothing new");
             loose.push(match first {
                 Some(step) => format!("{name}: {summary} (from step {step})"),
                 None => format!("{name}: {summary}"),

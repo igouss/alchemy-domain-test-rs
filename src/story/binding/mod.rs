@@ -92,6 +92,7 @@ impl Check {
     /// The value passes `holds`: the report says only that it does not.
     #[must_use]
     pub(crate) fn holds(holds: impl Fn(&Val) -> bool + 'static) -> Check {
-        Check(Checking::Holds(Rc::new(holds)))
+        use crate::story::sealed::CheckOutcomeSealed;
+        Check(Checking::Holds(Rc::new(move |value| holds(value).into_outcome())))
     }
 }

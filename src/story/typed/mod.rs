@@ -7,10 +7,13 @@ mod calls;
 mod commands;
 mod environment;
 mod holds;
+mod outcome;
 mod reads;
 mod revisions;
 mod sagas;
 
 pub use commands::After;
 pub(crate) use environment::Carrying;
+pub(crate) use outcome::CheckFn;
+pub use outcome::CheckOutcome;
 pub use reads::{Asked, Peeked, Read};
