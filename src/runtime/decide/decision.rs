@@ -166,8 +166,7 @@ impl Deciding<'_> {
         events: &[Val],
     ) {
         if let Some(before) = before {
-            let step =
-                StepVal { before, after, command: self.command, events, services: self.services };
+            let step = StepVal { before, after, command: self.command, events };
             let states = |reads: &[SlotVal]| {
                 let each: Vec<String> = (reads.iter())
                     .map(|read| format!("{} {}", read.stream(), read.state().code()))
@@ -227,7 +226,6 @@ impl Deciding<'_> {
                                 after: &after_state,
                                 command,
                                 events: &events,
-                                services: self.services,
                             };
                             let stream = &inst.stream;
                             inner.hold_step(rt, &spec.transitions, &step, |state| {

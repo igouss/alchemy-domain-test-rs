@@ -320,7 +320,7 @@ where
         return Err(violation.into_step(format_story(cx.now(), state, command, &outcome)));
     }
     if !events.is_empty() {
-        let taken = Taken { command, events: &events, services: cx.services };
+        let taken = Taken { command, events: &events };
         let step = Step::new(state, &after, &taken);
         for rule in A::transitions() {
             if !(rule.holds)(&step) {

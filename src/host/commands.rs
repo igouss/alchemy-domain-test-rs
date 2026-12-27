@@ -3,9 +3,9 @@
 
 use crate::Command;
 use crate::Defect;
-use crate::aggregate::{Receipt, receipt};
+use crate::aggregate::{Receipt, receipt, typed_receipt};
 use crate::dynamic::{Key, Val};
-use crate::runtime::{Decided, SendMeta, Undecided, send};
+use crate::runtime::{Decided, SendMeta, Undecided, lookup_receipt, send};
 
 use super::{Caller, Host, HostError};
 
@@ -67,6 +67,49 @@ impl Host {
         }
     }
 
+    /// Read the receipt an earlier accepted `command` answered under
+    /// `command_id`, without sending or deciding it (upstream's
+    /// `client.receipt`): `Ok(None)` when the instance accepted nothing under
+    /// that id, or [`HostError::CommandIdReused`] when another command was
+    /// accepted under it.
+    ///
+    /// # Errors
+    /// [`HostError::CommandIdReused`], or why the lookup could not run (a
+    /// decision command keeps no receipts).
+    pub fn receipt<C: Command>(
+        &self,
+        command: C,
+        command_id: &str,
+    ) -> Result<Option<Receipt<C::Reply>>, HostError> {
+        self.receipt_with(command, command_id, &Caller::default())
+    }
+
+    /// [`receipt`](Self::receipt), by a caller: the span it is made in.
+    ///
+    /// # Errors
+    /// As [`receipt`](Self::receipt).
+    pub fn receipt_with<C: Command>(
+        &self,
+        command: C,
+        command_id: &str,
+        caller: &Caller,
+    ) -> Result<Option<Receipt<C::Reply>>, HostError> {
+        self.halted()?;
+        let parent = self.parent_of(caller.parent.as_ref());
+        let found =
+            lookup_receipt(&self.rt, &Key::of::<C>(), &Val::new(command), command_id, parent)
+                .map_err(|err| match err {
+                    Undecided::Faulted(fault) => HostError::Faulted(fault),
+                    Undecided::NotInModel(why) => HostError::NotInModel(why),
+                    defect => HostError::Defect(Defect::new(defect.to_string())),
+                })?;
+        match found {
+            Ok(Some(raw)) => typed_receipt::<C>(raw).map(Some).map_err(HostError::Defect),
+            Ok(None) => Ok(None),
+            Err(reused) => Err(HostError::CommandIdReused(reused)),
+        }
+    }
+
     pub(crate) fn send_keyed<R>(
         &self,
         key: &Key,
@@ -80,7 +123,7 @@ impl Host {
         // one too: a caller that names an id the host derived, with another
         // command, is refused rather than answered the first receipt.
         let meta = SendMeta::new(command_id.as_str(), None, self.parent_of(caller.parent.as_ref()))
-            .named(&command);
+            .named();
         let services = self.services_of(&caller);
         match send(&self.rt, key, command, meta, &services) {
             Ok(sent) => sent.map_err(HostError::CommandIdReused),

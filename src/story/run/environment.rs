@@ -120,8 +120,12 @@ impl StoryRun<'_, '_> {
         self.settle().await
     }
 
-    pub(super) async fn shred(&mut self, subject: &str) -> Result<(), StepFailed> {
-        self.rt.state_mut().vault.shred(subject);
+    pub(super) async fn shred(&mut self, subject: &str, reuse: bool) -> Result<(), StepFailed> {
+        if reuse {
+            self.rt.state_mut().vault.shred_for_reuse(subject);
+        } else {
+            self.rt.state_mut().vault.shred(subject);
+        }
         self.settle().await
     }
 }

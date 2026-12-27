@@ -20,7 +20,7 @@ use crate::dynamic::{
 };
 use crate::model::Services;
 use crate::model::{DecidedBy, ModelDef};
-use crate::vault::{Seal, Unsealed};
+use crate::vault::{SubjectShredded, Unsealed};
 use std::fmt;
 use std::rc::Rc;
 
@@ -49,6 +49,8 @@ pub(crate) enum Undecided {
     /// It recorded an event its aggregate does not store (one it does not
     /// declare, or one that holds a value still plain): nothing is recorded.
     Unstorable(Unstorable),
+    /// A value was to be sealed for a subject whose key was shredded.
+    SubjectShredded(SubjectShredded),
     /// Its decider died (upstream's `UnhandledCommand`, say): nothing is
     /// recorded.
     Died(Defect),
@@ -95,6 +97,12 @@ impl From<Unsealed> for Undecided {
     }
 }
 
+impl From<SubjectShredded> for Undecided {
+    fn from(shredded: SubjectShredded) -> Undecided {
+        Undecided::SubjectShredded(shredded)
+    }
+}
+
 impl From<BreaksInvariant> for Undecided {
     fn from(breaks: BreaksInvariant) -> Undecided {
         Undecided::Breaks(Box::new(breaks))
@@ -118,6 +126,7 @@ impl fmt::Display for Undecided {
             Undecided::Undeclared(undeclared) => undeclared.fmt(f),
             Undecided::Unread(unread) => unread.fmt(f),
             Undecided::Unstorable(unstorable) => unstorable.fmt(f),
+            Undecided::SubjectShredded(shredded) => shredded.fmt(f),
             Undecided::Died(defect) => defect.fmt(f),
             Undecided::Faulted(fault) => fault.halting().fmt(f),
             Undecided::Breaks(breaks) => breaks.fmt(f),
@@ -126,6 +135,39 @@ impl fmt::Display for Undecided {
 }
 
 impl Inner {
+    pub(super) fn aggregate_receipt(
+        &self,
+        rt: &Run,
+        model: &ModelDef,
+        aggregate: usize,
+        instance: &str,
+        command_id: &str,
+        fingerprint: Option<&Val>,
+    ) -> Result<Option<Receipt<Val>>, CommandIdReused> {
+        let stream = StreamRef::aggregate(model.aggregates[aggregate].name.clone(), instance);
+        rt.read_access(super::Resource::Stream(stream.clone()));
+        let Some(found) = self.instance(aggregate, instance) else {
+            return Ok(None);
+        };
+        let Some(stored) = found.receipts.get(command_id) else {
+            return Ok(None);
+        };
+        if let (Some(first), Some(again)) = (&stored.fingerprint, fingerprint)
+            && first != again
+        {
+            return Err(CommandIdReused { command_id: command_id.to_string() });
+        }
+        let from = stored.version - stored.count;
+        let events = (found.between(from, stored.version).iter())
+            .map(|recorded| recorded.event.clone())
+            .collect();
+        Ok(Some(Receipt {
+            reply: stored.reply.clone(),
+            commits: vec![Commit { stream, version: stored.version }],
+            events,
+        }))
+    }
+
     /// How the command's decider answered when it was sent before under
     /// its id (upstream's `sendResultOf` and `decisionReceiptOf`): its
     /// first receipt, with its events as they are now (a rewrite since
@@ -141,36 +183,13 @@ impl Inner {
         model: &ModelDef,
         at: &At,
         meta: &SendMeta,
+        fingerprint: Option<&Val>,
     ) -> Result<Option<Decided>, CommandIdReused> {
         let id = &meta.command_id;
         match at {
-            At::Aggregate { aggregate, id: instance, .. } => {
-                let stream = StreamRef::aggregate(
-                    model.aggregates[*aggregate].name.clone(),
-                    instance.as_str(),
-                );
-                rt.read_access(super::Resource::Stream(stream.clone()));
-                let Some(found) = self.instance(*aggregate, instance) else {
-                    return Ok(None);
-                };
-                let Some(stored) = found.receipts.get(id.as_ref()) else {
-                    return Ok(None);
-                };
-                if let (Some(first), Some(again)) = (&stored.fingerprint, &meta.fingerprint)
-                    && first != again
-                {
-                    return Err(CommandIdReused { command_id: id.to_string() });
-                }
-                let from = stored.version - stored.count;
-                let events = (found.between(from, stored.version).iter())
-                    .map(|recorded| recorded.event.clone())
-                    .collect();
-                Ok(Some(Ok(Receipt {
-                    reply: stored.reply.clone(),
-                    commits: vec![Commit { stream, version: stored.version }],
-                    events,
-                })))
-            }
+            At::Aggregate { aggregate, id: instance, .. } => self
+                .aggregate_receipt(rt, model, *aggregate, instance, id.as_ref(), fingerprint)
+                .map(|receipt| receipt.map(Ok)),
             At::Decision { decision, .. } => Ok(self.decided_before(rt, *decision, id)),
         }
     }
@@ -216,11 +235,40 @@ enum At {
     Decision { decision: usize, command: Name },
 }
 
-/// Find what decides a command, sealing every value it carries still plain
-/// as it arrives, before anything reads it (upstream's `settle`).
-fn resolve(rt: &Shared, model: &ModelDef, key: &Key, command: &mut Val) -> Result<At, Undecided> {
+fn note_subjects(
+    rt: &Shared,
+    subjects: Vec<String>,
+    result: Result<(), SubjectShredded>,
+) -> Result<(), Undecided> {
+    for subject in subjects {
+        rt.read_access(super::Resource::Subject(subject.into()));
+    }
+    result.map_err(Undecided::from)
+}
+
+/// Seal every plain value `command` holds against the runtime's vault,
+/// recording subject reads and refusing shredded subjects.
+pub(crate) fn seal_with_vault(rt: &Shared, command: &mut Val) -> Result<(), Undecided> {
+    if command.unsealed().is_none() {
+        return Ok(());
+    }
+    let vault = rt.state().vault.clone();
+    let (subjects, result) = command.seal_in(&vault);
+    note_subjects(rt, subjects, result)
+}
+
+/// Fingerprint `command` against the runtime's vault before sealing it,
+/// recording subject reads and refusing shredded subjects.
+pub(super) fn fingerprint_with_vault(rt: &Shared, command: &Val) -> Result<Val, Undecided> {
+    let vault = rt.state().vault.clone();
+    let (fingerprint, subjects, result) = command.fingerprint_in(&vault);
+    note_subjects(rt, subjects, result)?;
+    Ok(fingerprint)
+}
+
+/// Find what decides a command without mutating it.
+fn resolve(rt: &Shared, model: &ModelDef, key: &Key, command: &Val) -> Result<At, Undecided> {
     let by = model.command(key)?;
-    command.seal(&mut Seal::new());
     Ok(match by {
         DecidedBy::Aggregate { aggregate, command: at } => {
             let target = &model.aggregates[aggregate].commands[at].target;
@@ -241,15 +289,53 @@ pub(crate) fn send(
     services: &Services,
 ) -> Result<Sent, Undecided> {
     let Setup { model, telemetry, .. } = &rt.setup;
-    let at = resolve(rt, model, key, &mut command)?;
+    let at = resolve(rt, model, key, &command)?;
     let span = telemetry.start(|| traced::send_started(model, &at, &meta, rt.now()));
     let meta = SendMeta {
         parent: span.as_ref().map_or(meta.parent, |span| Parent::Continue(span.context().clone())),
         ..meta
     };
-    let sent = decide_at(rt, model, &at, &command, &meta, services);
+    let sent = (|| {
+        let fingerprint =
+            if meta.named { Some(fingerprint_with_vault(rt, &command)?) } else { None };
+        seal_with_vault(rt, &mut command)?;
+        decide_at(rt, model, &at, &command, &meta, fingerprint.as_ref(), services)
+    })();
     traced::send_ended(telemetry, span.as_ref(), &sent, rt.now());
     sent
+}
+
+/// Look up the receipt of an accepted command by `command_id` without sending
+/// or deciding it (upstream's `client.receipt`, Model.ts).
+pub(crate) fn lookup_receipt(
+    rt: &Shared,
+    key: &Key,
+    command: &Val,
+    command_id: &str,
+    parent: Option<crate::telemetry::SpanContext>,
+) -> Result<Result<Option<Receipt<Val>>, CommandIdReused>, Undecided> {
+    let Setup { model, telemetry, .. } = &rt.setup;
+    let (aggregate, at) = match model.command(key)? {
+        DecidedBy::Aggregate { aggregate, command } => (aggregate, command),
+        DecidedBy::Decision(decision) => {
+            return Err(Undecided::Died(Defect::new(format!(
+                "{} keeps no receipts",
+                model.decisions[decision].command
+            ))));
+        }
+    };
+    let spec = &model.aggregates[aggregate];
+    let command_spec = &spec.commands[at];
+    let id = rt.host((command_spec.target)(command))?;
+    let span = telemetry.start(|| {
+        traced::receipt_started(&spec.name, &command_spec.name, command_id, parent, rt.now())
+    });
+    let found = (|| {
+        let fingerprint = fingerprint_with_vault(rt, command)?;
+        Ok(rt.state().aggregate_receipt(rt, model, aggregate, &id, command_id, Some(&fingerprint)))
+    })();
+    traced::receipt_ended(telemetry, span.as_ref(), &found, rt.now());
+    found
 }
 
 /// Decide a command and record what it decided: why it could not be decided
@@ -267,8 +353,10 @@ pub(crate) fn decide(
     services: &Services,
 ) -> Result<Sent, Undecided> {
     let model = &rt.setup.model;
-    let at = resolve(rt, model, key, &mut command)?;
-    decide_at(rt, model, &at, &command, meta, services)
+    let at = resolve(rt, model, key, &command)?;
+    let fingerprint = if meta.named { Some(fingerprint_with_vault(rt, &command)?) } else { None };
+    seal_with_vault(rt, &mut command)?;
+    decide_at(rt, model, &at, &command, meta, fingerprint.as_ref(), services)
 }
 
 /// Decide a command at what decides it, in its decide span, and record its metrics.
@@ -278,10 +366,11 @@ fn decide_at(
     at: &At,
     command: &Val,
     meta: &SendMeta,
+    fingerprint: Option<&Val>,
     services: &Services,
 ) -> Result<Sent, Undecided> {
     // Sent before under its id: its decider answers as it did, and decides nothing.
-    let before = rt.state().sent_before(rt, model, at, meta);
+    let before = rt.state().sent_before(rt, model, at, meta, fingerprint);
     if let Some(sent) = before.transpose() {
         return Ok(sent);
     }
@@ -305,7 +394,7 @@ fn decide_at(
         model,
         command,
         cause: &cause,
-        fingerprint: meta.fingerprint.as_ref(),
+        fingerprint,
         services: &services,
         span: span.as_ref(),
         now: started,

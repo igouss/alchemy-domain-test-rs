@@ -3,12 +3,11 @@
 //! nothing of what starts it, a story, a policy, a saga or a host, and gives what it sends itself.
 
 use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::aggregate::Transition;
 use alchemy_domain_test::host::{Host, block_on};
 use alchemy_domain_test::saga::{Executes, Saga, SagaStatus};
 use alchemy_domain_test::{
     Aggregate, Block, Command, Cx, Defect, Effects, Envelope, Handles, InMemory, Message, Model,
-    Policy, Reacts, Story, Trigger, Verify, act, rule, story,
+    Policy, Reacts, Story, Trigger, Verify, act, story,
 };
 use bank_domain::CurrentActor;
 use std::convert::Infallible;
@@ -30,16 +29,6 @@ impl Aggregate for Door {
 
     fn evolve(open: bool, event: &DoorEvent, _: &Envelope<'_>) -> bool {
         open || *event == DoorEvent::Opened
-    }
-
-    /// `Knock` declares no request context, so its step carries none, whatever it was sent with.
-    fn transitions() -> Vec<Transition<Self>> {
-        vec![Transition::new(
-            "AKnockCarriesNoActor",
-            rule!(|step| {
-                step.command::<Knock>().is_none() || step.get::<CurrentActor>().is_none()
-            }),
-        )]
     }
 }
 
@@ -184,49 +173,6 @@ fn verify_refuses_a_command_whose_request_context_it_is_given_no_value_of() {
     assert_snapshot!(
         "verify_refuses_a_command_whose_request_context_it_is_given_no_value_of",
         not.message()
-    );
-}
-
-/// Knocks at the back door, as the system, once the front one opens.
-#[derive(Clone, Policy)]
-#[policy(sources(Door))]
-struct Echo;
-
-impl Reacts<Door> for Echo {
-    fn reacts_to(event: &DoorEvent) -> bool {
-        *event == DoorEvent::Opened
-    }
-
-    async fn react(&self, cx: Effects, trigger: Trigger<Door>) {
-        if trigger.source.id() == "front" {
-            let cx = cx.with(CurrentActor::System("Echo".into()));
-            let _ = cx.send(Knock { door: "back".to_string() }).await;
-        }
-    }
-}
-
-/// What a policy provides around a send of a command that does not declare
-/// it reaches neither its `decide` nor its step: `Verify` holds the knock at
-/// the back door, which `Echo` sends as the system, to `AKnockCarriesNoActor`.
-#[test]
-#[story]
-fn a_context_a_command_does_not_declare_does_not_reach_its_step() {
-    let in_memory = InMemory::new(
-        Model::builder("House")
-            .aggregate(Door)
-            .policy(|_| Butler { as_the_system: true })
-            .policy(|_| Echo)
-            .build()
-            .expect("the house is well defined"),
-    );
-    let report = Verify::new(&in_memory)
-        .commands([act(Knock { door: "front" })])
-        .walks(0, 0)
-        .run()
-        .unwrap_or_else(|not| panic!("{not}"));
-    assert_eq!(
-        report.to_string(),
-        "  ✓ Door.AKnockCarriesNoActor (transition): checked, looked at 12 times\n  2 sequences run, with each event delivered twice, each reaction also run behind the others that wait"
     );
 }
 

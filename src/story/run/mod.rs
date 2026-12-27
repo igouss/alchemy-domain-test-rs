@@ -117,7 +117,7 @@ impl<'a> StoryRun<'a, '_> {
 
     async fn model_step(&mut self, s: &'a ModelStep, fail: impl Fail) -> Result<(), StepFailed> {
         match s {
-            ModelStep::Shred { subject } => self.shred(subject).await,
+            ModelStep::Shred { subject, reuse } => self.shred(subject, *reuse).await,
             ModelStep::Carry { carry, .. } => {
                 self.services.apply_computed(carry);
                 Ok(())

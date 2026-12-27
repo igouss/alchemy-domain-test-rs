@@ -2,7 +2,7 @@
 //! a state, a reply.
 
 use crate::Message;
-use crate::vault::Seal;
+use crate::vault::{Seal, SubjectShredded, Vault};
 use std::any::Any;
 use std::fmt;
 use std::rc::Rc;
@@ -103,24 +103,34 @@ impl Val {
         self.0.unsealed()
     }
 
-    /// Seal every value it holds that is still plain ([`Message::seal`],
-    /// upstream's `settle`): in place when nothing else shares it, else on a
-    /// copy of its own, made only when one is.
-    pub(crate) fn seal(&mut self, seal: &mut Seal) {
-        if self.unsealed().is_some() {
-            if let Some(inner) = Rc::get_mut(&mut self.0) {
-                inner.seal_in_place(seal);
-            } else {
-                self.0 = self.0.sealed(seal);
-            }
+    /// Seal every value it holds that is still plain against `vault`
+    /// ([`Message::seal`], upstream's `settle`): in place when nothing else
+    /// shares it, else on a copy of its own, made only when one is.
+    pub(crate) fn seal_in(&mut self, vault: &Vault) -> (Vec<String>, Result<(), SubjectShredded>) {
+        if self.unsealed().is_none() {
+            return (Vec::new(), Ok(()));
         }
+        let mut seal = Seal::in_vault(vault);
+        if let Some(inner) = Rc::get_mut(&mut self.0) {
+            inner.seal_in_place(&mut seal);
+        } else {
+            self.0 = self.0.sealed(&mut seal);
+        }
+        seal.finish()
     }
 
     /// What tells a command apart from another sent under the same id of its
-    /// caller's (upstream's fingerprint, Model.ts): the command, each value it
-    /// carries sealed counted by its subject alone.
-    pub(crate) fn fingerprint(&self) -> Val {
-        Val(self.0.sealed(&mut Seal::counting()))
+    /// caller's (upstream's `Vault.commandFingerprint`): plain values are
+    /// bound to their plaintext and subject key generation, while already-sealed
+    /// values count by their subject alone.
+    pub(crate) fn fingerprint_in(
+        &self,
+        vault: &Vault,
+    ) -> (Val, Vec<String>, Result<(), SubjectShredded>) {
+        let mut seal = Seal::counting_in(vault);
+        let value = Val(self.0.sealed(&mut seal));
+        let (subjects, result) = seal.finish();
+        (value, subjects, result)
     }
 
     /// The value to change, when it is a `T`: in place when nothing else

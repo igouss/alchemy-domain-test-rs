@@ -111,6 +111,30 @@ impl Host {
         self.compact_keyed(&compacting, caller)
     }
 
+    /// Shred a subject's key in the host's vault (upstream's `vault.shred`):
+    /// nothing sealed for them opens afterwards, nothing new is sealed for
+    /// them, and no stored event changes.
+    ///
+    /// # Errors
+    /// The host halted after a callback fault.
+    pub fn shred(&self, subject: &str) -> Result<(), HostError> {
+        self.halted()?;
+        self.rt.state_mut().vault.shred(subject);
+        Ok(())
+    }
+
+    /// Shred a subject's key and allow sealing for them again under a new key
+    /// generation (upstream's `vault.shred(subject, { reuse: true })`): what
+    /// was sealed before stays unreadable.
+    ///
+    /// # Errors
+    /// The host halted after a callback fault.
+    pub fn shred_for_reuse(&self, subject: &str) -> Result<(), HostError> {
+        self.halted()?;
+        self.rt.state_mut().vault.shred_for_reuse(subject);
+        Ok(())
+    }
+
     pub(super) fn rewrite_keyed(
         &self,
         rewriting: &Rewriting<'_>,

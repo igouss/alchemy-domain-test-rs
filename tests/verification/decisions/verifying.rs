@@ -190,10 +190,12 @@ impl Decision for Paying {
     fn decide(
         (from, to): &mut Self::Reads,
         cmd: &PayFor,
-        _: &Cx<'_, Payer>,
+        cx: &Cx<'_, Payer>,
     ) -> Result<(), Infallible> {
-        from.record(PurseEvent::Paid { amount: cmd.amount });
-        to.record(PurseEvent::Got { amount: cmd.amount });
+        if cx.context().purse == cmd.from {
+            from.record(PurseEvent::Paid { amount: cmd.amount });
+            to.record(PurseEvent::Got { amount: cmd.amount });
+        }
         Ok(())
     }
     fn transitions() -> Vec<DecisionTransition<Self>> {
@@ -206,7 +208,6 @@ impl Decision for Paying {
                     PurseEvent::Got { amount: cmd.amount },
                 ];
                 step.events_of(Purse) == paid
-                    && step.get::<Payer>().is_some_and(|payer| payer.purse == cmd.from)
             }),
         )]
     }
@@ -214,7 +215,7 @@ impl Decision for Paying {
 
 #[test]
 #[story]
-fn a_decisions_rule_reads_the_command_its_events_and_its_context() {
+fn a_decisions_rule_reads_the_command_and_its_events() {
     let model = Model::builder("Payments").aggregate(Purse).decision(Paying).build().unwrap();
     let report = Verify::new(&InMemory::new(model))
         .provide(Payer { purse: "a" })

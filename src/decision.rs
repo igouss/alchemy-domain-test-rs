@@ -100,7 +100,7 @@ use crate::block::Name;
 use crate::context::{Context, sent_without};
 use crate::dynamic::{DecisionSpec, Fault, ReadsVal, SlotVal, StepVal, Val};
 use crate::message::typed;
-use crate::model::{Services, Written};
+use crate::model::Written;
 use crate::verify::InvariantViolation;
 use crate::{Aggregate, Cx};
 use std::any::TypeId;
@@ -189,13 +189,22 @@ impl<D: Decision> DecisionTransition<D> {
 /// One step a decision took (upstream's decision `Transition`). It reads as
 /// an aggregate's [`Step`](crate::aggregate::Step) does.
 /// See [the module's example](crate::decision#examples).
+///
+/// A transition reads no request context: a rule about who sent a command reads
+/// the event that recorded them.
+///
+/// ```compile_fail,E0599
+/// # use alchemy_domain_test::decision::{Decision, DecisionStep};
+/// fn reads_context<D: Decision>(step: &DecisionStep<'_, D>) -> bool {
+///     step.get::<()>().is_some()
+/// }
+/// ```
 #[derive(Debug)]
 pub struct DecisionStep<'a, D: Decision> {
     before: &'a D::Reads,
     after: &'a D::Reads,
     command: &'a D::Command,
     events: &'a [Val],
-    services: &'a Services,
 }
 
 impl<D: Decision> DecisionStep<'_, D> {
@@ -215,14 +224,6 @@ impl<D: Decision> DecisionStep<'_, D> {
     #[must_use]
     pub fn command(&self) -> &D::Command {
         self.command
-    }
-
-    /// A request context the command was sent with (its middleware's, or a
-    /// story's `provide`): `None` without one, as for a command that does not
-    /// declare it. `decide` reads what its command declares with [`Cx::context`].
-    #[must_use]
-    pub fn get<T: 'static>(&self) -> Option<&T> {
-        self.services.get()
     }
 
     /// The events it recorded that are `A`'s, in order.
@@ -421,7 +422,6 @@ pub(crate) fn decision_spec<D: Decision>() -> DecisionSpec {
                 after: &slots(step.after)?,
                 command,
                 events: step.events,
-                services: step.services,
             }))
         });
         spec.transition(rule.name, written)

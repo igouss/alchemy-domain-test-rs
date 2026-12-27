@@ -10,10 +10,9 @@ use crate::effects::{Due, ScheduleReceipt, UnscheduleError, When};
 use crate::model::{DecidedBy, Services};
 use crate::runtime::{
     Inner, Parent, Resource, Run, ScheduleKey, ScheduleSlot, ScheduleState, SendMeta, Setup,
-    Shared, Start, Undecided, decide, die,
+    Shared, Start, Undecided, decide, die, seal_with_vault,
 };
 use crate::telemetry::{DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName, SpanStart};
-use crate::vault::Seal;
 use std::fmt;
 use std::rc::Rc;
 
@@ -75,7 +74,7 @@ pub(crate) fn schedule(
         .map_err(|fault| Unschedulable::Undecided(fault.into()))?;
     let stream = StreamRef::aggregate(spec.name.clone(), target_id);
     // Stored sealed, as upstream stores a scheduled command.
-    command.seal(&mut Seal::new());
+    seal_with_vault(rt, &mut command).map_err(Unschedulable::Undecided)?;
     let now = rt.now();
     let at = match due.when {
         When::At(at) => at,
@@ -100,7 +99,7 @@ pub(crate) fn schedule(
         command_id: command_id.clone(),
         correlation_id,
         parent: (span.as_ref()).map_or(Parent::None, |span| Parent::Link(span.context().clone())),
-        fingerprint: None,
+        named: false,
     };
     let shown = format!("{key} ({})", armed.stream);
     let order = inner.next();

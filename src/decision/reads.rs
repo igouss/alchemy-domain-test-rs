@@ -261,13 +261,7 @@ pub(crate) fn check_decision_step_inner<D: Decision>(
         };
     if !recorded.is_empty() {
         let events: Vec<Val> = recorded.iter().map(|(_, val)| val.clone()).collect();
-        let step = DecisionStep {
-            before: &slots,
-            after: &after,
-            command,
-            events: &events,
-            services: cx.services,
-        };
+        let step = DecisionStep { before: &slots, after: &after, command, events: &events };
         let decision_name = <D::Command as Block>::NAME;
         for rule in D::transitions() {
             if !(rule.holds)(&step) {

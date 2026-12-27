@@ -1,8 +1,7 @@
 //! An aggregate's rules: what no state may be ([`Invariant`]), and what no
 //! command may do ([`Transition`]), read over the [`Step`] it took.
 
-use crate::dynamic::Key;
-use crate::model::{Services, Written};
+use crate::model::Written;
 use crate::{Aggregate, Command};
 use std::any::Any;
 use std::borrow::Cow;
@@ -88,6 +87,18 @@ impl<A: Aggregate> fmt::Debug for Transition<A> {
 /// One step an instance took (upstream's `Transition`). The command is
 /// whichever recorded the events: one of the aggregate's own, or a decision's.
 /// See [`Transition`'s example](crate::aggregate::Transition#examples).
+///
+/// A transition reads no request context: a rule about who sent a command reads
+/// the event that recorded them.
+///
+/// ```compile_fail,E0599
+/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::aggregate::Step;
+/// # use bank_domain::{Account, CurrentActor};
+/// fn reads_context(step: &Step<'_, Account>) -> bool {
+///     step.get::<CurrentActor>().is_some()
+/// }
+/// ```
 pub struct Step<'a, A: Aggregate> {
     before: &'a A::State,
     after: &'a A::State,
@@ -127,15 +138,6 @@ impl<'a, A: Aggregate> Step<'a, A> {
     pub fn events(&self) -> &'a [A::Event] {
         self.taken.events
     }
-
-    /// A request context the command was sent with (its middleware's, or a
-    /// story's `provide`): `None` without one, as for a command that does not
-    /// declare it. `decide` reads what its command declares with
-    /// [`Cx::context`](crate::Cx::context).
-    #[must_use]
-    pub fn get<T: 'static>(&self) -> Option<&'a T> {
-        self.taken.services.service(&Key::service::<T>())?.downcast_ref()
-    }
 }
 
 impl<A: Aggregate> fmt::Debug for Step<'_, A> {
@@ -152,8 +154,6 @@ pub(crate) struct Taken<'a, E> {
     /// The command decided, as its own type, which `Step::command` downcasts.
     pub(crate) command: &'a dyn Any,
     pub(crate) events: &'a [E],
-    /// The services the command was sent with, its request contexts among them.
-    pub(crate) services: &'a Services,
 }
 
 impl<E: fmt::Debug> fmt::Debug for Taken<'_, E> {

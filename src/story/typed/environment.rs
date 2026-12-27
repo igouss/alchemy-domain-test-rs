@@ -70,10 +70,17 @@ impl<R, L, X> Story<R, L, X> {
     }
 
     /// Shred a subject's key in the story's vault (upstream's `Story.shred`):
-    /// nothing sealed for them opens afterwards, and every stored event and
-    /// state stays as it was.
+    /// nothing sealed for them opens afterwards, nothing new is sealed for
+    /// them, and every stored event and state stays as it was.
     pub fn shred(self, subject: impl Into<String>) -> Story<WhiteBox, L, X> {
         self.then_do(|steps| steps.shred(subject))
+    }
+
+    /// Shred a subject's key and allow sealing for them again under a new key
+    /// generation (upstream's `vault.shred(subject, { reuse: true })`): what
+    /// was sealed before stays unreadable.
+    pub fn shred_for_reuse(self, subject: impl Into<String>) -> Story<WhiteBox, L, X> {
+        self.then_do(|steps| steps.shred_for_reuse(subject))
     }
 
     /// Provide a request context to every command, query and read after it,

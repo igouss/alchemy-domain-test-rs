@@ -46,14 +46,77 @@ fn a_sealed_command_sent_again_with_the_same_id_and_input_answers_its_first_rece
         .then(sam(), [CustomerEvent::Registered { name: sealed("c-1", "Sam") }])
         .when_as("r-1", Register { id: "c-1", name: plain("c-1", "Sam") })
         .then_nothing(sam())
-        // Each send seals afresh: a sealed value counts by its subject alone.
+        // Changed plaintext under the same id is another input.
         .when_as("r-1", Register { id: "c-1", name: plain("c-1", "Samuel") })
+        .reused("r-1")
         .then_nothing(sam())
         // A value sealed for another subject is another input.
         .when_as("r-1", Register { id: "c-1", name: plain("c-2", "Sam") })
         .reused("r-1")
         .then_nothing(sam())
         .check_on(&InMemory::new(customers()));
+}
+
+#[test]
+#[story]
+fn a_shredded_subject_refuses_new_plain_commands_until_shredded_for_reuse() {
+    let model = InMemory::new(customers());
+    let failed = Story::new()
+        .when_as("r-1", Register { id: "c-1", name: plain("c-1", "Sam") })
+        .then(sam(), [CustomerEvent::Registered { name: sealed("c-1", "Sam") }])
+        .shred("c-1")
+        .when(Rename { id: "c-1", name: plain("c-1", "Sammy") })
+        .outcome_on(&model)
+        .expect_err("a shredded subject refuses new plain values");
+    assert_eq!(
+        failed.reason(),
+        "When: SubjectShredded: c-1 was shredded, and nothing is sealed for a shredded subject: shred with { reuse: true } when the subject may come back"
+    );
+    assert_eq!(
+        failed.events(),
+        [(StreamRef::aggregate("Customer", "c-1"), vec!["Registered".to_string()])]
+    );
+
+    let host = Host::builder(customers()).build().expect("a host");
+    host.send_with(
+        Register { id: "c-1", name: plain("c-1", "Sam") },
+        alchemy_domain_test::host::SendOptions::id("r-1"),
+    )
+    .expect("registered");
+    host.shred("c-1").expect("shredded");
+    assert_eq!(
+        host.send(Rename { id: "c-1", name: plain("c-1", "Sammy") }).unwrap_err().to_string(),
+        "SubjectShredded: c-1 was shredded, and nothing is sealed for a shredded subject: shred with { reuse: true } when the subject may come back"
+    );
+    assert_eq!(
+        host.schedule(Rename { id: "c-1", name: plain("c-1", "Sammy") }, Duration::from_secs(1))
+            .unwrap_err()
+            .to_string(),
+        "SubjectShredded: c-1 was shredded, and nothing is sealed for a shredded subject: shred with { reuse: true } when the subject may come back"
+    );
+    assert_eq!(host.version(sam()).unwrap(), 1);
+
+    host.shred_for_reuse("c-1").expect("shredded for reuse");
+    assert_eq!(
+        host.send_with(
+            Register { id: "c-1", name: plain("c-1", "Sam") },
+            alchemy_domain_test::host::SendOptions::id("r-1"),
+        )
+        .unwrap_err()
+        .to_string(),
+        "CommandIdReused: the command id r-1 was sent before with another command"
+    );
+
+    Story::new()
+        .when_as("r-1", Register { id: "c-1", name: plain("c-1", "Sam") })
+        .then(sam(), [CustomerEvent::Registered { name: sealed("c-1", "Sam") }])
+        .shred_for_reuse("c-1")
+        .when_as("r-1", Register { id: "c-1", name: plain("c-1", "Sam") })
+        .reused("r-1")
+        .when(Rename { id: "c-1", name: plain("c-1", "Sammy") })
+        .then(sam(), [CustomerEvent::Renamed { name: sealed("c-1", "Sammy").reused(1) }])
+        .query(WhoIs, Whose { id: "c-1" }, Named { name: Some("Sammy") })
+        .check_on(&model);
 }
 
 /// Upstream: Vault.test.ts.

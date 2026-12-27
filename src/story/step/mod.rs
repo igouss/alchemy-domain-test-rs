@@ -256,6 +256,7 @@ pub(crate) enum ModelStep {
     },
     Shred {
         subject: String,
+        reuse: bool,
     },
     Call {
         op: Op,
@@ -455,7 +456,7 @@ impl ModelStep {
                 Revision::Rewrite { input, .. } => format!("{}: {}", stream.stream, brief(input)),
                 Revision::Compact { key } => format!("{}: {key}", stream.stream),
             },
-            ModelStep::Shred { subject } => subject.clone(),
+            ModelStep::Shred { subject, .. } => subject.clone(),
             ModelStep::Call { op, .. } => op.call_name(),
             ModelStep::Answer { op, answer } => match answer {
                 Exit::Success(value) => format!("{} → {}", op.call_name(), brief(value)),

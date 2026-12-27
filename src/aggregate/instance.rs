@@ -163,8 +163,7 @@ pub(crate) fn aggregate_spec<A: Aggregate>() -> AggregateSpec {
             let events = (step.events.iter())
                 .map(|event| typed::<A::Event>(event, "an event").cloned())
                 .collect::<Result<Vec<_>, _>>()?;
-            let taken =
-                Taken { command: step.command.as_any(), events: &events, services: step.services };
+            let taken = Taken { command: step.command.as_any(), events: &events };
             Ok(holds(&Step::new(
                 typed::<A::State>(step.before, "a state")?,
                 typed::<A::State>(step.after, "a state")?,

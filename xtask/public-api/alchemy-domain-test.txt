@@ -105,7 +105,6 @@ pub fn alchemy_domain_test::aggregate::Step<'a, A>::after(&self) -> &'a <A as al
 pub fn alchemy_domain_test::aggregate::Step<'a, A>::before(&self) -> &'a <A as alchemy_domain_test::Aggregate>::State
 pub fn alchemy_domain_test::aggregate::Step<'a, A>::command<C: alchemy_domain_test::Command>(&self) -> core::option::Option<&'a C>
 pub fn alchemy_domain_test::aggregate::Step<'a, A>::events(&self) -> &'a [<A as alchemy_domain_test::Aggregate>::Event]
-pub fn alchemy_domain_test::aggregate::Step<'a, A>::get<T: 'static>(&self) -> core::option::Option<&'a T>
 impl<A: alchemy_domain_test::Aggregate> core::fmt::Debug for alchemy_domain_test::aggregate::Step<'_, A>
 pub fn alchemy_domain_test::aggregate::Step<'_, A>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 #[non_exhaustive] pub struct alchemy_domain_test::aggregate::Transition<A: alchemy_domain_test::Aggregate>
@@ -292,7 +291,6 @@ pub fn alchemy_domain_test::decision::DecisionStep<'_, D>::after(&self) -> &<D a
 pub fn alchemy_domain_test::decision::DecisionStep<'_, D>::before(&self) -> &<D as alchemy_domain_test::decision::Decision>::Reads
 pub fn alchemy_domain_test::decision::DecisionStep<'_, D>::command(&self) -> &<D as alchemy_domain_test::decision::Decision>::Command
 pub fn alchemy_domain_test::decision::DecisionStep<'_, D>::events_of<A: alchemy_domain_test::Aggregate>(&self, A) -> alloc::vec::Vec<<A as alchemy_domain_test::Aggregate>::Event>
-pub fn alchemy_domain_test::decision::DecisionStep<'_, D>::get<T: 'static>(&self) -> core::option::Option<&T>
 impl<'a, D: core::fmt::Debug + alchemy_domain_test::decision::Decision> core::fmt::Debug for alchemy_domain_test::decision::DecisionStep<'a, D> where <D as alchemy_domain_test::decision::Decision>::Reads: core::fmt::Debug, <D as alchemy_domain_test::decision::Decision>::Command: core::fmt::Debug
 pub fn alchemy_domain_test::decision::DecisionStep<'a, D>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 #[non_exhaustive] pub struct alchemy_domain_test::decision::DecisionTransition<D: alchemy_domain_test::decision::Decision>
@@ -498,6 +496,8 @@ pub fn alchemy_domain_test::host::Host::compact_with<C: alchemy_domain_test::rew
 pub fn alchemy_domain_test::host::Host::rewrite<R: alchemy_domain_test::rewrite::Rewrite>(&self, impl core::borrow::Borrow<alchemy_domain_test::aggregate::Ref<<R as alchemy_domain_test::rewrite::Rewrite>::Aggregate>>, R) -> core::result::Result<alchemy_domain_test::rewrite::RewriteReceipt, alchemy_domain_test::host::HostError>
 pub fn alchemy_domain_test::host::Host::rewrite_with<R: alchemy_domain_test::rewrite::Rewrite>(&self, impl core::borrow::Borrow<alchemy_domain_test::aggregate::Ref<<R as alchemy_domain_test::rewrite::Rewrite>::Aggregate>>, R, alchemy_domain_test::rewrite::RewriteOptions, &alchemy_domain_test::host::Caller) -> core::result::Result<alchemy_domain_test::rewrite::RewriteReceipt, alchemy_domain_test::host::HostError>
 pub fn alchemy_domain_test::host::Host::rewritten(&self, &alchemy_domain_test::rewrite::RewriteReceipt) -> core::result::Result<(), alchemy_domain_test::host::HostError>
+pub fn alchemy_domain_test::host::Host::shred(&self, &str) -> core::result::Result<(), alchemy_domain_test::host::HostError>
+pub fn alchemy_domain_test::host::Host::shred_for_reuse(&self, &str) -> core::result::Result<(), alchemy_domain_test::host::HostError>
 impl alchemy_domain_test::host::Host
 pub fn alchemy_domain_test::host::Host::entries<St: alchemy_domain_test::stream::Stream>(&self, St, &str) -> core::result::Result<alloc::vec::Vec<alchemy_domain_test::stream::Entry<St>>, alchemy_domain_test::host::HostError>
 pub fn alchemy_domain_test::host::Host::entries_as<St: alchemy_domain_test::stream::Stream>(&self, St, &str, &alchemy_domain_test::host::Caller) -> core::result::Result<alloc::vec::Vec<alchemy_domain_test::stream::Entry<St>>, alchemy_domain_test::host::HostError<<St as alchemy_domain_test::stream::Stream>::Rejection>>
@@ -520,13 +520,15 @@ pub fn alchemy_domain_test::host::Host::start<S: alchemy_domain_test::saga::Saga
 pub fn alchemy_domain_test::host::Host::start_within<S: alchemy_domain_test::saga::Saga>(&self, S, &str, <S as alchemy_domain_test::saga::Saga>::Input, &alchemy_domain_test::telemetry::SpanContext) -> core::result::Result<alchemy_domain_test::host::SagaExecution, alchemy_domain_test::host::HostError>
 pub fn alchemy_domain_test::host::Host::status<S: alchemy_domain_test::saga::Saga>(&self, S, &str) -> core::result::Result<alchemy_domain_test::saga::SagaStatus<<S as alchemy_domain_test::saga::Saga>::Output, <S as alchemy_domain_test::saga::Saga>::Rejection>, alchemy_domain_test::host::HostError>
 impl alchemy_domain_test::host::Host
+pub fn alchemy_domain_test::host::Host::receipt<C: alchemy_domain_test::Command>(&self, C, &str) -> core::result::Result<core::option::Option<alchemy_domain_test::aggregate::Receipt<<C as alchemy_domain_test::Command>::Reply>>, alchemy_domain_test::host::HostError>
+pub fn alchemy_domain_test::host::Host::receipt_with<C: alchemy_domain_test::Command>(&self, C, &str, &alchemy_domain_test::host::Caller) -> core::result::Result<core::option::Option<alchemy_domain_test::aggregate::Receipt<<C as alchemy_domain_test::Command>::Reply>>, alchemy_domain_test::host::HostError>
+pub fn alchemy_domain_test::host::Host::send<C: alchemy_domain_test::Command>(&self, C) -> core::result::Result<alchemy_domain_test::aggregate::Receipt<<C as alchemy_domain_test::Command>::Reply>, alchemy_domain_test::host::HostError<<C as alchemy_domain_test::Command>::Rejection>>
+pub fn alchemy_domain_test::host::Host::send_with<C: alchemy_domain_test::Command>(&self, C, alchemy_domain_test::host::SendOptions) -> core::result::Result<alchemy_domain_test::aggregate::Receipt<<C as alchemy_domain_test::Command>::Reply>, alchemy_domain_test::host::HostError<<C as alchemy_domain_test::Command>::Rejection>>
+impl alchemy_domain_test::host::Host
 pub fn alchemy_domain_test::host::Host::schedule<C: alchemy_domain_test::aggregate::command::SchedulableCommand>(&self, C, impl core::convert::Into<alchemy_domain_test::effects::Due>) -> core::result::Result<alchemy_domain_test::effects::ScheduleReceipt, alchemy_domain_test::host::HostError>
 pub fn alchemy_domain_test::host::Host::schedule_with<C: alchemy_domain_test::Command>(&self, C, impl core::convert::Into<alchemy_domain_test::effects::Due>, &alchemy_domain_test::host::Caller) -> core::result::Result<alchemy_domain_test::effects::ScheduleReceipt, alchemy_domain_test::host::HostError>
 pub fn alchemy_domain_test::host::Host::unschedule<A: alchemy_domain_test::Aggregate>(&self, impl core::borrow::Borrow<alchemy_domain_test::aggregate::Ref<A>>, &str) -> core::result::Result<(), alchemy_domain_test::host::HostError>
 pub fn alchemy_domain_test::host::Host::unschedule_with<A: alchemy_domain_test::Aggregate>(&self, impl core::borrow::Borrow<alchemy_domain_test::aggregate::Ref<A>>, &str, &alchemy_domain_test::host::Caller) -> core::result::Result<(), alchemy_domain_test::host::HostError>
-impl alchemy_domain_test::host::Host
-pub fn alchemy_domain_test::host::Host::send<C: alchemy_domain_test::Command>(&self, C) -> core::result::Result<alchemy_domain_test::aggregate::Receipt<<C as alchemy_domain_test::Command>::Reply>, alchemy_domain_test::host::HostError<<C as alchemy_domain_test::Command>::Rejection>>
-pub fn alchemy_domain_test::host::Host::send_with<C: alchemy_domain_test::Command>(&self, C, alchemy_domain_test::host::SendOptions) -> core::result::Result<alchemy_domain_test::aggregate::Receipt<<C as alchemy_domain_test::Command>::Reply>, alchemy_domain_test::host::HostError<<C as alchemy_domain_test::Command>::Rejection>>
 impl core::fmt::Debug for alchemy_domain_test::host::Host
 pub fn alchemy_domain_test::host::Host::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::host::HostBuilder
@@ -960,7 +962,9 @@ pub fn alchemy_domain_test::Effects::open<T: core::clone::Clone>(&self, &alchemy
 pub fn alchemy_domain_test::Effects::seal<T>(impl core::convert::Into<alloc::string::String>, T) -> alchemy_domain_test::vault::Sealed<T>
 pub fn alchemy_domain_test::Effects::settle<M: alchemy_domain_test::Message>(M) -> M
 pub async fn alchemy_domain_test::Effects::shred(&self, &str)
+pub async fn alchemy_domain_test::Effects::shred_for_reuse(&self, &str)
 pub fn alchemy_domain_test::Effects::span(&self) -> core::option::Option<&alchemy_domain_test::telemetry::SpanContext>
+pub fn alchemy_domain_test::Effects::try_seal<T>(&self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<T>) -> core::result::Result<alchemy_domain_test::vault::Sealed<T>, alchemy_domain_test::vault::SubjectShredded>
 impl alchemy_domain_test::Effects
 pub async fn alchemy_domain_test::Effects::call<O: alchemy_domain_test::saga::Operation>(&self, O) -> core::result::Result<<O as alchemy_domain_test::saga::Operation>::Output, <O as alchemy_domain_test::saga::Operation>::Error>
 pub async fn alchemy_domain_test::Effects::compact<C: alchemy_domain_test::rewrite::Compaction>(&self, impl core::borrow::Borrow<alchemy_domain_test::aggregate::Ref<<C as alchemy_domain_test::rewrite::Compaction>::Aggregate>>, C) -> core::result::Result<alchemy_domain_test::rewrite::CompactReceipt, alchemy_domain_test::rewrite::CompactionLossy>
@@ -968,6 +972,7 @@ pub async fn alchemy_domain_test::Effects::defect<T>(&self, impl core::convert::
 pub async fn alchemy_domain_test::Effects::entries<St: alchemy_domain_test::stream::Stream>(&self, St, &str) -> alloc::vec::Vec<alchemy_domain_test::stream::Entry<St>>
 pub async fn alchemy_domain_test::Effects::hold(&self)
 pub async fn alchemy_domain_test::Effects::interrupted<T>(&self) -> T
+pub async fn alchemy_domain_test::Effects::receipt<C: alchemy_domain_test::Command>(&self, C, &str) -> core::result::Result<core::option::Option<alchemy_domain_test::aggregate::Receipt<<C as alchemy_domain_test::Command>::Reply>>, alchemy_domain_test::aggregate::CommandIdReused>
 pub async fn alchemy_domain_test::Effects::rewrite<R: alchemy_domain_test::rewrite::Rewrite>(&self, impl core::borrow::Borrow<alchemy_domain_test::aggregate::Ref<<R as alchemy_domain_test::rewrite::Rewrite>::Aggregate>>, R) -> core::result::Result<alchemy_domain_test::rewrite::RewriteReceipt, alchemy_domain_test::rewrite::InvariantBroken>
 pub async fn alchemy_domain_test::Effects::rewrite_with<R: alchemy_domain_test::rewrite::Rewrite>(&self, impl core::borrow::Borrow<alchemy_domain_test::aggregate::Ref<<R as alchemy_domain_test::rewrite::Rewrite>::Aggregate>>, R, alchemy_domain_test::rewrite::RewriteOptions) -> core::result::Result<alchemy_domain_test::rewrite::RewriteReceipt, alchemy_domain_test::rewrite::InvariantBroken>
 pub async fn alchemy_domain_test::Effects::saga<S: alchemy_domain_test::saga::Saga>(&self, S, impl core::convert::Into<alloc::string::String>) -> alchemy_domain_test::saga::Run<S>
@@ -1102,6 +1107,7 @@ pub fn alchemy_domain_test::Story<R, L, X>::clock(self, impl core::convert::Into
 pub fn alchemy_domain_test::Story<R, L, X>::provide<T: alchemy_domain_test::context::bounds::Provided>(self, T) -> alchemy_domain_test::Story<R, L, T>
 pub fn alchemy_domain_test::Story<R, L, X>::provide_with<T: alchemy_domain_test::RequestContext>(self, impl core::ops::function::Fn(&alchemy_domain_test::story::Sent<'_>) -> core::result::Result<T, alloc::boxed::Box<(dyn core::error::Error + core::marker::Send + core::marker::Sync)>> + 'static) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, alchemy_domain_test::context::Computed<T>>
 pub fn alchemy_domain_test::Story<R, L, X>::shred(self, impl core::convert::Into<alloc::string::String>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::shred_for_reuse(self, impl core::convert::Into<alloc::string::String>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
 impl<R, L, X> alchemy_domain_test::Story<R, L, X>
 pub fn alchemy_domain_test::Story<R, L, X>::call<O: alchemy_domain_test::saga::Operation>(self, impl alchemy_domain_test::message::Matches<O>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
 pub fn alchemy_domain_test::Story<R, L, X>::call_as<O: alchemy_domain_test::saga::Operation>(self, &str, impl alchemy_domain_test::message::Matches<O>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
@@ -2527,6 +2533,9 @@ pub alchemy_domain_test::telemetry::SpanName::External::system: alchemy_domain_t
 pub alchemy_domain_test::telemetry::SpanName::Policy(alchemy_domain_test::block::Name)
 pub alchemy_domain_test::telemetry::SpanName::Projection(alchemy_domain_test::block::Name)
 pub alchemy_domain_test::telemetry::SpanName::Query(alchemy_domain_test::block::Name)
+pub alchemy_domain_test::telemetry::SpanName::Receipt
+pub alchemy_domain_test::telemetry::SpanName::Receipt::aggregate: alchemy_domain_test::block::Name
+pub alchemy_domain_test::telemetry::SpanName::Receipt::command: alchemy_domain_test::block::Name
 pub alchemy_domain_test::telemetry::SpanName::Rewrite
 pub alchemy_domain_test::telemetry::SpanName::Rewrite::aggregate: alchemy_domain_test::block::Name
 pub alchemy_domain_test::telemetry::SpanName::Rewrite::rewrite: alchemy_domain_test::block::Name
@@ -2549,6 +2558,7 @@ pub fn alchemy_domain_test::telemetry::SpanName::parse(&str) -> core::option::Op
 pub const fn alchemy_domain_test::telemetry::SpanName::policy<P: alchemy_domain_test::Policy>() -> alchemy_domain_test::telemetry::SpanName
 pub const fn alchemy_domain_test::telemetry::SpanName::projection<P: alchemy_domain_test::projection::Projection>() -> alchemy_domain_test::telemetry::SpanName
 pub const fn alchemy_domain_test::telemetry::SpanName::query<Q: alchemy_domain_test::query::Query>() -> alchemy_domain_test::telemetry::SpanName
+pub const fn alchemy_domain_test::telemetry::SpanName::receipt<A: alchemy_domain_test::Aggregate, C: alchemy_domain_test::Command>() -> alchemy_domain_test::telemetry::SpanName
 pub const fn alchemy_domain_test::telemetry::SpanName::rewrite<R: alchemy_domain_test::rewrite::Rewrite>() -> alchemy_domain_test::telemetry::SpanName
 pub const fn alchemy_domain_test::telemetry::SpanName::saga<S: alchemy_domain_test::saga::Saga>() -> alchemy_domain_test::telemetry::SpanName
 pub const fn alchemy_domain_test::telemetry::SpanName::schedule<A: alchemy_domain_test::Aggregate, C: alchemy_domain_test::Command>() -> alchemy_domain_test::telemetry::SpanName
@@ -2820,7 +2830,7 @@ impl core::fmt::Display for alchemy_domain_test::time::ParseTimestampError
 pub fn alchemy_domain_test::time::ParseTimestampError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for alchemy_domain_test::time::ParseTimestampError
 pub mod alchemy_domain_test::vault
-pub struct alchemy_domain_test::vault::Seal(_)
+pub struct alchemy_domain_test::vault::Seal
 impl core::fmt::Debug for alchemy_domain_test::vault::Seal
 pub fn alchemy_domain_test::vault::Seal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::vault::Sealed<T>
@@ -2828,6 +2838,7 @@ impl<T> alchemy_domain_test::vault::Sealed<T>
 pub fn alchemy_domain_test::vault::Sealed<T>::in_test(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<T>) -> Self
 pub fn alchemy_domain_test::vault::Sealed<T>::is_plain(&self) -> bool
 pub fn alchemy_domain_test::vault::Sealed<T>::plain(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<T>) -> Self
+pub fn alchemy_domain_test::vault::Sealed<T>::reused(self, u64) -> Self
 pub fn alchemy_domain_test::vault::Sealed<T>::subject(&self) -> &str
 impl<T: alchemy_domain_test::Message> alchemy_domain_test::Message for alchemy_domain_test::vault::Sealed<T>
 pub const alchemy_domain_test::vault::Sealed<T>::VARIANTS: &'static [(&'static str, &'static str)]
@@ -2847,10 +2858,28 @@ impl<T: core::cmp::PartialOrd> core::cmp::PartialOrd for alchemy_domain_test::va
 pub fn alchemy_domain_test::vault::Sealed<T>::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
 impl<T: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::vault::Sealed<T>
 pub fn alchemy_domain_test::vault::Sealed<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub struct alchemy_domain_test::vault::SubjectShredded
+pub alchemy_domain_test::vault::SubjectShredded::subject: alloc::string::String
+impl alchemy_domain_test::vault::SubjectShredded
+pub fn alchemy_domain_test::vault::SubjectShredded::subject(&self) -> &str
+impl core::clone::Clone for alchemy_domain_test::vault::SubjectShredded
+pub fn alchemy_domain_test::vault::SubjectShredded::clone(&self) -> Self
+impl core::cmp::Eq for alchemy_domain_test::vault::SubjectShredded
+impl core::cmp::PartialEq for alchemy_domain_test::vault::SubjectShredded
+pub fn alchemy_domain_test::vault::SubjectShredded::eq(&self, &Self) -> bool
+impl core::error::Error for alchemy_domain_test::vault::SubjectShredded
+impl core::fmt::Debug for alchemy_domain_test::vault::SubjectShredded
+pub fn alchemy_domain_test::vault::SubjectShredded::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for alchemy_domain_test::vault::SubjectShredded
+pub fn alchemy_domain_test::vault::SubjectShredded::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for alchemy_domain_test::vault::SubjectShredded
 pub struct alchemy_domain_test::vault::Vault
 impl alchemy_domain_test::vault::Vault
 pub fn alchemy_domain_test::vault::Vault::is_shredded(&self, &str) -> bool
 pub fn alchemy_domain_test::vault::Vault::open<T: core::clone::Clone>(&self, &alchemy_domain_test::vault::Sealed<T>) -> core::option::Option<T>
+pub fn alchemy_domain_test::vault::Vault::seal<T>(&self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<T>) -> core::result::Result<alchemy_domain_test::vault::Sealed<T>, alchemy_domain_test::vault::SubjectShredded>
+pub fn alchemy_domain_test::vault::Vault::shred(&mut self, &str)
+pub fn alchemy_domain_test::vault::Vault::shred_for_reuse(&mut self, &str)
 impl core::clone::Clone for alchemy_domain_test::vault::Vault
 pub fn alchemy_domain_test::vault::Vault::clone(&self) -> Self
 impl core::default::Default for alchemy_domain_test::vault::Vault
@@ -3362,7 +3391,9 @@ pub fn alchemy_domain_test::Effects::open<T: core::clone::Clone>(&self, &alchemy
 pub fn alchemy_domain_test::Effects::seal<T>(impl core::convert::Into<alloc::string::String>, T) -> alchemy_domain_test::vault::Sealed<T>
 pub fn alchemy_domain_test::Effects::settle<M: alchemy_domain_test::Message>(M) -> M
 pub async fn alchemy_domain_test::Effects::shred(&self, &str)
+pub async fn alchemy_domain_test::Effects::shred_for_reuse(&self, &str)
 pub fn alchemy_domain_test::Effects::span(&self) -> core::option::Option<&alchemy_domain_test::telemetry::SpanContext>
+pub fn alchemy_domain_test::Effects::try_seal<T>(&self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<T>) -> core::result::Result<alchemy_domain_test::vault::Sealed<T>, alchemy_domain_test::vault::SubjectShredded>
 impl alchemy_domain_test::Effects
 pub async fn alchemy_domain_test::Effects::call<O: alchemy_domain_test::saga::Operation>(&self, O) -> core::result::Result<<O as alchemy_domain_test::saga::Operation>::Output, <O as alchemy_domain_test::saga::Operation>::Error>
 pub async fn alchemy_domain_test::Effects::compact<C: alchemy_domain_test::rewrite::Compaction>(&self, impl core::borrow::Borrow<alchemy_domain_test::aggregate::Ref<<C as alchemy_domain_test::rewrite::Compaction>::Aggregate>>, C) -> core::result::Result<alchemy_domain_test::rewrite::CompactReceipt, alchemy_domain_test::rewrite::CompactionLossy>
@@ -3370,6 +3401,7 @@ pub async fn alchemy_domain_test::Effects::defect<T>(&self, impl core::convert::
 pub async fn alchemy_domain_test::Effects::entries<St: alchemy_domain_test::stream::Stream>(&self, St, &str) -> alloc::vec::Vec<alchemy_domain_test::stream::Entry<St>>
 pub async fn alchemy_domain_test::Effects::hold(&self)
 pub async fn alchemy_domain_test::Effects::interrupted<T>(&self) -> T
+pub async fn alchemy_domain_test::Effects::receipt<C: alchemy_domain_test::Command>(&self, C, &str) -> core::result::Result<core::option::Option<alchemy_domain_test::aggregate::Receipt<<C as alchemy_domain_test::Command>::Reply>>, alchemy_domain_test::aggregate::CommandIdReused>
 pub async fn alchemy_domain_test::Effects::rewrite<R: alchemy_domain_test::rewrite::Rewrite>(&self, impl core::borrow::Borrow<alchemy_domain_test::aggregate::Ref<<R as alchemy_domain_test::rewrite::Rewrite>::Aggregate>>, R) -> core::result::Result<alchemy_domain_test::rewrite::RewriteReceipt, alchemy_domain_test::rewrite::InvariantBroken>
 pub async fn alchemy_domain_test::Effects::rewrite_with<R: alchemy_domain_test::rewrite::Rewrite>(&self, impl core::borrow::Borrow<alchemy_domain_test::aggregate::Ref<<R as alchemy_domain_test::rewrite::Rewrite>::Aggregate>>, R, alchemy_domain_test::rewrite::RewriteOptions) -> core::result::Result<alchemy_domain_test::rewrite::RewriteReceipt, alchemy_domain_test::rewrite::InvariantBroken>
 pub async fn alchemy_domain_test::Effects::saga<S: alchemy_domain_test::saga::Saga>(&self, S, impl core::convert::Into<alloc::string::String>) -> alchemy_domain_test::saga::Run<S>
@@ -3504,6 +3536,7 @@ pub fn alchemy_domain_test::Story<R, L, X>::clock(self, impl core::convert::Into
 pub fn alchemy_domain_test::Story<R, L, X>::provide<T: alchemy_domain_test::context::bounds::Provided>(self, T) -> alchemy_domain_test::Story<R, L, T>
 pub fn alchemy_domain_test::Story<R, L, X>::provide_with<T: alchemy_domain_test::RequestContext>(self, impl core::ops::function::Fn(&alchemy_domain_test::story::Sent<'_>) -> core::result::Result<T, alloc::boxed::Box<(dyn core::error::Error + core::marker::Send + core::marker::Sync)>> + 'static) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, alchemy_domain_test::context::Computed<T>>
 pub fn alchemy_domain_test::Story<R, L, X>::shred(self, impl core::convert::Into<alloc::string::String>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::shred_for_reuse(self, impl core::convert::Into<alloc::string::String>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
 impl<R, L, X> alchemy_domain_test::Story<R, L, X>
 pub fn alchemy_domain_test::Story<R, L, X>::call<O: alchemy_domain_test::saga::Operation>(self, impl alchemy_domain_test::message::Matches<O>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
 pub fn alchemy_domain_test::Story<R, L, X>::call_as<O: alchemy_domain_test::saga::Operation>(self, &str, impl alchemy_domain_test::message::Matches<O>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>

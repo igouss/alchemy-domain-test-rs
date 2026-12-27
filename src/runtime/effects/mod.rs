@@ -13,7 +13,7 @@ use crate::model::{ModelDef, NotInModel, Services};
 use crate::rewrite::{
     CompactReceipt, CompactionLossy, InvariantBroken, RewriteOptions, RewriteReceipt,
 };
-use crate::vault::{Seal, Sealed};
+use crate::vault::{Seal, Sealed, SubjectShredded};
 use crate::{Defect, Message};
 use std::cell::Cell;
 use std::future::poll_fn;
@@ -211,11 +211,21 @@ impl Effects {
     }
 
     /// Shred a subject's key in the story's vault (upstream's `vault.shred`):
-    /// nothing sealed for them opens afterwards, and no stored event changes.
+    /// nothing sealed for them opens afterwards, nothing new is sealed for
+    /// them, and no stored event changes.
     pub async fn shred(&self, subject: &str) {
         self.step(|| format!("shred {subject}")).await;
         self.rt.write_access_with(|| Resource::Subject(subject.into()));
         self.rt.state_mut().vault.shred(subject);
+    }
+
+    /// Shred a subject's key and allow sealing for them again under a new key
+    /// generation (upstream's `vault.shred(subject, { reuse: true })`): what
+    /// was sealed before stays unreadable.
+    pub async fn shred_for_reuse(&self, subject: &str) {
+        self.step(|| format!("shred {subject}")).await;
+        self.rt.write_access_with(|| Resource::Subject(subject.into()));
+        self.rt.state_mut().vault.shred_for_reuse(subject);
     }
 
     /// The value inside a sealed one (upstream's `vault.open`): `None` once
@@ -224,6 +234,21 @@ impl Effects {
     pub fn open<T: Clone>(&self, sealed: &Sealed<T>) -> Option<T> {
         self.rt.read_access_with(|| Resource::Subject(sealed.subject().into()));
         self.rt.state().vault.open(sealed)
+    }
+
+    /// Seal a value for a subject against the runtime's vault, refusing a
+    /// shredded subject with [`SubjectShredded`].
+    ///
+    /// # Errors
+    /// [`SubjectShredded`] when the subject's key was shredded and not shredded for reuse.
+    pub fn try_seal<T>(
+        &self,
+        subject: impl Into<String>,
+        value: impl Into<T>,
+    ) -> Result<Sealed<T>, SubjectShredded> {
+        let subject = subject.into();
+        self.rt.read_access_with(|| Resource::Subject(subject.as_str().into()));
+        self.rt.state().vault.seal(subject, value)
     }
 
     /// Seal a value for a subject in server code (upstream's `vault.seal`),

@@ -343,20 +343,20 @@ fn command_spec<A: Handles<C>, C: Command>() -> CommandSpec {
     CommandSpec { ty: Some(TypeId::of::<C>()), ..spec.context(C::Context::declared()) }
 }
 
+pub(crate) fn typed_receipt<C: Command>(raw: Receipt<Val>) -> Result<Receipt<C::Reply>, Defect> {
+    let reply = typed::<C::Reply>(&raw.reply, "a reply").map_err(|fault| fault.defect())?.clone();
+    Ok(Receipt { reply, commits: raw.commits, events: raw.events })
+}
+
 /// What `C` was decided as, as `C`'s: its receipt, or its rejection; or
 /// why a host's reply or rejection is not of `C`'s types, as the defect it is.
 pub(crate) fn receipt<C: Command>(
     decided: Decided,
 ) -> Result<Result<Receipt<C::Reply>, C::Rejection>, Defect> {
-    let taken = |fault: Fault| fault.defect();
     Ok(match decided {
-        Ok(receipt) => Ok(Receipt {
-            reply: typed::<C::Reply>(&receipt.reply, "a reply").map_err(taken)?.clone(),
-            commits: receipt.commits,
-            events: receipt.events,
-        }),
-        Err(rejection) => {
-            Err(typed::<C::Rejection>(&rejection, "a rejection").map_err(taken)?.clone())
-        }
+        Ok(raw) => Ok(typed_receipt::<C>(raw)?),
+        Err(rejection) => Err(typed::<C::Rejection>(&rejection, "a rejection")
+            .map_err(|fault| fault.defect())?
+            .clone()),
     })
 }

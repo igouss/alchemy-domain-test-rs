@@ -32,7 +32,9 @@ pub(crate) use client::{
     Asking, Judging, ReadOf, ReadTarget, Scheduling, Starting, Unschedulable, ask, judge_read,
     schedule, start, unschedule,
 };
-pub(crate) use decide::{Decided, Parent, SendMeta, Undecided, decide, send, targets};
+pub(crate) use decide::{
+    Decided, Parent, SendMeta, Undecided, decide, lookup_receipt, seal_with_vault, send, targets,
+};
 pub(crate) use deliver::{
     Batch, Delivery, DeliveryId, EmissionVal, Handling, Logged, Provenance, Revision, RevisionKind,
     RewriteJournal, RouteChange, Row, ViewKeyState,

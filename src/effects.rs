@@ -62,7 +62,7 @@ use crate::View;
 use crate::aggregate::Ref;
 use crate::aggregate::SchedulableCommand;
 use crate::aggregate::state_of;
-use crate::aggregate::{Receipt, Refused, receipt};
+use crate::aggregate::{CommandIdReused, Receipt, Refused, receipt, typed_receipt};
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{Key, Val};
 use crate::message::typed;
@@ -116,6 +116,26 @@ impl Effects {
             .map_err(Refused::CommandIdReused)?;
         match receipt::<C>(decided) {
             Ok(outcome) => outcome.map_err(Refused::Rejected),
+            Err(defect) => die(self.runtime(), defect).await,
+        }
+    }
+
+    /// Read the receipt an earlier accepted `command` answered under
+    /// `command_id`, without sending or deciding it (upstream's
+    /// `client.receipt`): `Ok(None)` when the instance accepted nothing under
+    /// that id, or [`CommandIdReused`] when another command was accepted under
+    /// it. A decision command keeps no receipts and ends the task with a defect.
+    ///
+    /// # Errors
+    /// [`CommandIdReused`] when `command_id` was accepted for another command.
+    pub async fn receipt<C: Command>(
+        &self,
+        command: C,
+        command_id: &str,
+    ) -> Result<Option<Receipt<C::Reply>>, CommandIdReused> {
+        let found = self.receipt_keyed(&Key::of::<C>(), &Val::new(command), command_id).await?;
+        match found.map(typed_receipt::<C>).transpose() {
+            Ok(receipt) => Ok(receipt),
             Err(defect) => die(self.runtime(), defect).await,
         }
     }

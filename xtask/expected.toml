@@ -8,9 +8,9 @@
 # binding needs. The same tests pass on the oldest toolchain the crates support (`test-msrv`,
 # `test-msrv-prove`): `default` and `prove` pin those runs too.
 [tests]
-default = 802
-proptest = 814
-bolero = 809
+default = 808
+proptest = 820
+bolero = 815
 wasm = 137
 
 # Each listing's snapshot in xtask/public-api/: its lines, the prelude's left out (they repeat the
@@ -19,9 +19,9 @@ wasm = 137
 # a derive counted with its trait, and its root tier, those the crate's root holds (xtask/README.md).
 # A feature's listing holds what it adds to the default features' API.
 [public-api.alchemy-domain-test]
-learn = 222
+learn = 223
 root = 30
-lines = 3274
+lines = 3303
 
 [public-api."alchemy-domain-test+proptest"]
 learn = 19
@@ -114,7 +114,7 @@ wasm = 1
 wasm-driver = 0
 examples = 4
 benches = 4
-tests = 1234
+tests = 1229
 xtask = 617
 
 # Each guide's size in bytes (xtask/README.md says which files are guides): a guide holds what the

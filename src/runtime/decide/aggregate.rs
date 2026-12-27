@@ -68,7 +68,6 @@ impl Deciding<'_> {
                     after: &after,
                     command: self.command,
                     events: &events,
-                    services: self.services,
                 };
                 inner.hold_step(rt, &spec.transitions, &step, |s| format!("{stream} {}", s.code()));
             }

@@ -1,4 +1,3 @@
-use crate::dynamic::Val;
 use crate::telemetry::SpanContext;
 use std::rc::Rc;
 
@@ -7,11 +6,9 @@ pub(crate) struct SendMeta {
     pub command_id: Rc<str>,
     pub correlation_id: Rc<str>,
     pub parent: Parent,
-    /// What tells the command apart from another sent under its id
-    /// ([`Val::fingerprint`]), when its caller named the id: an accepted
-    /// command's receipt keeps it, and one sent again under the id that
-    /// differs is not applied. An id derived for the command has none.
-    pub fingerprint: Option<Val>,
+    /// Whether the caller named the id, so the runtime fingerprints the
+    /// command against the vault before sealing it.
+    pub named: bool,
 }
 
 impl SendMeta {
@@ -28,15 +25,15 @@ impl SendMeta {
             command_id,
             correlation_id,
             parent: trace.map_or(Parent::None, Parent::Continue),
-            fingerprint: None,
+            named: false,
         }
     }
 
-    /// The same, sent under an id its caller named: `command` (as it was
-    /// sent, before it was sealed) tells it apart from another sent under it.
+    /// The same, sent under an id its caller named: its command tells it
+    /// apart from another sent under that id.
     #[must_use]
-    pub(crate) fn named(self, command: &Val) -> SendMeta {
-        SendMeta { fingerprint: Some(command.fingerprint()), ..self }
+    pub(crate) fn named(self) -> SendMeta {
+        SendMeta { named: true, ..self }
     }
 }
 

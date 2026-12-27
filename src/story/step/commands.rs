@@ -61,7 +61,7 @@ impl Sending {
             rt,
             &self.key,
             self.command.clone(),
-            SendMeta::new(command_id, None, story_span).named(&self.command),
+            SendMeta::new(command_id, None, story_span).named(),
             services,
         )?;
         Ok(decided.map(|decided| match decided {

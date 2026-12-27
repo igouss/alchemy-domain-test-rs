@@ -3,7 +3,7 @@ use super::{Fault, Val};
 use crate::Exit;
 use crate::block::Name;
 use crate::context::ContextKey;
-use crate::model::{Services, Written};
+use crate::model::Written;
 use crate::vault::Unsealed;
 use crate::verify::RuleId;
 use crate::{Cx, Envelope};
@@ -59,8 +59,6 @@ pub(crate) struct StepVal<'a, S: ?Sized> {
     pub command: &'a Val,
     /// The events the command recorded, in the order recorded.
     pub events: &'a [Val],
-    /// The services the command was sent with, its request contexts among them.
-    pub services: &'a Services,
 }
 
 /// A rule every step keeps: one of an aggregate's or a decision's `transitions`.

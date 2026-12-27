@@ -20,6 +20,10 @@ impl DynStory {
     }
 
     pub(crate) fn shred(self, subject: impl Into<String>) -> Self {
-        self.step(Step::Model(ModelStep::Shred { subject: subject.into() }))
+        self.step(Step::Model(ModelStep::Shred { subject: subject.into(), reuse: false }))
+    }
+
+    pub(crate) fn shred_for_reuse(self, subject: impl Into<String>) -> Self {
+        self.step(Step::Model(ModelStep::Shred { subject: subject.into(), reuse: true }))
     }
 }

@@ -122,12 +122,24 @@ fn btreeset_and_vecdeque_seal_and_fingerprint_and_reject_unsealed_events() {
             "store-1",
             StoreVaulted {
                 id: "b-1",
+                tags: [Sealed::plain("s-b", "two"), Sealed::plain("s-a", "one")],
+                queue: [Sealed::plain("q-1", "first"), Sealed::plain("q-2", "second")],
+                labels: ["beta", "alpha"],
+                numbers: [1, 2, 3],
+            },
+        )
+        .then_nothing(&bag)
+        .when_as(
+            "store-1",
+            StoreVaulted {
+                id: "b-1",
                 tags: [Sealed::plain("s-b", "other-two"), Sealed::plain("s-a", "other-one")],
                 queue: [Sealed::plain("q-1", "other-first"), Sealed::plain("q-2", "other-second")],
                 labels: ["beta", "alpha"],
                 numbers: [1, 2, 3],
             },
         )
+        .reused("store-1")
         .then_nothing(&bag)
         .check_on(&model);
 
@@ -142,6 +154,22 @@ fn btreeset_and_vecdeque_seal_and_fingerprint_and_reject_unsealed_events() {
     assert_eq!(
         queue_leak.reason(),
         "When: Unsealed: LeakedQueue holds a value for q-1 that was never sealed: seal it with the Vault, or send it in a command"
+    );
+
+    let shredded = Story::new()
+        .shred("s-b")
+        .when(StoreVaulted {
+            id: "b-1",
+            tags: [Sealed::plain("s-a", "one"), Sealed::plain("s-b", "two")],
+            queue: [],
+            labels: [],
+            numbers: [],
+        })
+        .outcome_on(&model)
+        .expect_err("shredded subject inside collection");
+    assert_eq!(
+        shredded.reason(),
+        "When: SubjectShredded: s-b was shredded, and nothing is sealed for a shredded subject: shred with { reuse: true } when the subject may come back"
     );
 }
 

@@ -226,3 +226,39 @@ pub(super) fn decided(
     let duration = millis_between(started, now);
     telemetry.observe(Histogram::CommandDuration, duration, of);
 }
+
+pub(super) fn receipt_started(
+    aggregate: &Name,
+    command: &Name,
+    command_id: &str,
+    parent: Option<crate::telemetry::SpanContext>,
+    now: Timestamp,
+) -> SpanStart {
+    SpanStart {
+        name: SpanName::Receipt { aggregate: aggregate.clone(), command: command.clone() },
+        kind: SpanKind::Client,
+        parent,
+        links: Vec::new(),
+        attributes: vec![
+            (DomainAttribute::Aggregate.into(), aggregate.to_cow().into()),
+            (DomainAttribute::CommandId.into(), command_id.into()),
+        ],
+        at: now,
+    }
+}
+
+pub(super) fn receipt_ended(
+    telemetry: &RunTelemetry,
+    span: Option<&ActiveSpan>,
+    found: &Result<
+        Result<Option<crate::aggregate::Receipt<Val>>, crate::aggregate::CommandIdReused>,
+        Undecided,
+    >,
+    now: Timestamp,
+) {
+    telemetry.end(span, now, || match found {
+        Ok(Ok(_)) => SpanExit::Success,
+        Ok(Err(reused)) => SpanExit::Failure(crate::Message::tag(reused).to_string()),
+        Err(undecided) => SpanExit::Defect(undecided.to_string()),
+    });
+}

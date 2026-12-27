@@ -2,7 +2,7 @@ use crate::aggregate::CommandIdReused;
 use crate::block::StreamRef;
 use crate::dynamic::{Key, Val};
 use crate::effects::{Due, ScheduleReceipt, UnscheduleError};
-use crate::runtime::{Decided, Scheduling, schedule, send, unschedule};
+use crate::runtime::{Decided, Scheduling, lookup_receipt, schedule, send, unschedule};
 
 use super::{EffectsOwner, die};
 use crate::Effects;
@@ -36,9 +36,21 @@ impl Effects {
         command_id: &str,
     ) -> Result<Decided, CommandIdReused> {
         self.step(|| key.to_string()).await;
-        let meta = self.meta(command_id).named(&command);
+        let meta = self.meta(command_id).named();
         match send(&self.rt, key, command, meta, &self.services) {
             Ok(sent) => sent.map(|decided| self.decided(decided)),
+            Err(problem) => die(&self.rt, problem.to_string()).await,
+        }
+    }
+
+    pub(crate) async fn receipt_keyed(
+        &self,
+        key: &Key,
+        command: &Val,
+        command_id: &str,
+    ) -> Result<Option<crate::aggregate::Receipt<Val>>, CommandIdReused> {
+        match lookup_receipt(&self.rt, key, command, command_id, self.parent().cloned()) {
+            Ok(found) => found,
             Err(problem) => die(&self.rt, problem.to_string()).await,
         }
     }

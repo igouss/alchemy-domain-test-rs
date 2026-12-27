@@ -160,3 +160,34 @@ fn a_rule_reads_which_keys_the_vault_has_shredded() {
         .expect_err("forgetting p-1 shreds its key");
     assert_eq!(not.report().rules()[0].standing(), Standing::Broken);
 }
+
+#[derive(Saga)]
+#[saga(input = String, output = (bool, Option<String>, Option<String>))]
+struct TrySealAndReuse;
+
+impl Executes<TrySealAndReuse> for TrySealAndReuse {
+    async fn run(
+        &self,
+        cx: Effects,
+        subject: String,
+        note: String,
+    ) -> Result<(bool, Option<String>, Option<String>), Infallible> {
+        let first = cx.try_seal(subject.as_str(), note.as_str()).expect("initial seal succeeds");
+        cx.shred(&subject).await;
+        let refused = cx.try_seal::<&str>(subject.as_str(), note.as_str()).is_err();
+        cx.shred_for_reuse(&subject).await;
+        let again = cx.try_seal(subject.as_str(), note).expect("seal succeeds after reuse");
+        Ok((refused, cx.open(&first), cx.open(&again)))
+    }
+}
+
+#[test]
+#[story]
+fn effects_try_seal_refuses_shredded_subjects_until_shredded_for_reuse() {
+    let model =
+        Model::builder("Notes").saga(TrySealAndReuse, |_| TrySealAndReuse).build().expect("model");
+    Story::new()
+        .start(TrySealAndReuse, "c-1", "a note".to_string())
+        .saga(TrySealAndReuse, "c-1", SagaStatus::Completed((true, None, Some("a note"))))
+        .check_on(&InMemory::new(model));
+}

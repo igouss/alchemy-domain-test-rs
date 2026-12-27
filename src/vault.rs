@@ -38,8 +38,56 @@
 
 use crate::block::Name;
 use crate::dynamic::Val;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+
+/// A value was to be sealed for a subject whose key was shredded
+/// (upstream's `SubjectShredded`, Vault.ts): nothing is sealed or stored.
+///
+/// # Examples
+///
+/// ```
+/// use alchemy_domain_test::vault::{Sealed, SubjectShredded, Vault};
+///
+/// let mut vault = Vault::default();
+/// let first: Sealed<&str> = vault.seal("c-1", "1 Main St").unwrap();
+/// vault.shred("c-1");
+/// assert_eq!(vault.open(&first), None);
+///
+/// let err: SubjectShredded = vault.seal::<&str>("c-1", "2 Elm St").unwrap_err();
+/// assert_eq!(err.subject(), "c-1");
+///
+/// vault.shred_for_reuse("c-1");
+/// let again: Sealed<&str> = vault.seal("c-1", "2 Elm St").unwrap();
+/// assert_eq!(vault.open(&first), None);
+/// assert_eq!(vault.open(&again), Some("2 Elm St"));
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct SubjectShredded {
+    /// The subject whose key was shredded.
+    pub subject: String,
+}
+
+impl SubjectShredded {
+    /// The subject whose key was shredded.
+    #[must_use]
+    pub fn subject(&self) -> &str {
+        &self.subject
+    }
+}
+
+impl fmt::Display for SubjectShredded {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "SubjectShredded: {} was shredded, and nothing is sealed for a shredded subject: shred with {{ reuse: true }} when the subject may come back",
+            self.subject
+        )
+    }
+}
+
+impl std::error::Error for SubjectShredded {}
 
 /// A value sealed under one subject's key (upstream's `Sealed`). It names the
 /// subject and holds the value, which only the vault reads: [`Ask::open`]
@@ -52,8 +100,9 @@ use std::fmt;
 /// still plain, made any other way, is never stored.
 ///
 /// Two sealed values are equal when they are held alike, for one subject,
-/// and hold equal values; in a command's fingerprint, the subject alone
-/// counts.
+/// and hold equal values. In a command's fingerprint, plain values are bound
+/// to their plaintext and subject key generation, whereas already-sealed
+/// values count by their subject alone.
 ///
 /// See [the module's example](crate::vault#examples).
 ///
@@ -70,10 +119,13 @@ enum SealedState<T> {
     /// Made with [`Sealed::plain`], and not yet through a command.
     Plain(T),
     /// Sealed by the story's vault, which encrypts nothing.
-    Clear(T),
-    /// Counted by its subject alone, in the fingerprint of a command sent
-    /// under an id of its caller's (upstream's `Vault.withoutSealed`): a
-    /// value sealed afresh on each send never tells two sends apart.
+    Clear { generation: u64, value: T },
+    /// Fingerprint form of a plain value: bound to its plaintext and subject
+    /// key generation so retries with changed text or after `shred_for_reuse`
+    /// fail with `CommandIdReused`.
+    Fingerprinted { generation: u64, value: T },
+    /// Counted by its subject alone, in the fingerprint of an already-sealed
+    /// value sent under an id of its caller's (upstream's `Vault.commandFingerprint`).
     Counted,
 }
 
@@ -93,7 +145,20 @@ impl<T> Sealed<T> {
     /// [`plain`](Self::plain)'s does.
     #[must_use]
     pub fn in_test(subject: impl Into<String>, value: impl Into<T>) -> Self {
-        Sealed { subject: subject.into(), state: SealedState::Clear(value.into()) }
+        Sealed {
+            subject: subject.into(),
+            state: SealedState::Clear { generation: 0, value: value.into() },
+        }
+    }
+
+    /// The same sealed value after its subject was shredded for reuse `times`
+    /// times, for a story to expect after [`Story::shred_for_reuse`](crate::Story::shred_for_reuse).
+    #[must_use]
+    pub fn reused(mut self, times: u64) -> Self {
+        if let SealedState::Clear { generation, .. } = &mut self.state {
+            *generation = times;
+        }
+        self
     }
 
     /// Whose key it is sealed under, such as a customer's id.
@@ -130,7 +195,18 @@ impl<T> Sealed<T> {
         out.field("subject", &self.subject);
         match &self.state {
             SealedState::Plain(value) => format(&mut out, "plain", value),
-            SealedState::Clear(value) => format(&mut out, "clear", value),
+            SealedState::Clear { generation, value } => {
+                format(&mut out, "clear", value);
+                if *generation > 0 {
+                    out.field("reused", generation);
+                }
+            }
+            SealedState::Fingerprinted { generation, value } => {
+                format(&mut out, "plain", value);
+                if *generation > 0 {
+                    out.field("reused", generation);
+                }
+            }
             SealedState::Counted => {}
         }
         out.finish()
@@ -147,17 +223,51 @@ enum SealMode {
 /// arrives: the runtime hands one to [`Message::seal`](crate::Message::seal),
 /// and nothing else can make one. See [the module's example](crate::vault#examples).
 #[derive(Debug)]
-pub struct Seal(SealMode);
+pub struct Seal {
+    mode: SealMode,
+    vault: Option<Vault>,
+    subjects: Vec<String>,
+    shredded: Option<SubjectShredded>,
+}
 
 impl Seal {
     pub(crate) fn new() -> Self {
-        Seal(SealMode::Clear)
+        Seal { mode: SealMode::Clear, vault: None, subjects: Vec::new(), shredded: None }
     }
 
-    /// What makes a command's fingerprint: each value it carries sealed
-    /// counts by its subject alone.
-    pub(crate) fn counting() -> Self {
-        Seal(SealMode::Counted)
+    pub(crate) fn in_vault(vault: &Vault) -> Self {
+        Seal {
+            mode: SealMode::Clear,
+            vault: Some(vault.clone()),
+            subjects: Vec::new(),
+            shredded: None,
+        }
+    }
+
+    pub(crate) fn counting_in(vault: &Vault) -> Self {
+        Seal {
+            mode: SealMode::Counted,
+            vault: Some(vault.clone()),
+            subjects: Vec::new(),
+            shredded: None,
+        }
+    }
+
+    pub(crate) fn finish(self) -> (Vec<String>, Result<(), SubjectShredded>) {
+        let result = self.shredded.map_or(Ok(()), Err);
+        (self.subjects, result)
+    }
+
+    fn note_plain(&mut self, subject: &str) -> u64 {
+        if let Some(vault) = &self.vault {
+            self.subjects.push(subject.to_string());
+            if vault.is_shredded(subject) && self.shredded.is_none() {
+                self.shredded = Some(SubjectShredded { subject: subject.to_string() });
+            }
+            vault.generation(subject)
+        } else {
+            0
+        }
     }
 }
 
@@ -167,20 +277,43 @@ impl Seal {
 #[derive(Clone, Debug, Default)]
 pub struct Vault {
     shredded: BTreeSet<String>,
+    reuses: BTreeMap<String, u64>,
 }
 
 impl Vault {
-    /// The value inside: `None` once its subject's key is shredded. A value
-    /// still plain opens as it is.
+    fn generation(&self, subject: &str) -> u64 {
+        self.reuses.get(subject).copied().unwrap_or(0)
+    }
+
+    /// Seal a value for `subject` under its current key generation.
+    ///
+    /// # Errors
+    /// [`SubjectShredded`] when the subject's key was shredded and not shredded for reuse.
+    pub fn seal<T>(
+        &self,
+        subject: impl Into<String>,
+        value: impl Into<T>,
+    ) -> Result<Sealed<T>, SubjectShredded> {
+        let subject = subject.into();
+        if self.is_shredded(&subject) {
+            return Err(SubjectShredded { subject });
+        }
+        let generation = self.generation(&subject);
+        Ok(Sealed { subject, state: SealedState::Clear { generation, value: value.into() } })
+    }
+
+    /// The value inside: `None` once its subject's key is shredded or rotated
+    /// by [`shred_for_reuse`](Self::shred_for_reuse). A value still plain opens as it is.
     #[must_use]
     pub fn open<T: Clone>(&self, sealed: &Sealed<T>) -> Option<T> {
         match &sealed.state {
             SealedState::Plain(value) => Some(value.clone()),
-            SealedState::Clear(value) => {
-                (!self.is_shredded(sealed.subject.as_str())).then(|| value.clone())
-            }
+            SealedState::Clear { generation, value } => (!self
+                .is_shredded(sealed.subject.as_str())
+                && self.generation(sealed.subject.as_str()) == *generation)
+                .then(|| value.clone()),
             // A fingerprint holds nothing to open.
-            SealedState::Counted => None,
+            SealedState::Fingerprinted { .. } | SealedState::Counted => None,
         }
     }
 
@@ -191,10 +324,17 @@ impl Vault {
     }
 
     /// Remove a subject's key: everything sealed for them stays where it is,
-    /// and no longer opens. A subject sealed for again stays shredded, as in
-    /// upstream's `VaultTest`.
-    pub(crate) fn shred(&mut self, subject: &str) {
+    /// and no longer opens. A shredded subject stays shredded until
+    /// [`shred_for_reuse`](Self::shred_for_reuse) is called.
+    pub fn shred(&mut self, subject: &str) {
         self.shredded.insert(subject.to_string());
+    }
+
+    /// Remove a subject's key and allow sealing for them again under a new
+    /// key generation: what was sealed before stays unreadable.
+    pub fn shred_for_reuse(&mut self, subject: &str) {
+        self.shredded.remove(subject);
+        *self.reuses.entry(subject.to_string()).or_insert(0) += 1;
     }
 }
 
@@ -205,12 +345,24 @@ impl<T: crate::Message> crate::Message for Sealed<T> {
         "Sealed"
     }
     fn seal(&mut self, seal: &mut Seal) {
-        self.state = match (seal.0, std::mem::replace(&mut self.state, SealedState::Counted)) {
-            (SealMode::Counted, _) | (SealMode::Clear, SealedState::Counted) => {
+        self.state = match (seal.mode, std::mem::replace(&mut self.state, SealedState::Counted)) {
+            (SealMode::Counted, SealedState::Plain(value)) => {
+                let generation = seal.note_plain(self.subject.as_str());
+                SealedState::Fingerprinted { generation, value }
+            }
+            (SealMode::Counted, SealedState::Fingerprinted { generation, value }) => {
+                SealedState::Fingerprinted { generation, value }
+            }
+            (SealMode::Counted, SealedState::Clear { .. } | SealedState::Counted)
+            | (SealMode::Clear, SealedState::Counted | SealedState::Fingerprinted { .. }) => {
                 SealedState::Counted
             }
-            (SealMode::Clear, SealedState::Plain(value) | SealedState::Clear(value)) => {
-                SealedState::Clear(value)
+            (SealMode::Clear, SealedState::Plain(value)) => {
+                let generation = seal.note_plain(self.subject.as_str());
+                SealedState::Clear { generation, value }
+            }
+            (SealMode::Clear, SealedState::Clear { generation, value }) => {
+                SealedState::Clear { generation, value }
             }
         };
     }

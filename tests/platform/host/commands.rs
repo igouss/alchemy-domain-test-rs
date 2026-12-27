@@ -180,3 +180,176 @@ fn a_command_sent_without_its_context_answers_a_defect() {
         "WithdrawMoney needs the request context CurrentActor, and was sent without it"
     );
 }
+
+#[test]
+#[story]
+fn host_receipt_reads_back_accepted_commands_without_sending_again() {
+    use alchemy_domain_test::telemetry::{
+        AttributeValue, DomainAttribute, Recorder, SpanExit, SpanKind, SpanName, SpanStatus,
+    };
+
+    let recorder = Recorder::new();
+    let host = Host::builder(bank().unwrap())
+        .provide(CurrentActor::Customer("sam"))
+        .telemetry(recorder.clone())
+        .build()
+        .unwrap();
+    sams_account(&host);
+    let deposit = bank_domain::DepositMoney { account_id: "a-1", amount: 50 };
+    assert_eq!(host.receipt(deposit.clone(), "d-1").unwrap(), None);
+    let sent = host.send_with(deposit.clone(), SendOptions::id("d-1")).unwrap();
+    host.send(bank_domain::DepositMoney { account_id: "a-1", amount: 25 }).unwrap();
+    let found = host.receipt(deposit.clone(), "d-1").unwrap().expect("receipt kept");
+    assert_eq!(found.reply, sent.reply);
+    assert_eq!(found.commits, sent.commits);
+    assert_eq!(found.events_of(bank_domain::Account), sent.events_of(bank_domain::Account));
+    assert_eq!(host.version(bank_domain::Account::at("a-1")).unwrap(), 4);
+
+    let reused = host
+        .receipt(bank_domain::DepositMoney { account_id: "a-1", amount: 99 }, "d-1")
+        .unwrap_err();
+    assert_eq!(
+        reused.to_string(),
+        "CommandIdReused: the command id d-1 was sent before with another command"
+    );
+
+    let rejected_cmd = withdraw(500);
+    assert!(host.send_with(rejected_cmd.clone(), SendOptions::id("big")).is_err());
+    assert_eq!(host.receipt(rejected_cmd, "big").unwrap(), None);
+
+    let other = bank_domain::DepositMoney { account_id: "a-2", amount: 50 };
+    assert_eq!(host.receipt(other, "d-1").unwrap(), None);
+
+    let register = bank_domain::RegisterCustomer {
+        customer_id: "c-9",
+        name: "sam",
+        username: "sam",
+        tax_id: "tax-sam",
+    };
+    let decision_err = host.receipt(register, "reg-1").unwrap_err();
+    assert_eq!(decision_err.to_string(), "RegisterCustomer keeps no receipts");
+
+    let span_name = SpanName::receipt::<bank_domain::Account, bank_domain::DepositMoney>();
+    let spans = recorder.named(span_name);
+    assert_eq!(spans.len(), 4);
+    assert_eq!(spans[0].kind, SpanKind::Client);
+    assert_eq!(
+        spans[0].attribute(DomainAttribute::Aggregate),
+        Some(&AttributeValue::String("Account".into()))
+    );
+    assert_eq!(
+        spans[0].attribute(DomainAttribute::CommandId),
+        Some(&AttributeValue::String("d-1".into()))
+    );
+    let SpanStatus::Ended { exit: first_exit, .. } = &spans[0].status else {
+        panic!("expected ended span, got {:?}", spans[0].status);
+    };
+    assert_eq!(first_exit, &SpanExit::Success);
+    let SpanStatus::Ended { exit: reused_exit, .. } = &spans[2].status else {
+        panic!("expected ended span, got {:?}", spans[2].status);
+    };
+    assert_eq!(reused_exit, &SpanExit::Failure("CommandIdReused".to_string()));
+}
+
+#[test]
+#[story]
+fn host_receipt_reflects_rewrites_and_detects_changed_sealed_plaintext() {
+    use alchemy_domain_test::Effects;
+    use alchemy_domain_test::saga::{Executes, Saga, SagaStatus};
+    use alchemy_domain_test::vault::Sealed;
+    use alchemy_domain_test::{Cx, Message, Model, Policy, Reacts, Trigger};
+    use std::convert::Infallible;
+
+    #[derive(Clone, Debug, PartialEq, Message, alchemy_domain_test::Command)]
+    #[command(reply = i64)]
+    struct KeepSecret {
+        id: String,
+        secret: Sealed<String>,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Message)]
+    struct Kept {
+        secret: Sealed<String>,
+    }
+
+    #[derive(Debug, alchemy_domain_test::Block)]
+    struct Locker;
+
+    impl Aggregate for Locker {
+        type State = i64;
+        type Event = Kept;
+        type Commands = KeepSecret;
+        fn evolve(n: i64, _: &Kept, _: &alchemy_domain_test::Envelope<'_>) -> i64 {
+            n + 1
+        }
+    }
+
+    impl alchemy_domain_test::Handles<KeepSecret> for Locker {
+        fn target(cmd: &KeepSecret) -> String {
+            cmd.id.clone()
+        }
+        fn decide(_: &i64, cmd: &KeepSecret, _: &Cx<'_>) -> Result<Vec<Kept>, Infallible> {
+            Ok(vec![Kept { secret: cmd.secret.clone() }])
+        }
+    }
+
+    impl alchemy_domain_test::Replies<KeepSecret> for Locker {
+        fn reply(n: &i64, _: &KeepSecret) -> i64 {
+            *n
+        }
+    }
+
+    #[derive(Debug, Policy)]
+    #[policy(sources(Locker))]
+    struct Noop;
+    impl Reacts<Locker> for Noop {
+        async fn react(&self, _: Effects, _: Trigger<Locker>) {}
+    }
+
+    #[derive(Debug, Saga)]
+    #[saga(input = String, output = (bool, bool, bool))]
+    struct CheckReceipt;
+
+    impl Executes<CheckReceipt> for CheckReceipt {
+        async fn run(
+            &self,
+            cx: Effects,
+            id: String,
+            secret: String,
+        ) -> Result<(bool, bool, bool), Infallible> {
+            let cmd = KeepSecret { id: id.clone(), secret: Sealed::plain(id.as_str(), secret) };
+            let missing = cx.receipt(cmd.clone(), "k-1").await.unwrap().is_none();
+            let _ = cx.send_as("k-1", cmd.clone()).await.unwrap();
+            let found = cx.receipt(cmd, "k-1").await.unwrap().is_some();
+            let changed =
+                KeepSecret { id: id.clone(), secret: Sealed::plain(id.as_str(), "different") };
+            let reused = cx.receipt(changed, "k-1").await.is_err();
+            Ok((missing, found, reused))
+        }
+    }
+
+    let bank = Bank::new(None);
+    let host = &bank.host;
+    let open = Open { id: "a-9", customer_id: "c-9", owner: "Alex" };
+    host.send_with(open.clone(), SendOptions::id("open-a-9")).unwrap();
+    host.rewrite(Account::at("a-9"), ForgetOwner { customer_id: "c-9" }).unwrap();
+    let rewritten = host.receipt(open, "open-a-9").unwrap().expect("receipt kept");
+    assert_eq!(
+        rewritten.events_of(Account),
+        vec![AccountEvent::Opened { customer_id: "c-9", owner: "" }]
+    );
+
+    let model = Model::builder("Lockers")
+        .aggregate(Locker)
+        .policy(|_| Noop)
+        .saga(CheckReceipt, |_| CheckReceipt)
+        .build()
+        .unwrap();
+    let locker_host = Host::builder(model).build().unwrap();
+    locker_host.start(CheckReceipt, "l-1", "alpha".to_string()).unwrap();
+    alchemy_domain_test::host::block_on(locker_host.settle()).unwrap();
+    assert_eq!(
+        locker_host.status(CheckReceipt, "l-1").unwrap(),
+        SagaStatus::Completed((true, true, true))
+    );
+}

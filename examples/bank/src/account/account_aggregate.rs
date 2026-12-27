@@ -327,7 +327,12 @@ impl Aggregate for Account {
                         (AccountState::Open(before), AccountState::Open(after))
                             if before.customer_id != after.customer_id =>
                         {
-                            matches!(step.get(), Some(CurrentActor::Agent(_)))
+                            step.events().iter().any(|event| {
+                                matches!(
+                                    event,
+                                    AccountEvent::OwnerChanged { by: CurrentActor::Agent(_), .. }
+                                )
+                            })
                         }
                         _ => true,
                     }

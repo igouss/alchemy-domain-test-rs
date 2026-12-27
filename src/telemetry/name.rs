@@ -45,6 +45,14 @@ pub enum SpanName {
     /// A command decided and committed (server): `Domain.decide A.C` or
     /// `Domain.decide D` (Kernel.ts).
     Decide(Decider),
+    /// Reading a command's receipt without sending it again (client):
+    /// `Domain.receipt A.C` (Model.ts).
+    Receipt {
+        /// The aggregate whose instance kept the receipt.
+        aggregate: Name,
+        /// The command whose receipt is looked up.
+        command: Name,
+    },
     /// A command scheduled to be sent later (client): `Domain.schedule A.C`.
     Schedule {
         /// The aggregate whose instance the command is scheduled on.
@@ -100,6 +108,9 @@ impl fmt::Display for SpanName {
         match self {
             SpanName::Send(decider) => write!(f, "Domain.send {decider}"),
             SpanName::Decide(decider) => write!(f, "Domain.decide {decider}"),
+            SpanName::Receipt { aggregate, command } => {
+                write!(f, "Domain.receipt {aggregate}.{command}")
+            }
             SpanName::Schedule { aggregate, command } => {
                 write!(f, "Domain.schedule {aggregate}.{command}")
             }
@@ -184,6 +195,12 @@ impl SpanName {
     #[must_use]
     pub const fn decide_decision<D: Decision>() -> SpanName {
         SpanName::Decide(Decider::Decision(Name::of_static(<D::Command as Block>::NAME)))
+    }
+
+    /// The receipt lookup span of command `C` on aggregate `A`: `Domain.receipt A.C`.
+    #[must_use]
+    pub const fn receipt<A: Aggregate, C: Command>() -> SpanName {
+        SpanName::Receipt { aggregate: Name::of_static(A::NAME), command: Name::of_static(C::NAME) }
     }
 
     /// The schedule span of command `C` on aggregate `A`: `Domain.schedule A.C`.
@@ -285,6 +302,10 @@ impl SpanName {
         Some(match kind {
             "send" => SpanName::Send(decider()),
             "decide" => SpanName::Decide(decider()),
+            "receipt" => {
+                let (aggregate, command) = two()?;
+                SpanName::Receipt { aggregate, command }
+            }
             "schedule" => {
                 let (aggregate, command) = two()?;
                 SpanName::Schedule { aggregate, command }
@@ -335,6 +356,7 @@ mod tests {
             SpanName::Send(Decider::Decision(n("Transfer"))),
             SpanName::Decide(Decider::Aggregate { aggregate: n("Wallet"), command: n("Debit") }),
             SpanName::Decide(Decider::Decision(n("Transfer"))),
+            SpanName::Receipt { aggregate: n("Wallet"), command: n("Debit") },
             SpanName::Schedule { aggregate: n("Wallet"), command: n("Expire") },
             SpanName::Unschedule { aggregate: n("Wallet") },
             SpanName::Policy(n("Audit")),
@@ -351,7 +373,12 @@ mod tests {
             assert_eq!(SpanName::parse(&name.to_string()), Some(name.clone()));
             assert_eq!(name.to_string().parse::<SpanName>(), Ok(name));
         }
-        for text in ["Domain.sent Wallet.Debit", "Domain.schedule Wallet", "Wallet.Debit"] {
+        for text in [
+            "Domain.sent Wallet.Debit",
+            "Domain.receipt Wallet",
+            "Domain.schedule Wallet",
+            "Wallet.Debit",
+        ] {
             assert_eq!(SpanName::parse(text), None, "{text}");
             assert!(text.parse::<SpanName>().is_err(), "{text}");
         }
