@@ -50,7 +50,7 @@ fn named_block(
     bound: &TokenStream,
 ) -> TokenStream {
     let header = header(ident, generics, &quote!(::alchemy_domain_test::Block), bound);
-    quote!(#header { const NAME: &'static str = #name; })
+    quote!(#header { const NAME: &'static ::core::primitive::str = #name; })
 }
 
 struct Declaring<'a> {

@@ -89,17 +89,24 @@ impl Host {
     /// (a policy or a saga loops); or it was asked for from inside itself
     /// (an adapter's call settling the host).
     pub async fn settle(&self) -> Result<(), HostError> {
+        struct WakeGuard<'a>(&'a Host);
+        impl Drop for WakeGuard<'_> {
+            fn drop(&mut self) {
+                self.0.wake();
+            }
+        }
+        let _wake = WakeGuard(self);
         let mut scheduler = InOrder;
-        let settled = poll_fn(|cx| {
+        poll_fn(|cx| {
             if self.driving.replace(true) {
                 return Poll::Ready(Err(HostError::Reentered));
             }
             let _guard = DriveGuard(&self.driving);
-            drive(&self.rt, &mut scheduler, cx).map_err(Unsettled::host)
+            let out = drive(&self.rt, &mut scheduler, cx).map_err(Unsettled::host);
+            self.wake();
+            out
         })
-        .await;
-        self.wake();
-        settled
+        .await
     }
 
     /// Settle the host ([`settle`](Self::settle)) and then verify that no new

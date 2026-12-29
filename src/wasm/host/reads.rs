@@ -14,6 +14,7 @@ impl JsHost {
     /// # Errors
     /// `INVALID`: an aggregate the model does not have.
     pub fn state(&self, aggregate: &JsValue, id: &JsValue) -> Result<JsValue, JsValue> {
+        let _busy = self.enter()?;
         let host = self.host()?;
         let stream = self.instance(aggregate, id, "state")?;
         js(&host.state_on(&stream).map_err(js::defect)?)
@@ -24,6 +25,7 @@ impl JsHost {
     /// # Errors
     /// `INVALID`: an aggregate the model does not have.
     pub fn version(&self, aggregate: &JsValue, id: &JsValue) -> Result<JsValue, JsValue> {
+        let _busy = self.enter()?;
         let host = self.host()?;
         let stream = self.instance(aggregate, id, "version")?;
         js::int(host.version_on(&stream).map_err(js::defect)?)
@@ -35,6 +37,7 @@ impl JsHost {
     /// # Errors
     /// `INVALID`: an aggregate the model does not have.
     pub fn events(&self, aggregate: &JsValue, id: &JsValue) -> Result<Array, JsValue> {
+        let _busy = self.enter()?;
         let host = self.host()?;
         let stream = self.instance(aggregate, id, "events")?;
         (host.events_on(&stream).map_err(js::defect)?.iter())
@@ -49,6 +52,7 @@ impl JsHost {
     /// # Errors
     /// `INVALID`: a view the model does not have.
     pub fn view(&self, view: &JsValue, key: &JsValue) -> Result<JsValue, JsValue> {
+        let _busy = self.enter()?;
         let host = self.host()?;
         let view = &self.def.view(&js::string(view, "view's view")?)?.name;
         let key = js::key(key, "view's key")?;
@@ -64,6 +68,7 @@ impl JsHost {
     /// # Errors
     /// `INVALID`: a stream the model does not have.
     pub fn entries(&self, stream: &JsValue, key: &JsValue) -> Result<Array, JsValue> {
+        let _busy = self.enter()?;
         let host = self.host()?;
         let stream = self.def.stream(&js::string(stream, "entries's stream")?)?;
         let key = js::key(key, "entries's key")?;

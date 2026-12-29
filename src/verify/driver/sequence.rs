@@ -101,26 +101,27 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
             clock: None,
             carried: CarriedContext::new(self.contexts, self.provided.clone()),
         };
-        if self.checked(&mut sessions, true, done).await.is_continue() {
-            let mut go = true;
+        let ran = crate::verify::unwinding(async {
+            if self.checked(&mut sessions, true, done).await.is_break() {
+                return;
+            }
             for pick in 0..self.preamble_acts.len() {
-                let which = WhichAct::Preamble(pick);
-                if self.run_act(&mut sessions, which, done).await.is_break() {
-                    go = false;
-                    break;
+                if self.run_act(&mut sessions, WhichAct::Preamble(pick), done).await.is_break() {
+                    return;
                 }
             }
-            if go {
-                for &pick in picks {
-                    let which = WhichAct::Search(pick);
-                    if self.run_act(&mut sessions, which, done).await.is_break() {
-                        break;
-                    }
+            for &pick in picks {
+                if self.run_act(&mut sessions, WhichAct::Search(pick), done).await.is_break() {
+                    return;
                 }
             }
-        }
+        })
+        .await;
         self.system.stop(sessions.system).await;
         sessions.reference.stop().await;
+        if let Err(payload) = ran {
+            std::panic::resume_unwind(payload);
+        }
         Ok(())
     }
 

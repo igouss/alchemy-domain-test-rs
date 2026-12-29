@@ -19,7 +19,11 @@ export function describe(error) {
   try {
     return String(error);
   } catch {
-    return Object.prototype.toString.call(error);
+    try {
+      return Object.prototype.toString.call(error);
+    } catch {
+      return "[unprintable thrown value]";
+    }
   }
 }
 

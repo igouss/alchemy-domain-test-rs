@@ -85,19 +85,34 @@ impl ActiveRun {
     pub(crate) async fn conclude(&self, cx: &Effects, body: SagaRun) {
         let end = cut_short(cx, body, || self.has_compensations()).await;
         let mut undone = Ok(());
+        let mut first_panic = None;
         if self.has_compensations()
             && (!matches!(end, Ok(Ok(_))) || cx.interruption().is_err())
             && self.begin_compensating()
         {
             while let Some(undo) = self.next_compensation() {
-                match (cut_short(cx, undo(cx.clone()), || true).await, &undone) {
-                    (Err(Cut::Died(defect)), Ok(()) | Err(Cut::Interrupted)) => {
-                        undone = Err(Cut::Died(defect));
+                match crate::verify::unwinding(cut_short(cx, undo(cx.clone()), || true)).await {
+                    Ok(Err(Cut::Died(defect))) => {
+                        if matches!(undone, Ok(()) | Err(Cut::Interrupted)) {
+                            undone = Err(Cut::Died(defect));
+                        }
                     }
-                    (Err(Cut::Interrupted), Ok(())) => undone = Err(Cut::Interrupted),
-                    _ => {}
+                    Ok(Err(Cut::Interrupted)) => {
+                        if matches!(undone, Ok(())) {
+                            undone = Err(Cut::Interrupted);
+                        }
+                    }
+                    Ok(Ok(())) => {}
+                    Err(payload) => {
+                        if first_panic.is_none() {
+                            first_panic = Some(payload);
+                        }
+                    }
                 }
             }
+        }
+        if let Some(payload) = first_panic {
+            std::panic::resume_unwind(payload);
         }
         match (end, undone) {
             (Err(Cut::Died(defect)), _) | (_, Err(Cut::Died(defect))) => die(&cx.rt, defect).await,

@@ -147,9 +147,9 @@ impl Inner {
             }
             Ok(state)
         };
-        // From nothing (what a consumer rebuilt after it folds), and on the instance.
-        let lossless = fold(aggregate_spec.initial.clone())
-            .and_then(|from_nothing| Ok(from_nothing == state && fold(state.clone())? == state));
+        // From nothing (what a consumer rebuilt after it folds).
+        let lossless =
+            fold(aggregate_spec.initial.clone()).map(|from_nothing| from_nothing == state);
         match lossless {
             Ok(true) => {}
             Ok(false) => {
@@ -164,6 +164,8 @@ impl Inner {
         self.archive(rt, handler, spec.block.name(), at, span)
             .map_err(|defect| RewriteFailure::Archive(spec.block.name().clone(), defect))?;
         // The roll-up is history, its own flow, in no span (upstream's `commitRollup`).
+        // Fold the roll-up from initial state so lossless delta roll-ups reproduce `state`.
+        self.streams[at].state = aggregate_spec.initial.clone();
         let rollup = Provenance::Rollup { replaces: before };
         self.record(rt, a, id, &events, &Cause::untraced(&command_id), rollup);
         let instance = &mut self.streams[at];

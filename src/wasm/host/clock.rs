@@ -13,6 +13,7 @@ impl JsHost {
     /// # Errors
     /// `INVALID`: the host is closed, or the time is past a JS number's integers.
     pub fn now(&self) -> Result<JsValue, JsValue> {
+        let _busy = self.enter()?;
         js::int(self.host()?.now().millis())
     }
 
@@ -24,6 +25,7 @@ impl JsHost {
     /// `INVALID`: not a time.
     #[wasm_bindgen(js_name = setClock)]
     pub fn set_clock(&self, at: &JsValue) -> Result<JsValue, JsValue> {
+        let _busy = self.enter()?;
         let host = self.host()?;
         let at = shapes::time(at, "setClock's time")?;
         Ok(match host.set_clock(at) {
@@ -43,6 +45,7 @@ impl JsHost {
     /// # Errors
     /// `INVALID`: not a duration.
     pub fn advance(&self, by: &JsValue) -> Result<(), JsValue> {
+        let _busy = self.enter()?;
         let host = self.host()?;
         host.advance(Duration::from_millis(js::millis(by, "advance's duration")?));
         Ok(())
@@ -56,6 +59,7 @@ impl JsHost {
     /// `INVALID`: the host is closed, or the time is past a JS number's integers.
     #[wasm_bindgen(js_name = nextWake)]
     pub fn next_wake(&self) -> Result<JsValue, JsValue> {
+        let _busy = self.enter()?;
         (self.host()?.next_wake()).map_or(Ok(JsValue::UNDEFINED), |at| js::int(at.millis()))
     }
 
@@ -65,6 +69,11 @@ impl JsHost {
     /// `undefined`. What fails on the way is kept: see `failures` and
     /// `deaths`.
     pub fn settle(&self) -> Promise {
+        if self.busy.get() {
+            return Promise::reject(&invalid(
+                "cannot call the host synchronously from inside a model or telemetry callback",
+            ));
+        }
         let host = match self.live() {
             Ok(host) => host,
             Err(error) => return Promise::reject(&error),
@@ -86,6 +95,7 @@ impl JsHost {
     /// # Errors
     /// `INVALID`: the host is closed.
     pub fn failures(&self) -> Result<Array, JsValue> {
+        let _busy = self.enter()?;
         Ok((self.host()?.failures().iter())
             .map(|failure| JsValue::from(failure.to_string()))
             .collect())
@@ -97,6 +107,7 @@ impl JsHost {
     /// # Errors
     /// `INVALID`: the host is closed.
     pub fn deaths(&self) -> Result<Array, JsValue> {
+        let _busy = self.enter()?;
         Ok((self.host()?.deaths().iter())
             .map(|death| {
                 js::object(&[
@@ -113,6 +124,7 @@ impl JsHost {
     /// # Errors
     /// `INVALID`: the host is closed.
     pub fn commits(&self) -> Result<Array, JsValue> {
+        let _busy = self.enter()?;
         (self.host()?.commits().iter())
             .map(|commit| {
                 Ok(js::object(&[

@@ -56,6 +56,7 @@ impl JsHost {
     /// # Errors
     /// `INVALID`: not a receipt `rewrite` answered.
     pub fn rewritten(&self, receipt: &JsValue) -> Result<JsValue, JsValue> {
+        let _busy = self.enter()?;
         let host = self.host()?;
         let stream =
             self.instance(&get(receipt, "aggregate"), &get(receipt, "id"), "the receipt")?;

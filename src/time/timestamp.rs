@@ -85,7 +85,11 @@ fn parse_date(bytes: &[u8]) -> Option<(i64, &[u8])> {
     if !valid_month(month) || !valid_day(day) {
         return None;
     }
-    Some((days_from_civil(year, month, day) * DAY, rest))
+    let days = days_from_civil(year, month, day);
+    if civil_from_days(days) != (year, month, day) {
+        return None;
+    }
+    Some((days * DAY, rest))
 }
 
 fn parse_hm(bytes: &[u8]) -> Option<(i64, &[u8])> {
@@ -136,8 +140,12 @@ fn parse_tz_offset(bytes: &[u8]) -> Option<i64> {
     match bytes {
         [] | [b'Z' | b'z'] => Some(0),
         [sign @ (b'+' | b'-'), h0, h1, b':', m0, m1] => {
-            let offset =
-                digits_slice(&[*h0, *h1])? * 3_600_000 + digits_slice(&[*m0, *m1])? * 60_000;
+            let hour = digits_slice(&[*h0, *h1])?;
+            let minute = digits_slice(&[*m0, *m1])?;
+            if !valid_hm(hour, minute) {
+                return None;
+            }
+            let offset = hour * 3_600_000 + minute * 60_000;
             Some(if *sign == b'+' { -offset } else { offset })
         }
         _ => None,
@@ -187,7 +195,11 @@ impl Timestamp {
     #[must_use]
     pub const fn start_of_day(self) -> Timestamp {
         let into_day = self.0 % DAY;
-        Timestamp(if into_day < 0 { self.0 - into_day - DAY } else { self.0 - into_day })
+        Timestamp(if into_day < 0 {
+            (self.0 - into_day).saturating_sub(DAY)
+        } else {
+            self.0 - into_day
+        })
     }
 
     /// The time in ISO 8601, UTC, to the millisecond.
@@ -218,7 +230,11 @@ impl Timestamp {
     /// The duration elapsed since `earlier`, saturating at zero if `self < earlier`.
     #[must_use]
     pub fn duration_since(self, earlier: Timestamp) -> Duration {
-        Duration::from_millis(u64::try_from(self.0.saturating_sub(earlier.0)).unwrap_or(0))
+        if self.0 <= earlier.0 {
+            Duration::ZERO
+        } else {
+            Duration::from_millis(self.0.abs_diff(earlier.0))
+        }
     }
 }
 

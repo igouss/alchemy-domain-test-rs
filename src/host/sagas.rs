@@ -174,7 +174,10 @@ impl Host {
                 Poll::Ready(Err(HostError::Interrupted))
             }
             None | Some(SagaEntry::Unstarted { .. } | SagaEntry::Running { .. }) => {
-                self.waiting.borrow_mut().push(cx.waker().clone());
+                let mut waiting = self.waiting.borrow_mut();
+                if !waiting.iter().any(|waker| waker.will_wake(cx.waker())) {
+                    waiting.push(cx.waker().clone());
+                }
                 Poll::Pending
             }
         })

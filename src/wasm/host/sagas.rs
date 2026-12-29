@@ -54,6 +54,7 @@ impl JsHost {
     /// # Errors
     /// `INVALID`: a saga the model does not have.
     pub fn status(&self, saga: &JsValue, key: &JsValue) -> Result<JsValue, JsValue> {
+        let _busy = self.enter()?;
         let host = self.host()?;
         let (saga, key) = self.run_of(saga, key, "status")?;
         shapes::saga_status(host.status_on(&saga, &key).map_err(js::defect)?)
@@ -65,6 +66,11 @@ impl JsHost {
     /// `settle`, or after it. It rejects with `DEFECT` when the run dies,
     /// and `INTERRUPTED` when it was interrupted.
     pub fn result(&self, saga: &JsValue, key: &JsValue) -> Promise {
+        if self.busy.get() {
+            return Promise::reject(&invalid(
+                "cannot call the host synchronously from inside a model or telemetry callback",
+            ));
+        }
         let asked = self.live().and_then(|host| Ok((host, self.run_of(saga, key, "result")?)));
         let (host, (saga, key)) = match asked {
             Ok(asked) => asked,

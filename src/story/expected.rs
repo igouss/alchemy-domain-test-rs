@@ -168,6 +168,7 @@ fn leaves_of<E>(items: &[Expected<E>]) -> Vec<Leaf<'_, E>> {
 fn matches_ordered(leaves: &[Leaf<'_, Val>], actual: &[Recorded]) -> bool {
     fn go(
         leaves: &[Leaf<'_, Val>],
+        equiv_prev: &[Option<usize>],
         actual: &[Recorded],
         used: &mut [bool],
         dead: &mut HashSet<Box<[bool]>>,
@@ -182,19 +183,39 @@ fn matches_ordered(leaves: &[Leaf<'_, Val>], actual: &[Recorded]) -> bool {
             if used[i] || *leaves[i].event != next.event {
                 continue;
             }
+            if equiv_prev[i].is_some_and(|prev| !used[prev]) {
+                continue;
+            }
             if !leaves[i].after.iter().all(|&j| used[j]) {
                 continue;
             }
             used[i] = true;
-            if go(leaves, rest, used, dead) {
+            if go(leaves, equiv_prev, rest, used, dead) {
                 return true;
             }
             used[i] = false;
         }
         false
     }
-    actual.len() == leaves.len()
-        && go(leaves, actual, &mut vec![false; leaves.len()], &mut HashSet::new())
+    if actual.len() != leaves.len() {
+        return false;
+    }
+    let mut dependents: Vec<Vec<usize>> = vec![Vec::new(); leaves.len()];
+    for (idx, leaf) in leaves.iter().enumerate() {
+        for &dep in &leaf.after {
+            dependents[dep].push(idx);
+        }
+    }
+    let equiv_prev: Vec<Option<usize>> = (0..leaves.len())
+        .map(|i| {
+            (0..i).rev().find(|&j| {
+                *leaves[j].event == *leaves[i].event
+                    && leaves[j].after == leaves[i].after
+                    && dependents[j] == dependents[i]
+            })
+        })
+        .collect();
+    go(leaves, &equiv_prev, actual, &mut vec![false; leaves.len()], &mut HashSet::new())
 }
 
 fn collect_events<'a, E>(items: &'a [Expected<E>], out: &mut Vec<&'a E>) {

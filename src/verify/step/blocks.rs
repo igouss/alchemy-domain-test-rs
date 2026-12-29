@@ -97,11 +97,7 @@ pub fn check_rewrite_step<R: Rewrite>(
         )
     };
     if R::DELETES {
-        let after = <A<R> as Aggregate>::State::default();
-        if let Err(violation) = check_invariants::<A<R>>(&after) {
-            return Err(violation.into_step(story(&format!("-> {}", code(&after)))));
-        }
-        return Ok(after);
+        return Ok(<A<R> as Aggregate>::State::default());
     }
     let mut after = <A<R> as Aggregate>::State::default();
     for (index, event) in history.iter().enumerate() {

@@ -46,6 +46,7 @@ pub struct Driven {
     running: Option<Running>,
     /// What a telemetry function threw: the promise rejects with it.
     telemetry: Failed,
+    busy: Option<std::rc::Rc<Cell<bool>>>,
 }
 
 impl std::fmt::Debug for Driven {
@@ -63,11 +64,20 @@ impl Drop for Driven {
 impl Driven {
     #[must_use]
     pub(crate) fn new(running: Running, telemetry: Failed) -> Driven {
+        Driven::new_with_busy(running, telemetry, None)
+    }
+
+    #[must_use]
+    pub(crate) fn new_with_busy(
+        running: Running,
+        telemetry: Failed,
+        busy: Option<std::rc::Rc<Cell<bool>>>,
+    ) -> Driven {
         let id = NEXT.with(|next| {
             next.set(next.get().wrapping_add(1));
             next.get()
         });
-        Driven { id, running: Some(running), telemetry }
+        Driven { id, running: Some(running), telemetry, busy }
     }
 }
 
@@ -80,13 +90,32 @@ impl Driven {
     /// What it ended with, a telemetry function's error, or the panic of
     /// the module.
     pub fn poll(&mut self, wake: js_sys::Function) -> Result<JsValue, JsValue> {
+        struct PollBusy<'a>(Option<&'a Cell<bool>>);
+        impl Drop for PollBusy<'_> {
+            fn drop(&mut self) {
+                if let Some(flag) = self.0 {
+                    flag.set(false);
+                }
+            }
+        }
         crate::wasm::poisoned()?;
         WAKERS.with(|wakers| wakers.borrow_mut().insert(self.id, wake));
         let Some(running) = self.running.as_mut() else {
             return Err(js::invalid("it already ended"));
         };
         let waker = Waker::from(Arc::new(JsWaker(self.id)));
+        let busy_guard = if let Some(flag) = self.busy.as_deref() {
+            if flag.replace(true) {
+                return Err(js::invalid(
+                    "cannot call the host synchronously from inside a model or telemetry callback",
+                ));
+            }
+            PollBusy(Some(flag))
+        } else {
+            PollBusy(None)
+        };
         let polled = running.as_mut().poll(&mut Context::from_waker(&waker));
+        drop(busy_guard);
         // A panic in a call from a callback back into the module traps that
         // call only, and the callback's caller may have caught it: stop here.
         if let Err(panicked) = crate::wasm::poisoned() {

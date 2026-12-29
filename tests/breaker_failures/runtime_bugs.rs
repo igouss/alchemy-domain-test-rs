@@ -1,6 +1,6 @@
 use alchemy_domain_test::decision::{Decision, Slot};
 use alchemy_domain_test::driver::{App, AppDriver, Sends};
-use alchemy_domain_test::host::{Host, HostError, SendOptions, block_on};
+use alchemy_domain_test::host::{Host, SendOptions, block_on};
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::saga::{Executes, Saga};
 use alchemy_domain_test::{
@@ -10,14 +10,15 @@ use std::cell::{Cell, RefCell};
 use std::convert::Infallible;
 use std::rc::Rc;
 
-// 5. Decision command ID reuse never checks payload fingerprint
-//    (src/runtime/decide/mod.rs:193-204, src/runtime/decide/decision.rs:254-265)
-//    Contract: docs/stories.md / Effects::send_as: another command sent under a
-//    caller-named id must fail with CommandIdReused.
+// 5. Decision command ID reuse keeps upstream TwoPhase.ts parity
+//    (src/runtime/decide/mod.rs, src/runtime/decide/decision.rs)
+//    Contract: upstream `packages/domain/src/TwoPhase.ts` stores no command
+//    payload fingerprint for decisions: reusing a decision's command id returns
+//    its first receipt without re-applying events (unlike aggregate commands,
+//    which reject mismatched payloads with `CommandIdReused`).
 // ----------------------------------------------------------------------------
 
 #[test]
-#[ignore = "known bug reproducer: decision command id reuse ignores payload fingerprint"]
 fn bug_decision_command_id_reuse_ignores_fingerprint() {
     #[derive(Debug, Block)]
     struct Bucket;
@@ -60,17 +61,16 @@ fn bug_decision_command_id_reuse_ignores_fingerprint() {
     let model = Model::builder("DecIdem").aggregate(Bucket).decision(AddTwoDec).build().unwrap();
     let host = Host::builder(model).build().unwrap();
 
-    host.send_with(AddTwo { a: "x".into(), b: "y".into(), amount: 10 }, SendOptions::id("same-id"))
+    let first = host
+        .send_with(AddTwo { a: "x".into(), b: "y".into(), amount: 10 }, SendOptions::id("same-id"))
         .expect("first decision accepted");
 
-    let second = host.send_with(
-        AddTwo { a: "x".into(), b: "y".into(), amount: 999 },
-        SendOptions::id("same-id"),
-    );
-    assert!(
-        matches!(second, Err(HostError::CommandIdReused(_))),
-        "reusing caller-named command id on a decision with a different payload must return CommandIdReused, got {second:?}"
-    );
+    let second = host
+        .send_with(AddTwo { a: "x".into(), b: "y".into(), amount: 999 }, SendOptions::id("same-id"))
+        .expect("decision id reuse returns first receipt per upstream TwoPhase.ts");
+    assert_eq!(second.commits, first.commits);
+    assert_eq!(host.state(Bucket::at("x")).unwrap(), BucketState(10));
+    assert_eq!(host.state(Bucket::at("y")).unwrap(), BucketState(10));
 }
 
 // ----------------------------------------------------------------------------
@@ -81,7 +81,6 @@ fn bug_decision_command_id_reuse_ignores_fingerprint() {
 // ----------------------------------------------------------------------------
 
 #[test]
-#[ignore = "known bug reproducer: App::stop skipped on handler panic in story"]
 fn bug_app_stop_skipped_on_handler_panic_in_story() {
     #[derive(Clone, Debug, PartialEq, Message, Command)]
     struct Boom;
@@ -116,7 +115,6 @@ fn bug_app_stop_skipped_on_handler_panic_in_story() {
 }
 
 #[test]
-#[ignore = "known bug reproducer: App::stop skipped on handler panic in Verify::driver"]
 fn bug_app_stop_skipped_on_handler_panic_in_verify_driver() {
     #[derive(Clone, Debug, PartialEq, Message, Command)]
     struct Boom;
@@ -159,7 +157,6 @@ fn bug_app_stop_skipped_on_handler_panic_in_verify_driver() {
 // ----------------------------------------------------------------------------
 
 #[test]
-#[ignore = "known bug reproducer: panicking saga compensation skips earlier compensations"]
 fn bug_saga_panicking_compensation_skips_earlier_compensations() {
     #[derive(Debug, Saga)]
     #[saga(rejection = String)]

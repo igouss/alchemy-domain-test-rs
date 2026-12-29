@@ -3,6 +3,7 @@
 
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
+use syn::ext::IdentExt as _;
 use syn::punctuated::Punctuated;
 use syn::visit_mut::{self, VisitMut};
 use syn::{
@@ -89,7 +90,7 @@ fn constructor(func: &Expr) -> bool {
     path.path
         .segments
         .last()
-        .is_some_and(|last| last.ident.to_string().starts_with(char::is_uppercase))
+        .is_some_and(|last| last.ident.unraw().to_string().starts_with(char::is_uppercase))
 }
 
 fn named(mac: &Macro, names: &[&str]) -> bool {

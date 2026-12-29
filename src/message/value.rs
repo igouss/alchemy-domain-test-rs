@@ -167,7 +167,69 @@ tagged_by_type! {
     () => "()", bool => "bool", char => "char", String => "String", &'static str => "str",
     i8 => "i8", i16 => "i16", i32 => "i32", i64 => "i64", i128 => "i128", isize => "isize",
     u8 => "u8", u16 => "u16", u32 => "u32", u64 => "u64", u128 => "u128", usize => "usize",
-    f32 => "f32", f64 => "f64", std::time::Duration => "Duration",
+}
+
+impl Message for f32 {
+    fn tag(&self) -> &'static str {
+        "f32"
+    }
+    fn seal(&mut self, _: &mut Seal) {}
+    fn unsealed(&self) -> Option<&str> {
+        None
+    }
+    fn fmt_code(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.is_nan() {
+            f.write_str("f32::NAN")
+        } else if *self == f32::INFINITY {
+            f.write_str("f32::INFINITY")
+        } else if *self == f32::NEG_INFINITY {
+            f.write_str("f32::NEG_INFINITY")
+        } else {
+            Debug::fmt(self, f)
+        }
+    }
+}
+
+impl Message for f64 {
+    fn tag(&self) -> &'static str {
+        "f64"
+    }
+    fn seal(&mut self, _: &mut Seal) {}
+    fn unsealed(&self) -> Option<&str> {
+        None
+    }
+    fn fmt_code(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.is_nan() {
+            f.write_str("f64::NAN")
+        } else if *self == f64::INFINITY {
+            f.write_str("f64::INFINITY")
+        } else if *self == f64::NEG_INFINITY {
+            f.write_str("f64::NEG_INFINITY")
+        } else {
+            Debug::fmt(self, f)
+        }
+    }
+}
+
+impl Message for std::time::Duration {
+    fn tag(&self) -> &'static str {
+        "Duration"
+    }
+    fn seal(&mut self, _: &mut Seal) {}
+    fn unsealed(&self) -> Option<&str> {
+        None
+    }
+    fn fmt_code(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.subsec_nanos() == 0 {
+            write!(f, "Duration::from_secs({})", self.as_secs())
+        } else if self.subsec_nanos().is_multiple_of(1_000_000)
+            && u64::try_from(self.as_millis()).is_ok()
+        {
+            write!(f, "Duration::from_millis({})", self.as_millis())
+        } else {
+            write!(f, "Duration::new({}, {})", self.as_secs(), self.subsec_nanos())
+        }
+    }
 }
 
 impl Message for Infallible {
@@ -316,7 +378,14 @@ impl<K: Message + Ord, V: Message> Message for std::collections::BTreeMap<K, V> 
         self.iter().find_map(|(key, value)| key.unsealed().or_else(|| value.unsealed()))
     }
     fn fmt_code(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_map().entries(self.iter().map(|(key, value)| (code(key), code(value)))).finish()
+        if self.is_empty() {
+            return f.write_str("BTreeMap::new()");
+        }
+        f.write_str("BTreeMap::from(")?;
+        f.debug_list()
+            .entries(self.iter().map(|(key, value)| (code(key), code(value))))
+            .finish()?;
+        f.write_str(")")
     }
 }
 

@@ -30,11 +30,12 @@ pub(crate) fn header(
 ) -> TokenStream {
     let (impl_generics, type_generics, where_clause) = generics.split_for_impl();
     let existing = where_clause.into_iter().flat_map(|clause| &clause.predicates);
+    let lifetimes = generics.lifetimes().map(|lt| &lt.lifetime);
     let params = generics.type_params().map(|param| &param.ident);
     quote! {
         #[automatically_derived]
         impl #impl_generics #trait_path for #name #type_generics
-        where #(#existing,)* #(#params: #bound,)*
+        where #(#existing,)* #(#lifetimes: 'static,)* #(#params: #bound,)*
     }
 }
 

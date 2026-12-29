@@ -101,9 +101,10 @@ fn a_message_is_written_as_the_code_that_builds_it() {
         "Wrapped(Some([Either::Left(AccountEvent::Deposited { amount: 5 })]))"
     );
     assert_eq!(code(&(Ok::<_, Opened>(TrialEvent::Converted),)), "(Ok(TrialEvent::Converted),)");
+    assert_eq!(code(&BTreeMap::<&str, AccountEvent>::new()), "BTreeMap::new()");
     assert_eq!(
         code(&BTreeMap::from([("a", deposited.clone())])),
-        r#"{"a": AccountEvent::Deposited { amount: 5 }}"#
+        r#"BTreeMap::from([("a", AccountEvent::Deposited { amount: 5 })])"#
     );
     assert_eq!(code(&Wrapped(Redacted::new(deposited.clone()))), "Wrapped(<redacted>)");
     assert_eq!(

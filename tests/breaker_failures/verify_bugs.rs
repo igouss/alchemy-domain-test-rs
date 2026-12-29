@@ -16,7 +16,6 @@ use std::time::Duration;
 // ----------------------------------------------------------------------------
 
 #[test]
-#[ignore = "known bug reproducer: check_rewrite_step disagrees with runtime on DELETES invariant"]
 fn bug_check_rewrite_step_disagrees_with_runtime_on_deletes_invariant() {
     #[derive(Debug, Block)]
     struct MustExist;
@@ -79,7 +78,6 @@ fn bug_check_rewrite_step_disagrees_with_runtime_on_deletes_invariant() {
 // ----------------------------------------------------------------------------
 
 #[test]
-#[ignore = "known bug reproducer: unschedule succeeds after rejected scheduled command"]
 fn bug_unschedule_succeeds_after_rejected_scheduled_command() {
     #[derive(Debug, Block)]
     struct Gate;
@@ -127,7 +125,6 @@ fn bug_unschedule_succeeds_after_rejected_scheduled_command() {
 // ----------------------------------------------------------------------------
 
 #[test]
-#[ignore = "known bug reproducer: compaction refuses lossless delta rollup"]
 fn bug_compaction_refuses_lossless_delta_rollup_and_contradicts_check_compaction_step() {
     #[derive(Debug, Block)]
     struct Counter;
@@ -197,7 +194,6 @@ fn bug_compaction_refuses_lossless_delta_rollup_and_contradicts_check_compaction
 // ----------------------------------------------------------------------------
 
 #[test]
-#[ignore = "known bug reproducer: Story::to_string prints invalid Rust syntax"]
 fn bug_story_to_string_prints_invalid_rust_for_message_types() {
     #[derive(Clone, Debug, PartialEq, Message, Command)]
     struct WeirdPayload {
@@ -220,25 +216,22 @@ fn bug_story_to_string_prints_invalid_rust_for_message_types() {
     let printed = story.to_string();
 
     assert!(
-        !printed.contains("{\"k\": 1}"),
-        "BTreeMap fmt_code emits invalid Rust syntax `{{\"k\": 1}}`: {printed}"
+        printed.contains(r#"BTreeMap::from([("k", 1)])"#),
+        "BTreeMap fmt_code must emit valid Rust syntax: {printed}"
     );
     assert!(
-        !printed.contains("Sealed { subject: \"c-1\", plain: \"hi\" }"),
-        "Sealed fmt_code emits nonexistent private fields instead of Sealed::plain(..): {printed}"
+        printed.contains(r#"Sealed::plain("c-1", "hi")"#),
+        "Sealed fmt_code must emit Sealed::plain(..): {printed}"
     );
     assert!(
-        !printed.contains("wait: 5s"),
-        "Duration fmt_code emits invalid Rust literal `5s`: {printed}"
+        printed.contains("wait: Duration::from_secs(5)"),
+        "Duration fmt_code must emit Duration::from_secs(5): {printed}"
     );
     assert!(
-        !printed.contains("inf: inf"),
-        "f64::INFINITY fmt_code emits bare `inf` instead of `f64::INFINITY`: {printed}"
+        printed.contains("inf: f64::INFINITY"),
+        "f64::INFINITY fmt_code must emit f64::INFINITY: {printed}"
     );
-    assert!(
-        !printed.contains("nan: NaN"),
-        "f64::NAN fmt_code emits bare `NaN` instead of `f64::NAN`: {printed}"
-    );
+    assert!(printed.contains("nan: f64::NAN"), "f64::NAN fmt_code must emit f64::NAN: {printed}");
 }
 
 // ----------------------------------------------------------------------------
@@ -249,7 +242,6 @@ fn bug_story_to_string_prints_invalid_rust_for_message_types() {
 // ----------------------------------------------------------------------------
 
 #[test]
-#[ignore = "known bug reproducer: Verify::lock strips whitespace inside string literals"]
 fn bug_verify_lock_allows_weakening_whitespace_in_string_literal_to_tautology() {
     #[derive(Debug, Block)]
     struct TagAgg;

@@ -28,7 +28,7 @@ fn of_struct(item: &ItemStruct) -> Result<TokenStream> {
     let code = bound(&pattern, &item.fields, &code);
     let message = header(&item.ident, &item.generics, &message, &message);
     let methods = methods(&seal, &unsealed, &code, !locals.is_empty());
-    Ok(quote!(#message { fn tag(&self) -> &str { #tag } #methods }))
+    Ok(quote!(#message { fn tag(&self) -> &::core::primitive::str { #tag } #methods }))
 }
 
 fn of_enum(item: &ItemEnum) -> Result<TokenStream> {
@@ -73,8 +73,8 @@ fn of_enum(item: &ItemEnum) -> Result<TokenStream> {
     let methods = methods(&seal, &unsealed, &code, any);
     Ok(quote! {
         #message {
-            const VARIANTS: &'static [(&'static str, &'static str)] = &[#((#names, #tags)),*];
-            fn tag(&self) -> &str { #tag }
+            const VARIANTS: &'static [(&'static ::core::primitive::str, &'static ::core::primitive::str)] = &[#((#names, #tags)),*];
+            fn tag(&self) -> &::core::primitive::str { #tag }
             #methods
         }
     })
@@ -158,7 +158,7 @@ fn methods(
     let seal_param = if any { quote!(seal) } else { quote!(_) };
     quote! {
         fn seal(&mut self, #seal_param: &mut ::alchemy_domain_test::vault::Seal) { #seal }
-        fn unsealed(&self) -> ::core::option::Option<&str> { #unsealed }
+        fn unsealed(&self) -> ::core::option::Option<&::core::primitive::str> { #unsealed }
         fn fmt_code(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result { #code }
     }
 }

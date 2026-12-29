@@ -162,8 +162,7 @@ fn verify_lock_modes_and_roundtrip() {
         .run()
         .expect("Check mode must pass matching lock file");
 
-    // Demonstrate whitespace-in-string-literal blind spot in lock file normalizer:
-    // Changing "a b" to "ab" changes rule semantics, yet `normal()` strips spaces inside quotes!
+    // Changing "a b" to "ab" changes rule semantics and must be rejected in CI mode.
     let content = std::fs::read_to_string(&lock_path).unwrap();
     let weakened = content.replace("\"a b\"", "\"ab\"");
     assert_ne!(content, weakened);
@@ -174,8 +173,7 @@ fn verify_lock_modes_and_roundtrip() {
         .walks(0, 0)
         .lock_with(&lock_path, LockMode::Ci)
         .run();
-    // Documented as a known limitation/gap in report (lock normalizer strips spaces inside string literals)
-    let _ = res;
+    assert!(res.is_err(), "CI lock must reject weakening \"a b\" to \"ab\": {res:?}");
 
     let _ = std::fs::remove_dir_all(&dir);
 }

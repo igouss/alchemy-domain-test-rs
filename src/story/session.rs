@@ -26,8 +26,12 @@ pub(crate) async fn run_session<D: Driver>(
         services: Services::default(),
         replies: Replies::default(),
     };
-    let result = run.steps().await;
+    let result = crate::verify::unwinding(run.steps()).await;
     driver.stop(run.session).await;
+    let result = match result {
+        Ok(result) => result,
+        Err(payload) => std::panic::resume_unwind(payload),
+    };
     result.map_err(|failure| StoryFailure::of_steps(failure, &story.steps, &*story.dialect))
 }
 

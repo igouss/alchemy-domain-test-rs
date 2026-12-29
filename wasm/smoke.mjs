@@ -13,8 +13,9 @@ import * as judging from "./smoke/judging.mjs";
 import * as routing from "./smoke/routing.mjs";
 import * as telemetry from "./smoke/telemetry.mjs";
 import * as host from "./smoke/host.mjs";
+import * as rugs from "./smoke/rugs.mjs";
 import * as panics from "./smoke/panics.mjs";
 import { summary } from "./smoke/harness.mjs";
 
-for (const topic of [counters, races, sagas, binding, vault, rewrites, reads, decisions, judging, routing, telemetry, host, panics]) await topic.run();
+for (const topic of [counters, races, sagas, binding, vault, rewrites, reads, decisions, judging, routing, telemetry, host, rugs, panics]) await topic.run();
 process.exit(summary());

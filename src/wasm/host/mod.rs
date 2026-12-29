@@ -18,9 +18,17 @@ use crate::wasm::js::{self, get, has, invalid};
 use crate::wasm::shapes;
 use crate::wasm::telemetry::{self, Failed, Telemetry};
 use js_sys::Promise;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use wasm_bindgen::prelude::*;
+
+struct BusyGuard<'a>(&'a Cell<bool>);
+
+impl Drop for BusyGuard<'_> {
+    fn drop(&mut self) {
+        self.0.set(false);
+    }
+}
 
 /// A model running outside a story: see wasm/docs/the-api/create-host.md.
 /// Every method takes `&self`, so an adapter or a handler may call the host
@@ -34,6 +42,9 @@ pub struct JsHost {
     /// What a telemetry function failed with: every later operation that
     /// runs the model fails with it.
     telemetry: Failed,
+    /// Set while a synchronous host call or `Driven::poll` slice runs, so
+    /// reentrant JS callbacks fail cleanly instead of poisoning `PANICKED`.
+    busy: Rc<Cell<bool>>,
 }
 
 impl std::fmt::Debug for JsHost {
@@ -97,10 +108,20 @@ pub(crate) fn create(defined: &Defined, options: &JsValue) -> Result<JsHost, JsV
             refused => js::invalid(refused),
         })?))),
         telemetry,
+        busy: Rc::new(Cell::new(false)),
     })
 }
 
 impl JsHost {
+    fn enter(&self) -> Result<BusyGuard<'_>, JsValue> {
+        if self.busy.replace(true) {
+            return Err(invalid(
+                "cannot call the host synchronously from inside a model or telemetry callback",
+            ));
+        }
+        Ok(BusyGuard(&self.busy))
+    }
+
     fn host(&self) -> Result<Rc<Host>, JsValue> {
         crate::wasm::poisoned()?;
         self.host.borrow().clone().ok_or_else(|| invalid("the host is closed"))
@@ -124,6 +145,7 @@ impl JsHost {
         &self,
         operation: impl FnOnce(&Host) -> Result<T, JsValue>,
     ) -> Result<T, JsValue> {
+        let _busy = self.enter()?;
         let host = self.live()?;
         let done = operation(&host);
         crate::wasm::poisoned()?;
@@ -132,7 +154,7 @@ impl JsHost {
     }
 
     fn driven(&self, running: Running) -> Promise {
-        js::drive(Driven::new(running, self.telemetry.clone()))
+        js::drive(Driven::new_with_busy(running, self.telemetry.clone(), Some(self.busy.clone())))
     }
 
     /// Who makes a call, as its options say: `services` (`{key: value}`)
@@ -172,6 +194,7 @@ impl JsHost {
     /// `INVALID` when it is closed already, or while a `settle` or a
     /// `result` it returned is pending; the error of a `release` that threw.
     pub fn close(&self) -> Result<(), JsValue> {
+        let _busy = self.enter()?;
         crate::wasm::poisoned()?;
         let Some(host) = self.host.borrow_mut().take() else {
             return Err(invalid("the host is closed already"));

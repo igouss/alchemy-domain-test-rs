@@ -198,16 +198,24 @@ impl<Of: Verifiable> ProptestRunner<'_, Of> {
         ) -> Result<Report, NotVerified>,
     {
         let mut runner = TestRunner::new(self.config.clone());
+        let last_failure = std::cell::RefCell::new(None);
         match runner.run(&strategy, |actions| {
             match executor(Box::pin(self.verify.run_trace_async(actions))) {
                 Ok(_) => Ok(()),
-                Err(not) => Err(TestCaseError::fail(not.to_string())),
+                Err(not) => {
+                    let msg = not.to_string();
+                    *last_failure.borrow_mut() = Some(not);
+                    Err(TestCaseError::fail(msg))
+                }
             }
         }) {
             Ok(()) => Ok(()),
-            Err(TestError::Fail(_, minimal_actions)) => {
+            Err(TestError::Fail(reason, minimal_actions)) => {
                 match executor(Box::pin(self.verify.run_trace_async(minimal_actions))) {
-                    Ok(_) => Ok(()),
+                    Ok(_) => last_failure.into_inner().map_or_else(
+                        || Err(ProptestFailure::Aborted(reason.to_string())),
+                        |not| Err(ProptestFailure::NotVerified(Box::new(not))),
+                    ),
                     Err(not) => Err(ProptestFailure::NotVerified(Box::new(not))),
                 }
             }

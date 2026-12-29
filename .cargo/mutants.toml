@@ -2,7 +2,6 @@
 profile = "mutants"
 test_tool = "nextest"
 features = ["proptest", "bolero", "wire", "serde"]
-additional_cargo_test_args = ["-E", "not binary(breaker_failures)"]
 
 exclude_globs = [
     "src/wasm/**/*.rs",

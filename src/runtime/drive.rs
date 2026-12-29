@@ -48,6 +48,17 @@ fn run_unit(
     scheduler: &mut dyn Scheduler,
     cx: &mut Context<'_>,
 ) -> Option<TaskState> {
+    struct PollCleanup<'a> {
+        rt: &'a Runtime,
+        active: bool,
+    }
+    impl Drop for PollCleanup<'_> {
+        fn drop(&mut self) {
+            if self.active {
+                let _ = self.rt.finish_poll();
+            }
+        }
+    }
     let mut task = {
         let mut inner = rt.state_mut();
         let task = inner.tasks.remove(&id)?;
@@ -55,6 +66,7 @@ fn run_unit(
         rt.begin_poll(id, tracks);
         task
     };
+    let mut cleanup = PollCleanup { rt, active: true };
     // Its span starts as it first runs, before its future is made in it.
     if let Some(span) = &task.span {
         span.open(rt.now());
@@ -65,6 +77,7 @@ fn run_unit(
         None => rt.running.borrow_mut().remove(&id)?,
     };
     let poll = fut.as_mut().poll(cx);
+    cleanup.active = false;
     let ActivePoll { note, external, access, .. } = rt.finish_poll()?;
     let mut died = None;
     let (left, released) = {

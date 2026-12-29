@@ -401,7 +401,7 @@ impl<R: Runs> Tally<R> {
 /// Poll `run`, catching a panic: the payload it panicked with. What `run`
 /// left behind when it panicked is dropped inside the catch too (a runtime's
 /// releases run as it is dropped), so a second panic there is caught as well.
-async fn unwinding<T>(run: impl Future<Output = T>) -> Result<T, Box<dyn Any + Send>> {
+pub(crate) async fn unwinding<T>(run: impl Future<Output = T>) -> Result<T, Box<dyn Any + Send>> {
     let mut run = Box::pin(run);
     // Unwind safe: a sequence that panics is over, and what it ran on is dropped here.
     let ran = poll_fn(|cx| match panic::catch_unwind(AssertUnwindSafe(|| run.as_mut().poll(cx))) {

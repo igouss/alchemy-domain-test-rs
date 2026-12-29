@@ -379,9 +379,35 @@ impl<T: crate::Message> crate::Message for Sealed<T> {
         self.is_plain().then_some(self.subject.as_str())
     }
     fn fmt_code(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.fmt_holding(f, |out, held, value| {
-            out.field(held, &crate::message::value::code(value));
-        })
+        match &self.state {
+            SealedState::Plain(value) => {
+                write!(
+                    f,
+                    "Sealed::plain({:?}, {})",
+                    self.subject,
+                    crate::message::value::code(value)
+                )
+            }
+            SealedState::Clear { generation: 0, value }
+            | SealedState::Fingerprinted { generation: 0, value } => {
+                write!(
+                    f,
+                    "Sealed::in_test({:?}, {})",
+                    self.subject,
+                    crate::message::value::code(value)
+                )
+            }
+            SealedState::Clear { generation, value }
+            | SealedState::Fingerprinted { generation, value } => {
+                write!(
+                    f,
+                    "Sealed::in_test({:?}, {}).reused({generation})",
+                    self.subject,
+                    crate::message::value::code(value)
+                )
+            }
+            SealedState::Counted => write!(f, "Sealed::in_test({:?}, ())", self.subject),
+        }
     }
 }
 

@@ -227,9 +227,23 @@ impl Inner {
         mode: FoldMode,
         mut then: impl FnMut(&mut Self, &Delivery),
     ) {
+        const MAX_CASCADE_DELIVERIES: usize = 100_000;
         let mut emitted = Vec::new();
         let mut queue = VecDeque::from(queue);
+        let mut steps = 0usize;
         while let Some(delivery) = queue.pop_front() {
+            if steps == MAX_CASCADE_DELIVERIES {
+                if mode == FoldMode::Live {
+                    self.failures.push(super::Failure::Died {
+                        task: "view cascade".to_string(),
+                        defect: crate::Defect::new(format!(
+                            "view emission cascade exceeded {MAX_CASCADE_DELIVERIES} deliveries without settling"
+                        )),
+                    });
+                }
+                break;
+            }
+            steps += 1;
             for &(v, s) in &rt.setup.model.consumers(delivery.source.origin()).views {
                 self.fold(rt, (v, s), &delivery, mode, &mut emitted);
             }

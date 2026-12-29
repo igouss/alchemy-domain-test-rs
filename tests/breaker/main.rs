@@ -21,6 +21,15 @@ mod prop_stateful;
 #[cfg(feature = "proptest")]
 mod prop_vault;
 mod rewrite_spec;
+mod rug_async_cancel;
+mod rug_compound_faults;
+mod rug_derive_hygiene;
+#[cfg(feature = "proptest")]
+mod rug_metamorphic;
+mod rug_mutant_swaps;
+mod rug_shrinker_dos;
+#[cfg(feature = "proptest")]
+mod rug_shrinker_prop;
 mod saga_spec;
 #[cfg(feature = "serde")]
 mod serde_tests;

@@ -155,10 +155,9 @@ impl Firing {
                 if !current {
                     return;
                 }
-                // Accepted, mark the slot executed for `unschedule`. A scheduled
-                // command that is refused leaves the slot as fired.
+                // Mark the slot executed for `unschedule` whether accepted or rejected.
                 match decide(&rt, &key, command, &meta, &services) {
-                    Ok(Ok(Ok(_))) => {
+                    Ok(Ok(Ok(_) | Err(_))) => {
                         let mut inner = rt.state_mut();
                         if let Some(entry) = inner.schedules.get_mut(&slot)
                             && entry.command_id == command_id
@@ -166,7 +165,6 @@ impl Firing {
                             entry.state = ScheduleState::Executed;
                         }
                     }
-                    Ok(Ok(Err(_))) => {}
                     Ok(Err(reused)) => die(&rt, reused.to_string()).await,
                     Err(problem) => die(&rt, problem.to_string()).await,
                 }

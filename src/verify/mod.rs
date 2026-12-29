@@ -119,6 +119,7 @@ pub use report::{
 };
 pub use rule_id::RuleId;
 pub use search::Found;
+pub(crate) use search::unwinding;
 pub use step::{
     InvariantViolation, StepViolation, StepViolationKind, check_aggregate_step,
     check_aggregate_step_catching, check_compaction_step, check_compaction_step_catching,

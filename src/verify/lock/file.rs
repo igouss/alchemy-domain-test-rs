@@ -20,19 +20,130 @@ impl Entry {
     }
 }
 
-/// A rule's text with what a formatter changes taken out (upstream's `normal`): every space,
-/// and a comma before a closing bracket.
+/// A rule's text with what a formatter changes taken out: whitespace and
+/// trailing commas outside string/char literals. String, raw string, and char
+/// literal contents are preserved verbatim so weakening `"a b"` to `"ab"` is
+/// detected.
 fn normal(source: &str) -> String {
-    let bare: String = source.chars().filter(|c| !c.is_whitespace()).collect();
-    let mut out = String::with_capacity(bare.len());
-    let mut chars = bare.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c == ',' && chars.peek().is_some_and(|next| matches!(next, ')' | ']' | '}')) {
+    let bytes = source.as_bytes();
+    let mut out = String::with_capacity(source.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let ch = source[i..].chars().next().unwrap_or('\0');
+        // Raw string literal: r"...", r#"..."#, br"...", etc.
+        let prev_ident = i > 0 && (bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+        if !prev_ident
+            && (ch == 'r' || (ch == 'b' && bytes.get(i + 1) == Some(&b'r')))
+            && let Some(end) = copy_raw_string(source, i, &mut out)
+        {
+            i = end;
             continue;
         }
-        out.push(c);
+        // Standard string literal: "..."
+        if ch == '"' {
+            i = copy_quoted(source, i, b'"', &mut out);
+            continue;
+        }
+        // Char literal: 'x' or '\x' (do not treat lifetimes like 'a or 'static as char literals)
+        if ch == '\''
+            && let Some(end) = copy_char_literal(source, i, &mut out)
+        {
+            i = end;
+            continue;
+        }
+        if ch.is_whitespace() {
+            i += ch.len_utf8();
+            continue;
+        }
+        if ch == ',' {
+            let next = source[i + 1..].chars().find(|c| !c.is_whitespace());
+            if matches!(next, Some(')' | ']' | '}')) {
+                i += 1;
+                continue;
+            }
+        }
+        out.push(ch);
+        i += ch.len_utf8();
     }
     out
+}
+
+fn copy_quoted(source: &str, start: usize, delim: u8, out: &mut String) -> usize {
+    let bytes = source.as_bytes();
+    let mut i = start;
+    out.push(delim as char);
+    i += 1;
+    let mut escaped = false;
+    while i < bytes.len() {
+        let ch = source[i..].chars().next().unwrap_or('\0');
+        out.push(ch);
+        i += ch.len_utf8();
+        if escaped {
+            escaped = false;
+        } else if ch == '\\' {
+            escaped = true;
+        } else if ch == delim as char {
+            break;
+        }
+    }
+    i
+}
+
+fn copy_raw_string(source: &str, start: usize, out: &mut String) -> Option<usize> {
+    let bytes = source.as_bytes();
+    let mut i = if bytes.get(start) == Some(&b'b') { start + 2 } else { start + 1 };
+    let mut hashes = 0usize;
+    while bytes.get(i) == Some(&b'#') {
+        hashes += 1;
+        i += 1;
+    }
+    if bytes.get(i) != Some(&b'"') {
+        return None;
+    }
+    i += 1;
+    let mut end = bytes.len();
+    let mut j = i;
+    while j < bytes.len() {
+        if bytes[j] == b'"'
+            && bytes.len() - (j + 1) >= hashes
+            && bytes[j + 1..j + 1 + hashes].iter().all(|&b| b == b'#')
+        {
+            end = j + 1 + hashes;
+            break;
+        }
+        j += 1;
+    }
+    out.push_str(&source[start..end]);
+    Some(end)
+}
+
+fn copy_char_literal(source: &str, start: usize, out: &mut String) -> Option<usize> {
+    let rest = &source[start + 1..];
+    let mut chars = rest.char_indices();
+    let (_, first) = chars.next()?;
+    let end_offset = if first == '\\' {
+        // Scan escape sequence until closing '\'' before whitespace/end
+        let mut found = None;
+        for (idx, c) in chars {
+            if c == '\'' {
+                found = Some(idx + 1);
+                break;
+            }
+            if idx > 12 {
+                break;
+            }
+        }
+        found?
+    } else {
+        let (idx, second) = chars.next()?;
+        if second != '\'' {
+            return None;
+        }
+        idx + 1
+    };
+    let end = start + 1 + end_offset;
+    out.push_str(&source[start..end]);
+    Some(end)
 }
 
 pub(super) type Models = BTreeMap<String, BTreeMap<String, Entry>>;
@@ -274,6 +385,20 @@ mod tests {
         assert!(written.written_as(&reflowed));
         assert!(
             !written.written_as(&entry("|world| world.instances(Seat).any(|(_, seat)| seat.free)"))
+        );
+        assert!(!entry(r#""a b""#).written_as(&entry(r#""ab""#)));
+        assert!(!entry(r#""a \" b""#).written_as(&entry(r#""a \"b""#)));
+        assert!(!entry(r#""a, )""#).written_as(&entry(r#""a )""#)));
+        assert!(!entry(r#"r"a b""#).written_as(&entry(r#"r"ab""#)));
+        assert!(!entry(r##"r#"a " b"#"##).written_as(&entry(r##"r#"a "b"#"##)));
+        assert!(!entry(r##"br#"a b"#"##).written_as(&entry(r##"br#"ab"#"##)));
+        assert!(entry(r#"foo_r ( "a b" , )"#).written_as(&entry(r#"foo_r("a b")"#)));
+        assert!(entry(r#"bar_b ( "a b" , )"#).written_as(&entry(r#"bar_b("a b")"#)));
+        assert!(entry("  ' '  ").written_as(&entry("' '")));
+        assert!(!entry("' '").written_as(&entry("'x'")));
+        assert!(!entry(r"'\n'").written_as(&entry(r"'\t'")));
+        assert!(
+            entry("|x: &'a   str| !x.is_empty()").written_as(&entry("|x:&'a str|!x.is_empty()"))
         );
     }
 }

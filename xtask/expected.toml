@@ -8,9 +8,9 @@
 # binding needs. The same tests pass on the oldest toolchain the crates support (`test-msrv`,
 # `test-msrv-prove`): `default` and `prove` pin those runs too.
 [tests]
-default = 870
-proptest = 892
-bolero = 880
+default = 893
+proptest = 917
+bolero = 903
 wasm = 137
 
 # Each listing's snapshot in xtask/public-api/: its lines, the prelude's left out (they repeat the
@@ -84,7 +84,7 @@ lines = 12
 "story::in_order" = "an order among concurrent work on one stream; no example model has any"
 
 [smoke]
-passed = 58
+passed = 62
 failed = 0
 
 [conformance]
@@ -98,23 +98,23 @@ skipped = 2
 # that grows a count raises its pin here, by hand, in the same commit; one that shrinks passes,
 # and the gate says to lower its pin.
 [comments.plain]
-src = 169
+src = 173
 derive = 3
 wasm = 1
 wasm-driver = 0
 examples = 21
 benches = 1
-tests = 522
+tests = 530
 xtask = 1
 
 [comments.private-docs]
-src = 3221
+src = 3225
 derive = 39
 wasm = 1
 wasm-driver = 0
 examples = 4
 benches = 4
-tests = 1239
+tests = 1248
 xtask = 617
 
 # Each guide's size in bytes (xtask/README.md says which files are guides): a guide holds what the
