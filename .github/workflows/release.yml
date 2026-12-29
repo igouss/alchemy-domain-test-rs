@@ -67,10 +67,11 @@ jobs:
         run: npm ci
       - name: Run full xtask repository gates
         run: cargo xtask gates full
-      - name: Pack WASM npm tarball and checksum
+      - name: Pack WASM release tarball and checksum
         run: |
           mkdir -p "$RUNNER_TEMP/release-assets"
-          TARBALL="$(cd wasm/pkg && npm pack --pack-destination "$RUNNER_TEMP/release-assets" | tail -n 1)"
+          TARBALL="alchemy-domain-test-wasm-${{ steps.meta.outputs.version }}.tar.gz"
+          tar -czf "$RUNNER_TEMP/release-assets/$TARBALL" -C wasm/pkg .
           (cd "$RUNNER_TEMP/release-assets" && sha256sum "$TARBALL" > "$TARBALL.sha256")
       - uses: actions/upload-artifact@v4
         with:
