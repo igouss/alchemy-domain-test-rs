@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 - 2026-12-29
 
 The first release, 0.1.0. `alchemy-domain-test` ports the testing framework of
 [`@alchemy.run/domain`](https://alchemy.run/domain) (`Story` and `Verify`) to Rust, with the domain kernel a

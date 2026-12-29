@@ -5,6 +5,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
 readme = "README.md"
 documentation = "https://docs.rs/alchemy-domain-test"
 keywords = ["ddd", "event-sourcing", "cqrs", "bdd", "testing"]
@@ -95,6 +96,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
 license = "Apache-2.0"
+repository = "https://github.com/igouss/alchemy-domain-test-rs"
 
 # The functions inlined into an allocation's call site, which benches/allocations.rs attributes it by.
 [profile.bench]

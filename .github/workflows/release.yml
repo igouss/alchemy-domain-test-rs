@@ -1,0 +1,136 @@
+# Release workflow: runs full xtask gates on v*.*.* tags (or manual dispatch),
+# packs the WebAssembly npm tarball, creates/updates the GitHub Release with
+# CHANGELOG.md notes and release assets, and publishes crates to crates.io when
+# CARGO_REGISTRY_TOKEN is configured.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  gates:
+    name: Full gates & WASM package
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Verify release tag matches workspace version
+        id: meta
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          VERSION="${TAG#v}"
+          CARGO_VERSION="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
+          if [ "$VERSION" != "$CARGO_VERSION" ]; then
+            echo "::error::Tag $TAG ($VERSION) does not match Cargo.toml version ($CARGO_VERSION)"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Check out upstream at the pinned conformance commit
+        run: |
+          ALCHEMY_REPO="$RUNNER_TEMP/alchemy"
+          echo "ALCHEMY_REPO=$ALCHEMY_REPO" >> "$GITHUB_ENV"
+          git clone --filter=blob:none https://github.com/alchemy-run/alchemy.git "$ALCHEMY_REPO"
+          git -C "$ALCHEMY_REPO" checkout --detach "$(sed -n 's/^commit = "\(.*\)"$/\1/p' conformance/upstream.toml)"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-12-11
+          targets: wasm32-unknown-unknown
+          components: clippy, rustfmt
+      - name: Install the MSRV toolchain
+        run: rustup toolchain install "$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)" --profile minimal
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Install wasm-bindgen-cli and cargo-public-api
+        run: |
+          cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          cargo install cargo-public-api --version 0.52.0 --locked
+      - name: Install the conformance rig
+        working-directory: conformance
+        run: npm ci
+      - name: Run full xtask repository gates
+        run: cargo xtask gates full
+      - name: Pack WASM npm tarball and checksum
+        run: |
+          mkdir -p "$RUNNER_TEMP/release-assets"
+          TARBALL="$(cd wasm/pkg && npm pack --pack-destination "$RUNNER_TEMP/release-assets" | tail -n 1)"
+          (cd "$RUNNER_TEMP/release-assets" && sha256sum "$TARBALL" > "$TARBALL.sha256")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasm-release-assets
+          path: ${{ runner.temp }}/release-assets/*
+          if-no-files-found: error
+
+  github-release:
+    name: GitHub Release
+    needs: gates
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gates.outputs.tag }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: wasm-release-assets
+          path: release-assets
+      - name: Extract changelog notes and publish GitHub Release
+        run: |
+          TAG="${{ needs.gates.outputs.tag }}"
+          VERSION="${{ needs.gates.outputs.version }}"
+          NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+          awk -v ver="$VERSION" '
+            $0 ~ "^## " ver "([[:space:]]|$)" { found=1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > "$NOTES_FILE"
+          if [ ! -s "$NOTES_FILE" ]; then
+            printf "Release %s\n" "$TAG" > "$NOTES_FILE"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TAG" --notes-file "$NOTES_FILE"
+          else
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$NOTES_FILE"
+          fi
+          gh release upload "$TAG" release-assets/* --clobber
+
+  crates-io:
+    name: Publish to crates.io
+    needs: gates
+    runs-on: ubuntu-latest
+    env:
+      CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gates.outputs.tag }}
+      - name: Install the MSRV toolchain for publishing
+        run: |
+          MSRV="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)"
+          rustup toolchain install "$MSRV" --profile minimal
+          rustup default "$MSRV"
+      - name: Publish alchemy-domain-derive and alchemy-domain-test
+        run: |
+          if [ -z "${CARGO_REGISTRY_TOKEN:-}" ]; then
+            echo "::notice::CARGO_REGISTRY_TOKEN secret is not configured; skipping crates.io publish."
+            exit 0
+          fi
+          cargo publish --locked -p alchemy-domain-derive -p alchemy-domain-test
