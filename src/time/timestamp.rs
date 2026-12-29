@@ -52,12 +52,96 @@ fn civil_from_days(z: i64) -> (i64, i64, i64) {
     (if m <= 2 { yoe + era * 400 + 1 } else { yoe + era * 400 }, m, d)
 }
 
-fn digits(s: &[u8], from: usize, len: usize) -> Option<i64> {
-    let part = s.get(from..from + len)?;
+fn digits_slice(part: &[u8]) -> Option<i64> {
     if !part.iter().all(u8::is_ascii_digit) {
         return None;
     }
     std::str::from_utf8(part).ok()?.parse().ok()
+}
+
+fn valid_month(month: i64) -> bool {
+    (1..=12).contains(&month)
+}
+
+fn valid_day(day: i64) -> bool {
+    (1..=31).contains(&day)
+}
+
+fn is_datetime_sep(b: u8) -> bool {
+    matches!(b, b'T' | b't' | b' ')
+}
+
+fn valid_hm(hour: i64, minute: i64) -> bool {
+    hour <= 23 && minute <= 59
+}
+
+fn parse_date(bytes: &[u8]) -> Option<(i64, &[u8])> {
+    let [y0, y1, y2, y3, b'-', m0, m1, b'-', d0, d1, rest @ ..] = bytes else {
+        return None;
+    };
+    let year = digits_slice(&[*y0, *y1, *y2, *y3])?;
+    let month = digits_slice(&[*m0, *m1])?;
+    let day = digits_slice(&[*d0, *d1])?;
+    if !valid_month(month) || !valid_day(day) {
+        return None;
+    }
+    Some((days_from_civil(year, month, day) * DAY, rest))
+}
+
+fn parse_hm(bytes: &[u8]) -> Option<(i64, &[u8])> {
+    let [h0, h1, b':', m0, m1, rest @ ..] = bytes else {
+        return None;
+    };
+    let hour = digits_slice(&[*h0, *h1])?;
+    let minute = digits_slice(&[*m0, *m1])?;
+    if !valid_hm(hour, minute) {
+        return None;
+    }
+    Some((hour * 3_600_000 + minute * 60_000, rest))
+}
+
+fn parse_millis_fraction(frac_digits: &[u8]) -> i64 {
+    let mut frac = 0i64;
+    for i in 0..3 {
+        frac = frac * 10 + frac_digits.get(i).map_or(0, |b| i64::from(b - b'0'));
+    }
+    frac
+}
+
+fn parse_seconds_and_fraction(bytes: &[u8]) -> Option<(i64, &[u8])> {
+    let Some([b':', rest @ ..]) = bytes.get(..1).map(|_| bytes) else {
+        return Some((0, bytes));
+    };
+    let [s0, s1, after_sec @ ..] = rest else {
+        return None;
+    };
+    let second = digits_slice(&[*s0, *s1])?;
+    if second > 60 {
+        return None;
+    }
+    let mut millis = second * 1000;
+    if let [b'.', after_dot @ ..] = after_sec {
+        let count = after_dot.iter().take_while(|b| b.is_ascii_digit()).count();
+        if count == 0 {
+            return None;
+        }
+        let (frac_digits, tail) = after_dot.split_at(count);
+        millis += parse_millis_fraction(frac_digits);
+        return Some((millis, tail));
+    }
+    Some((millis, after_sec))
+}
+
+fn parse_tz_offset(bytes: &[u8]) -> Option<i64> {
+    match bytes {
+        [] | [b'Z' | b'z'] => Some(0),
+        [sign @ (b'+' | b'-'), h0, h1, b':', m0, m1] => {
+            let offset =
+                digits_slice(&[*h0, *h1])? * 3_600_000 + digits_slice(&[*m0, *m1])? * 60_000;
+            Some(if *sign == b'+' { -offset } else { offset })
+        }
+        _ => None,
+    }
 }
 
 impl Timestamp {
@@ -83,69 +167,20 @@ impl Timestamp {
     /// fraction and offset) or a date (`2026-01-02`, midnight UTC).
     #[must_use]
     pub fn parse(text: &str) -> Option<Timestamp> {
-        let bytes = text.trim().as_bytes();
-        let (year, month, day) = (digits(bytes, 0, 4)?, digits(bytes, 5, 2)?, digits(bytes, 8, 2)?);
-        if bytes.get(4) != Some(&b'-')
-            || bytes.get(7) != Some(&b'-')
-            || !(1..=12).contains(&month)
-            || !(1..=31).contains(&day)
-        {
+        let (day_millis, rest) = parse_date(text.trim().as_bytes())?;
+        if rest.is_empty() {
+            return Some(Timestamp::from_millis(day_millis));
+        }
+        let [sep, after_sep @ ..] = rest else {
+            return None;
+        };
+        if !is_datetime_sep(*sep) {
             return None;
         }
-        let mut millis = days_from_civil(year, month, day) * 86_400_000;
-        if bytes.len() == 10 {
-            return Some(Timestamp::from_millis(millis));
-        }
-        if !matches!(bytes.get(10), Some(b'T' | b't' | b' ')) {
-            return None;
-        }
-        let (hour, minute) = (digits(bytes, 11, 2)?, digits(bytes, 14, 2)?);
-        if bytes.get(13) != Some(&b':') || hour > 23 || minute > 59 {
-            return None;
-        }
-        millis += hour * 3_600_000 + minute * 60_000;
-        let mut at = 16;
-        if bytes.get(at) == Some(&b':') {
-            let second = digits(bytes, at + 1, 2)?;
-            if second > 60 {
-                return None;
-            }
-            millis += second * 1000;
-            at += 3;
-            if bytes.get(at) == Some(&b'.') {
-                at += 1;
-                let start = at;
-                while bytes.get(at).is_some_and(u8::is_ascii_digit) {
-                    at += 1;
-                }
-                if at == start {
-                    return None;
-                }
-                let mut frac = 0i64;
-                for i in 0..3 {
-                    frac = frac * 10
-                        + bytes
-                            .get(start + i)
-                            .filter(|_| start + i < at)
-                            .map_or(0, |b| i64::from(b - b'0'));
-                }
-                millis += frac;
-            }
-        }
-        match bytes.get(at) {
-            None => Some(Timestamp::from_millis(millis)),
-            Some(b'Z' | b'z') if at + 1 == bytes.len() => Some(Timestamp::from_millis(millis)),
-            Some(sign @ (b'+' | b'-')) if at + 6 == bytes.len() && bytes[at + 3] == b':' => {
-                let offset =
-                    digits(bytes, at + 1, 2)? * 3_600_000 + digits(bytes, at + 4, 2)? * 60_000;
-                Some(Timestamp::from_millis(if *sign == b'+' {
-                    millis - offset
-                } else {
-                    millis + offset
-                }))
-            }
-            _ => None,
-        }
+        let (hm_millis, rest) = parse_hm(after_sep)?;
+        let (sec_millis, rest) = parse_seconds_and_fraction(rest)?;
+        let offset = parse_tz_offset(rest)?;
+        Some(Timestamp::from_millis(day_millis + hm_millis + sec_millis + offset))
     }
 
     /// Midnight UTC of its day: the first moment of the day it falls on.

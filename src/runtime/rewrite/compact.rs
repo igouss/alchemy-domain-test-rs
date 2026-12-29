@@ -13,6 +13,17 @@ use crate::telemetry::{
 
 use super::{RewriteFailure, failed, faulted, listed};
 
+const fn is_compaction_due(version: u64, compacted: u64, after_events: Option<u64>) -> bool {
+    match after_events {
+        Some(after) => version.saturating_sub(compacted) > after,
+        None => false,
+    }
+}
+
+const fn has_uncompacted_events(version: u64, compacted: u64) -> bool {
+    compacted < version
+}
+
 impl Inner {
     /// Compact one instance with the compaction `key`: commit the roll-up,
     /// archive what it replaces and remove it. Nothing to compact (no events,
@@ -65,13 +76,14 @@ impl Inner {
             return;
         };
         let setup = &rt.setup;
-        let since = self.streams[at].version - self.streams[at].compacted;
+        let version = self.streams[at].version;
+        let compacted = self.streams[at].compacted;
         let model = &setup.model;
         let of = &model.aggregates[aggregate].name;
         let due =
             (model.compactions.iter().zip(&setup.handlers.compactions)).find(|(spec, built)| {
                 spec.listing.aggregate.name() == of
-                    && built.after_events.is_some_and(|after| since > after)
+                    && is_compaction_due(version, compacted, built.after_events)
             });
         let Some((spec, _)) = due else {
             return;
@@ -115,7 +127,7 @@ impl Inner {
         };
         let instance = &self.streams[at];
         let before = instance.version;
-        if before == 0 || instance.compacted == before {
+        if !has_uncompacted_events(before, instance.compacted) {
             return Ok(CompactReceipt { stream, version: before, compacted: 0 });
         }
         let state = instance.state.clone();

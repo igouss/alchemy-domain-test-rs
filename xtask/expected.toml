@@ -8,9 +8,9 @@
 # binding needs. The same tests pass on the oldest toolchain the crates support (`test-msrv`,
 # `test-msrv-prove`): `default` and `prove` pin those runs too.
 [tests]
-default = 808
-proptest = 820
-bolero = 815
+default = 870
+proptest = 892
+bolero = 880
 wasm = 137
 
 # Each listing's snapshot in xtask/public-api/: its lines, the prelude's left out (they repeat the
@@ -104,7 +104,7 @@ wasm = 1
 wasm-driver = 0
 examples = 21
 benches = 1
-tests = 267
+tests = 522
 xtask = 1
 
 [comments.private-docs]
@@ -114,7 +114,7 @@ wasm = 1
 wasm-driver = 0
 examples = 4
 benches = 4
-tests = 1229
+tests = 1239
 xtask = 617
 
 # Each guide's size in bytes (xtask/README.md says which files are guides): a guide holds what the

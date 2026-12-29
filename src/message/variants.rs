@@ -47,14 +47,17 @@ impl<E: Message> Variants<E> {
         paths: &'static [&'static str],
         _is_one: fn(&E) -> bool,
     ) -> Option<Variants<E>> {
-        let mut at = 0;
-        while at < paths.len() {
-            if !is_variant::<E>(variant_name(paths[at])) {
-                return None;
-            }
-            at += 1;
+        if !all_known::<E>(paths) {
+            return None;
         }
         Some(Variants { named: Some(Named { paths, variants: E::VARIANTS }), event: PhantomData })
+    }
+}
+
+const fn all_known<E: Message>(paths: &[&'static str]) -> bool {
+    match paths {
+        [] => true,
+        [first, rest @ ..] => is_variant::<E>(variant_name(first)) && all_known::<E>(rest),
     }
 }
 
@@ -62,39 +65,38 @@ impl<E: Message> Variants<E> {
 /// `"crate :: events :: AccountEvent :: r#Opened"` names `Opened`.
 const fn variant_name(path: &'static str) -> &'static str {
     let bytes = path.as_bytes();
-    let mut start = bytes.len();
-    while start > 0 && bytes[start - 1] != b':' && bytes[start - 1] != b' ' {
-        start -= 1;
-    }
+    let mut start = last_segment_start(bytes);
     if bytes.len() - start > 2 && bytes[start] == b'r' && bytes[start + 1] == b'#' {
         start += 2;
     }
     path.split_at(start).1
 }
 
-const fn is_variant<E: Message>(name: &str) -> bool {
-    let mut at = 0;
-    while at < E::VARIANTS.len() {
-        if same(E::VARIANTS[at].0.as_bytes(), name.as_bytes()) {
-            return true;
-        }
-        at += 1;
+const fn last_segment_start(bytes: &[u8]) -> usize {
+    match bytes {
+        [] => 0,
+        [.., b':' | b' '] => bytes.len(),
+        [init @ .., _] => last_segment_start(init),
     }
-    false
+}
+
+const fn is_variant<E: Message>(name: &str) -> bool {
+    is_variant_in(E::VARIANTS, name.as_bytes())
+}
+
+const fn is_variant_in(variants: &[(&str, &str)], name: &[u8]) -> bool {
+    match variants {
+        [] => false,
+        [(variant, _), rest @ ..] => same(variant.as_bytes(), name) || is_variant_in(rest, name),
+    }
 }
 
 const fn same(a: &[u8], b: &[u8]) -> bool {
-    if a.len() != b.len() {
-        return false;
+    match (a, b) {
+        ([], []) => true,
+        ([ah, at @ ..], [bh, bt @ ..]) => *ah == *bh && same(at, bt),
+        _ => false,
     }
-    let mut at = 0;
-    while at < a.len() {
-        if a[at] != b[at] {
-            return false;
-        }
-        at += 1;
-    }
-    true
 }
 
 impl<E> Clone for Variants<E> {

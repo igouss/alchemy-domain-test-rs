@@ -133,6 +133,12 @@ struct Firing {
     services: Services,
 }
 
+impl ScheduleSlot {
+    fn is_fired_for(&self, command_id: &str) -> bool {
+        self.command_id.as_ref() == command_id && matches!(self.state, ScheduleState::Fired)
+    }
+}
+
 impl Firing {
     /// The task it runs once due: it decides the command, unless it was
     /// replaced or cancelled after it fell due.
@@ -144,10 +150,7 @@ impl Firing {
                 let current = {
                     rt.write_access(Resource::Schedule(slot.clone()));
                     let inner = rt.state();
-                    (inner.schedules.get(&slot)).is_some_and(|entry| {
-                        entry.command_id == command_id
-                            && matches!(entry.state, ScheduleState::Fired)
-                    })
+                    inner.schedules.get(&slot).is_some_and(|entry| entry.is_fired_for(&command_id))
                 };
                 if !current {
                     return;

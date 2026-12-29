@@ -100,6 +100,10 @@ license = "Apache-2.0"
 [profile.bench]
 debug = "limited"
 
+[profile.mutants]
+inherits = "test"
+debug = false
+
 [workspace.dependencies]
 # Pinned to the wasm-bindgen CLI that generates the JS glue: the two must match exactly (wasm/build.sh checks).
 wasm-bindgen = "=0.2.130"

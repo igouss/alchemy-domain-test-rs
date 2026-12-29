@@ -1,0 +1,30 @@
+# High-signal mutation testing configuration for alchemy-domain-test.
+profile = "mutants"
+test_tool = "nextest"
+features = ["proptest", "bolero", "wire", "serde"]
+additional_cargo_test_args = ["-E", "not binary(breaker_failures)"]
+
+exclude_globs = [
+    "src/wasm/**/*.rs",
+    "src/**/tests.rs",
+    "src/**/tests/**/*.rs",
+]
+
+skip_calls_defaults = true
+skip_calls = ["with_capacity", "reserve", "shrink_to_fit"]
+
+exclude_re = [
+    # Speculative AST constructor guesses on non-Default domain types (unviable).
+    'with (Ok\(|Some\(|vec!\[)?[A-Z][A-Za-z0-9_]*::(new|from_iter|from)\(',
+    # Error::source leak guess (`()` never implements `std::error::Error`, 100% unviable).
+    'Box::leak\(Box::new\(Default::default\(\)\)\)',
+    # Non-Default builder/fluent/spec return types mutated to Default::default() (unviable).
+    '-> (Self|Story<.*>|HostBuilder|InMemory|Defect|Name|Key|StreamRef|Due|Effects|SpanName|SpanStart|AttributeValue|[A-Z][A-Za-z0-9_]*Spec|Undecided|Handled|Check|Tags|StoryFailure) with Default::default\(\)',
+    '-> Result<(Report|RewriteReceipt|CompactReceipt|ScheduleReceipt|DecisionReceipt|Receipt|Val|Sealed<.*>), [^>]+> with Ok\(Default::default\(\)\)',
+    # Pure diagnostic formatting (Message::fmt_code is intentionally kept for Story::to_string()).
+    '<impl.*fmt::(Debug|Display) for .*>::fmt',
+    'in .*::fmt_holding$',
+    '::expecting -> fmt::Result',
+    # Closed-form Hinnant civil-calendar arithmetic constants.
+    'in (days_from_civil|civil_from_days)$',
+]

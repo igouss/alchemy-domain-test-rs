@@ -15,6 +15,7 @@ use crate::model::ModelDef;
 use crate::telemetry::{Attributes, DomainAttribute};
 use crate::view::To;
 use crate::{Envelope, Timestamp};
+use std::collections::VecDeque;
 use std::fmt;
 use std::rc::Rc;
 
@@ -222,20 +223,18 @@ impl Inner {
     fn cascade(
         &mut self,
         rt: &Run,
-        mut queue: Vec<Delivery>,
+        queue: Vec<Delivery>,
         mode: FoldMode,
         mut then: impl FnMut(&mut Self, &Delivery),
     ) {
         let mut emitted = Vec::new();
-        let mut next = 0;
-        while next < queue.len() {
-            let delivery = &queue[next];
+        let mut queue = VecDeque::from(queue);
+        while let Some(delivery) = queue.pop_front() {
             for &(v, s) in &rt.setup.model.consumers(delivery.source.origin()).views {
-                self.fold(rt, (v, s), delivery, mode, &mut emitted);
+                self.fold(rt, (v, s), &delivery, mode, &mut emitted);
             }
-            then(self, delivery);
-            queue.append(&mut emitted);
-            next += 1;
+            then(self, &delivery);
+            queue.extend(emitted.drain(..));
         }
     }
 

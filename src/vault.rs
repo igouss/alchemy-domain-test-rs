@@ -338,6 +338,33 @@ impl Vault {
     }
 }
 
+impl<T> SealedState<T> {
+    fn seal(self, mode: SealMode, seal: &mut Seal, subject: &str) -> Self {
+        match mode {
+            SealMode::Counted => match self {
+                SealedState::Plain(value) => {
+                    let generation = seal.note_plain(subject);
+                    SealedState::Fingerprinted { generation, value }
+                }
+                SealedState::Fingerprinted { generation, value } => {
+                    SealedState::Fingerprinted { generation, value }
+                }
+                SealedState::Clear { .. } | SealedState::Counted => SealedState::Counted,
+            },
+            SealMode::Clear => match self {
+                SealedState::Plain(value) => {
+                    let generation = seal.note_plain(subject);
+                    SealedState::Clear { generation, value }
+                }
+                SealedState::Clear { generation, value } => {
+                    SealedState::Clear { generation, value }
+                }
+                SealedState::Fingerprinted { .. } | SealedState::Counted => SealedState::Counted,
+            },
+        }
+    }
+}
+
 /// A sealed value is one value: sealing it seals it whole (one already
 /// sealed stays as it is), and what it holds is never visited.
 impl<T: crate::Message> crate::Message for Sealed<T> {
@@ -345,26 +372,8 @@ impl<T: crate::Message> crate::Message for Sealed<T> {
         "Sealed"
     }
     fn seal(&mut self, seal: &mut Seal) {
-        self.state = match (seal.mode, std::mem::replace(&mut self.state, SealedState::Counted)) {
-            (SealMode::Counted, SealedState::Plain(value)) => {
-                let generation = seal.note_plain(self.subject.as_str());
-                SealedState::Fingerprinted { generation, value }
-            }
-            (SealMode::Counted, SealedState::Fingerprinted { generation, value }) => {
-                SealedState::Fingerprinted { generation, value }
-            }
-            (SealMode::Counted, SealedState::Clear { .. } | SealedState::Counted)
-            | (SealMode::Clear, SealedState::Counted | SealedState::Fingerprinted { .. }) => {
-                SealedState::Counted
-            }
-            (SealMode::Clear, SealedState::Plain(value)) => {
-                let generation = seal.note_plain(self.subject.as_str());
-                SealedState::Clear { generation, value }
-            }
-            (SealMode::Clear, SealedState::Clear { generation, value }) => {
-                SealedState::Clear { generation, value }
-            }
-        };
+        let state = std::mem::replace(&mut self.state, SealedState::Counted);
+        self.state = state.seal(seal.mode, seal, self.subject.as_str());
     }
     fn unsealed(&self) -> Option<&str> {
         self.is_plain().then_some(self.subject.as_str())
